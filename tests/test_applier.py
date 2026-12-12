@@ -10,6 +10,7 @@ from custom_components.buttonplus.core.apply_state import Machine, State
 from custom_components.buttonplus.core.settings import DeviceSettings, default_settings
 from custom_components.buttonplus.device_client import DeviceClient
 from custom_components.buttonplus.runtime.applier import Applier, ApplyError
+from custom_components.buttonplus.runtime.device_state import DeviceState
 from custom_components.buttonplus.store import SettingsStore
 from tests.common import load_device_config
 from tests.fake_device import FakeDevice
@@ -42,7 +43,7 @@ async def store(hass: HomeAssistant, hass_storage) -> SettingsStore:
 async def applier(device, store):
     async with ClientSession() as session:
         client = DeviceClient(session, device.host)
-        yield Applier(client, store, BROKER, machine=LIVE, verify_timeout=0.5, poll_interval=0.01)
+        yield Applier(client, store, BROKER, state=DeviceState(LIVE), verify_timeout=0.5, poll_interval=0.01)
 
 
 async def test_push_verify_promote(applier, device, store) -> None:
@@ -86,7 +87,8 @@ async def test_unreachable_device_fails_without_pushing(applier, device, store) 
 async def test_another_device_at_the_address_is_not_written(device, store) -> None:
     async with ClientSession() as session:
         client = DeviceClient(session, device.host)
-        applier = Applier(client, store, BROKER, machine=LIVE, macid="btn_other", verify_timeout=0.5)
+        state = DeviceState(LIVE)
+        applier = Applier(client, store, BROKER, state=state, macid="btn_other", verify_timeout=0.5)
         with pytest.raises(ApplyError):
             await applier.async_apply()
     assert device.saves == []

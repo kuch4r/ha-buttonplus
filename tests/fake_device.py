@@ -12,6 +12,8 @@ from typing import Any, Self
 from aiohttp import web
 from aiohttp.test_utils import TestServer
 
+from custom_components.buttonplus.core.topics import Topics
+
 
 class FakeDevice:
     def __init__(self, config: dict[str, Any]) -> None:
@@ -55,3 +57,33 @@ class FakeDevice:
         if self.keep_saves:
             self.config = {"info": self.config["info"], **copy.deepcopy(body)}
         return web.Response(text="OK")
+
+
+class FakeMqttDevice:
+    """MQTT side of the fake device, shaped on the probe captures.
+
+    No availability/LWT topic: the device is only noticed through what it publishes
+    (sensors and brightness every 10 s). A reboot forgets everything HA showed on it.
+    """
+
+    def __init__(self, device_id: str = "btn_kitchen") -> None:
+        self.topics = Topics(device_id)
+        self.shown: dict[str, str] = {}
+        self.received: list[tuple[str, str, bool]] = []
+
+    async def receive(self, topic: str, payload: str, retain: bool) -> None:
+        self.received.append((topic, payload, retain))
+        self.shown[topic] = payload
+
+    def periodic(self) -> list[tuple[str, str]]:
+        """What the device publishes every 10 s."""
+        return [
+            (self.topics.sensor("sens2"), "127.002"),
+            (self.topics.brightness_state, "70"),
+            (self.topics.sensor("sens1"), "21.486"),
+        ]
+
+    def reboot(self) -> list[tuple[str, str]]:
+        """Forget what was shown; returns the first messages after boot."""
+        self.shown.clear()
+        return self.periodic()

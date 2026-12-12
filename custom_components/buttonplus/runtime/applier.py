@@ -16,6 +16,7 @@ from ..core.drift import owned_drift
 from ..core.layout import LayoutError, parse_layout
 from ..device_client import DeviceClient, DeviceError
 from ..store import SettingsStore
+from .device_state import DeviceState
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -36,7 +37,7 @@ class Applier:
         store: SettingsStore,
         broker: dict[str, Any],
         *,
-        machine: Machine,
+        state: DeviceState,
         macid: str | None = None,
         verify_timeout: float = VERIFY_TIMEOUT,
         poll_interval: float = POLL_INTERVAL,
@@ -45,10 +46,18 @@ class Applier:
         self._store = store
         self._broker = broker
         self._macid = macid
-        self.machine = machine
+        self._state = state
         self._verify_timeout = verify_timeout
         self._poll_interval = poll_interval
         self._lock = asyncio.Lock()
+
+    @property
+    def machine(self) -> Machine:
+        return self._state.machine
+
+    @machine.setter
+    def machine(self, machine: Machine) -> None:
+        self._state.machine = machine
 
     async def async_apply(self) -> None:
         """Apply the current draft; raises ApplyError if it did not reach the device."""
