@@ -20,4 +20,11 @@ class Acknowledge:
     rule: str
 
 
-Action = SetPage | Wake | Acknowledge
+@dataclass(frozen=True)
+class CallService:
+    domain: str
+    service: str
+    entity_id: str
+
+
+Action = SetPage | Wake | Acknowledge | CallService

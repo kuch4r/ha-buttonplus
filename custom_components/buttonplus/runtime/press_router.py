@@ -2,19 +2,24 @@
 
 from __future__ import annotations
 
+import logging
 from collections.abc import Callable
 
-from homeassistant.core import HomeAssistant, callback
+import voluptuous as vol
+from homeassistant.core import Context, HomeAssistant, callback
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.dispatcher import async_dispatcher_send
 
 from ..const import DOMAIN
-from ..core.actions import SetPage, Wake
+from ..core.actions import CallService, SetPage, Wake
 from ..core.layout import Layout
 from ..core.navigation import nav_buttons, pages
-from ..core.presses import PressInput, route
+from ..core.presses import PressInput, feature_actions, route
 from ..core.settings import DeviceSettings
 from ..core.topics import Press
 from .page_tracker import PageTracker
+
+_LOGGER = logging.getLogger(__name__)
 
 
 def press_signal(entry_id: str) -> str:
@@ -60,6 +65,7 @@ class PressRouter:
                 nav=nav_buttons(layout, settings.general.navigation),
                 order=pages(settings),
                 screen_off=screen_off,
+                actions=feature_actions(settings, layout),
             )
         )
         for action in actions:
@@ -67,3 +73,25 @@ class PressRouter:
                 self._set_page(action.page)
             elif isinstance(action, Wake):
                 self._wake()
+            elif isinstance(action, CallService):
+                self._hass.async_create_task(self._call(action, button))
+
+    async def _call(self, action: CallService, button: str) -> None:
+        """A failing call (entity gone, script error) is logged; the press is not retried."""
+        try:
+            await self._hass.services.async_call(
+                action.domain,
+                action.service,
+                {"entity_id": action.entity_id},
+                blocking=True,
+                context=Context(),
+            )
+        except (HomeAssistantError, vol.Invalid) as err:
+            _LOGGER.warning(
+                "Button %s: %s.%s on %s failed: %s",
+                button,
+                action.domain,
+                action.service,
+                action.entity_id,
+                err,
+            )

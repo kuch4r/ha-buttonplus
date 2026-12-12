@@ -15,7 +15,10 @@ from .topics import LED_SIDES
 __all__ = ["Brightness", "SettingsError"]
 
 WIDGET_SOURCES = ("clock", "entity", "weather", "template")
+_ENTITY_ID = re.compile(r"(?!.+__)(?!_)[\da-z_]+(?<!_)\.(?!_)[\da-z_]+(?<!_)")
 _HEX_COLOR = re.compile(r"#[0-9A-Fa-f]{6}")
+PRESS_ACTIONS = ("none", "toggle", "run", "page")
+RUNNABLE = ("script", "scene")
 CONDITIONS = ("on", "equals", "above", "below", "template")
 ALIGNMENTS = ("left", "center", "right")
 
@@ -107,11 +110,47 @@ class Condition:
 
 
 @dataclass(frozen=True)
+class PressAction:
+    """What a press on an indicator button does: toggle `entity` (default: the condition's),
+    run the script or scene `entity`, or jump to device page `page`."""
+
+    kind: str = "none"
+    entity: str = ""
+    page: int = 0
+
+    @classmethod
+    def from_dict(cls, data: Any) -> PressAction:
+        data = _dict(data)
+        kind = _choice(data.get("kind"), PRESS_ACTIONS)
+        if kind == "toggle":
+            entity = data.get("entity", "")
+            if entity != "":
+                _entity_id(entity)
+            return cls(kind, entity)
+        if kind == "run":
+            entity = _entity_id(data.get("entity"))
+            if entity.split(".")[0] not in RUNNABLE:
+                raise SettingsError(f"Expected a script or scene to run, got {entity!r}")
+            return cls(kind, entity)
+        if kind == "page":
+            return cls(kind, page=_int(data.get("page"), 1, 99))
+        return cls()
+
+    def to_dict(self) -> dict[str, Any]:
+        if self.kind == "page":
+            return {"kind": self.kind, "page": self.page}
+        if self.kind in ("toggle", "run"):
+            return {"kind": self.kind, "entity": self.entity}
+        return {"kind": self.kind}
+
+
+@dataclass(frozen=True)
 class Indicator:
     """Drives one button (by position) on Home from HA state: its LEDs, and optionally its label.
 
     `color` lights `sides` while the condition holds, `off_color` (None: dark) otherwise.
     The label is `label`, or the value of `label_entity` (or its `label_attribute`) when set.
+    A click runs `action`.
     """
 
     button: int
@@ -122,6 +161,7 @@ class Indicator:
     label: str = ""
     label_entity: str = ""
     label_attribute: str = ""
+    action: PressAction = PressAction()
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> Indicator:
@@ -141,6 +181,7 @@ class Indicator:
             sides=sides,
             off_color=None if off_color is None else _color(off_color),
             **texts,
+            action=PressAction.from_dict(data.get("action", {"kind": "none"})),
         )
 
     def to_dict(self) -> dict[str, Any]:
@@ -153,6 +194,7 @@ class Indicator:
             "label": self.label,
             "label_entity": self.label_entity,
             "label_attribute": self.label_attribute,
+            "action": self.action.to_dict(),
         }
 
 
@@ -261,6 +303,13 @@ def _str(value: Any) -> str:
 def _int(value: Any, low: int, high: int) -> int:
     if isinstance(value, bool) or not isinstance(value, int) or not low <= value <= high:
         raise SettingsError(f"Expected an integer in {low}..{high}, got {value!r}")
+    return value
+
+
+def _entity_id(value: Any) -> str:
+    """One entity id, as HA validates it: a service call would split "a.b, c.d" into two."""
+    if not isinstance(value, str) or not _ENTITY_ID.fullmatch(value):
+        raise SettingsError(f"Expected one entity id like script.goodnight, got {value!r}")
     return value
 
 

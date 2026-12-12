@@ -14,6 +14,7 @@ from pytest_homeassistant_custom_component.common import (
     MockConfigEntry,
     async_fire_mqtt_message,
     async_fire_time_changed,
+    async_mock_service,
 )
 
 from custom_components.buttonplus.const import CONF_BROKER, CONF_CONNECTORS, CONF_FIRMWARE, DOMAIN
@@ -473,3 +474,31 @@ async def test_a_minute_tick_publishes_only_what_changed(
     await _settle(hass, entry)
     published = [c.args[:2] for c in mqtt_mock.async_publish.call_args_list if c.args[0] in (CLOCK, DATE)]
     assert published == [(CLOCK, "07:06")]
+
+
+def _with_action(action: dict) -> dict:
+    data = default_settings().to_dict()
+    data["home"]["indicators"] = [
+        {"button": 5, "condition": {"kind": "on", "entity": "light.kitchen"}, "action": action}
+    ]
+    return data
+
+
+@pytest.mark.parametrize("settings", [_with_action({"kind": "toggle"})])
+async def test_an_indicator_click_toggles_its_entity(hass: HomeAssistant, entry, mqtt_mock) -> None:
+    calls = async_mock_service(hass, "homeassistant", "toggle")
+    await _seen(hass, entry, mqtt_mock)
+    _press(hass, "5-1", "release")
+    _press(hass, "5-1")
+    await hass.async_block_till_done()
+    assert [(c.service, c.data, c.context is not None) for c in calls] == [
+        ("toggle", {"entity_id": "light.kitchen"}, True)
+    ]
+
+
+@pytest.mark.parametrize("settings", [_with_action({"kind": "run", "entity": "script.missing"})])
+async def test_a_failing_action_is_logged(hass: HomeAssistant, entry, mqtt_mock, caplog) -> None:
+    await _seen(hass, entry, mqtt_mock)
+    _press(hass, "5-1")
+    await hass.async_block_till_done()
+    assert "script.turn_on on script.missing failed" in caplog.text
