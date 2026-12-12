@@ -1,6 +1,6 @@
 """Auto brightness: one level for the whole device, from lux, sun elevation or fixed times."""
 
-from datetime import datetime, time, timedelta
+from datetime import UTC, datetime, time, timedelta
 from zoneinfo import ZoneInfo
 
 import pytest
@@ -175,6 +175,21 @@ def test_a_manual_level_holds_for_five_minutes() -> None:
     assert until == DAY + timedelta(minutes=5)
     assert level(B, Inputs(lux=50), DAY, manual=30, manual_until=until) == Level(30, until)
     assert level(B, Inputs(lux=50), until, manual=30, manual_until=until).value == 55
+
+
+@pytest.mark.parametrize("fold", [0, 1])
+def test_a_manual_hold_is_five_real_minutes_when_the_clocks_go_back(fold: int) -> None:
+    """Dublin, 25 Oct 2026: 01:58 happens twice, first in IST and then in GMT."""
+    now = datetime(2026, 10, 25, 1, 58, fold=fold, tzinfo=ZoneInfo("Europe/Dublin"))
+    until = manual_until(now)
+    assert until.astimezone(UTC) - now.astimezone(UTC) == timedelta(minutes=5)
+
+
+def test_a_manual_hold_is_five_real_minutes_when_the_clocks_go_forward() -> None:
+    """Dublin, 29 Mar 2026: 00:58 GMT plus five minutes is 02:03 IST."""
+    now = datetime(2026, 3, 29, 0, 58, tzinfo=ZoneInfo("Europe/Dublin"))
+    later = datetime(2026, 3, 29, 2, 2, tzinfo=ZoneInfo("Europe/Dublin"))
+    assert level(B, Inputs(lux=50), later, manual=30, manual_until=manual_until(now)).value == 30
 
 
 def test_a_manual_level_overrides_night_off() -> None:

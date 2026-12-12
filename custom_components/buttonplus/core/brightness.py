@@ -146,7 +146,7 @@ def screen_off(
 
 def manual_until(now: datetime) -> datetime:
     """A level set by hand holds for a while, then automatic brightness takes over again."""
-    return now + MANUAL_HOLD
+    return now.astimezone(UTC) + MANUAL_HOLD  # UTC: real minutes, also across clock changes
 
 
 def lux_level(lux: float, b: Brightness) -> int:
