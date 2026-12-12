@@ -2,17 +2,31 @@
 
 from __future__ import annotations
 
+import re
+from datetime import datetime, timedelta
+
+from ..clock import clock_format
+from ..glyphs import charset, drawable
 from ..layout import Layout
 from ..plan import ItemPlan, PagePlan, Problem
 from ..requirements import Requirements
-from ..settings import HomeSettings
+from ..settings import HomeSettings, Widget
+
+# %c, %X, %T, %r include seconds; %s is seconds since the epoch.
+_DIRECTIVE = re.compile(r"%(?:%|[-_0^#]?([A-Za-z]))")
+_SUB_MINUTE = frozenset("SfcXTrs")
+# Every weekday, morning and evening, so names and AM/PM are all checked against the font.
+_SAMPLES = tuple(datetime(2026, 1, 5, hour) + timedelta(days=day) for day in range(7) for hour in (9, 21))
 
 
 class Home:
     type = "home"
 
     def validate(self, config: HomeSettings, layout: Layout) -> list[Problem]:
-        return []
+        clocks = [w for w in config.widgets if w.source == "clock"]
+        return [Problem("clock_seconds", w.id) for w in clocks if _shows_seconds(w)] + [
+            Problem("clock_undrawable", w.id) for w in clocks if _clock_undrawable(w)
+        ]
 
     def requirements(self, config: HomeSettings) -> Requirements:
         return Requirements(
@@ -36,6 +50,15 @@ class Home:
                 for w in config.widgets
             )
         )
+
+
+def _shows_seconds(widget: Widget) -> bool:
+    return any(code in _SUB_MINUTE for code in _DIRECTIVE.findall(clock_format(widget)))
+
+
+def _clock_undrawable(widget: Widget) -> bool:
+    fmt, glyphs = clock_format(widget), charset(widget.fontsize)
+    return any(drawable(sample.strftime(fmt), glyphs)[1] for sample in _SAMPLES)
 
 
 HOME = Home()

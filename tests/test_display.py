@@ -441,3 +441,35 @@ async def test_entity_widget_publishes_the_rounded_state(
     await _tick(hass, freezer, 2)  # past the input cooldown
     await _settle(hass, entry)
     assert _clock_publishes(mqtt_mock)[-1] == (CLOCK, "--", 0, True)
+
+
+TIME_AND_DATE = {
+    **default_settings().to_dict(),
+    "home": {
+        "widgets": [
+            {"id": "time", "source": "clock", "x": 0, "y": 0, "width": 100, "fontsize": 5, "align": "center"},
+            {
+                "id": "date",
+                "source": "clock",
+                "x": 0,
+                "y": 50,
+                "width": 100,
+                "fontsize": 3,
+                "align": "center",
+                "options": {"format": "date"},
+            },
+        ]
+    },
+}
+DATE = "buttonplus/btn_kitchen/displayitem/1/value/set"
+
+
+@pytest.mark.parametrize("settings", [TIME_AND_DATE])
+async def test_a_minute_tick_publishes_only_what_changed(
+    hass: HomeAssistant, entry, mqtt_mock, freezer
+) -> None:
+    await _seen(hass, entry, mqtt_mock)
+    await _tick(hass, freezer, 60)
+    await _settle(hass, entry)
+    published = [c.args[:2] for c in mqtt_mock.async_publish.call_args_list if c.args[0] in (CLOCK, DATE)]
+    assert published == [(CLOCK, "07:06")]

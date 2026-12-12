@@ -41,6 +41,8 @@ const PROBLEMS: Record<string, string> = {
   widget_overflow: "A widget runs off the edge of the screen.",
   widget_overlap: "A widget overlaps another one.",
   undrawable_text: "A widget's label or unit has characters the screen cannot draw.",
+  clock_seconds: "A clock shows seconds, but it only updates once a minute.",
+  clock_undrawable: "A clock format has characters the screen cannot draw at this font size.",
   too_many_display_items: "Too many screen items; the extra ones are left out.",
   nav_button_missing: "A navigation button is not on this device.",
 };

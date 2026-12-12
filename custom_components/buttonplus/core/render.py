@@ -11,13 +11,13 @@ from datetime import UTC, datetime, timedelta
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Any
 
+from .clock import clock_format
 from .compiler import slot_map
 from .inputs import Inputs
 from .layout import Layout
 from .settings import DeviceSettings, Widget
 from .topics import Topics
 
-CLOCK_FORMAT = "%H:%M"
 PLACEHOLDER = "--"
 _NO_STATE = ("unavailable", "unknown")
 
@@ -42,7 +42,7 @@ def render(
         if item is None:
             continue
         if widget.source == "clock":
-            desired[topics.item_value_set(item)] = now.strftime(widget.options.get("format", CLOCK_FORMAT))
+            desired[topics.item_value_set(item)] = now.strftime(clock_format(widget))
             volatile.add(topics.item_value_set(item))
             next_wakeup = _next_minute(now)
         elif widget.source == "entity":
