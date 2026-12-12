@@ -13,6 +13,7 @@ from typing import Any
 from .broker import owned_brokers
 from .features.base import Feature
 from .features.home import HOME
+from .glyphs import charset, drawable
 from .layout import Layout
 from .navigation import HOME_PAGE, NAV_PAGE, Nav, nav_buttons, nav_buttons_present
 from .plan import ItemPlan, Problem
@@ -77,10 +78,18 @@ def problems_for(the_pages: list[Page], layout: Layout) -> list[Problem]:
             for item in plan.items
             if item.x + item.width > 100
         ]
+        problems += [
+            Problem("undrawable_text", f"{page.ref}/{item.slot}") for item in plan.items if _undrawable(item)
+        ]
         if count <= MAX_DISPLAY_ITEMS < count + len(plan.items):
             problems.append(Problem("too_many_display_items", page.ref))
         count += len(plan.items)
     return problems
+
+
+def _undrawable(item: ItemPlan) -> bool:
+    """Assumed: labels use the small font, units the item's font size (°C/°F/AM/PM are in the large set)."""
+    return bool(drawable(item.label)[1] or drawable(item.unit, charset(item.fontsize))[1])
 
 
 def slot_map(settings: DeviceSettings, layout: Layout) -> dict[str, str]:
@@ -154,8 +163,8 @@ def items_for(the_pages: list[Page], layout: Layout) -> list[dict[str, Any]]:
             "fontsize": item.fontsize,
             "align": _ALIGN[item.align],
             "width": item.width,
-            "label": item.label,
-            "unit": item.unit,
+            "label": drawable(item.label)[0],
+            "unit": drawable(item.unit, charset(item.fontsize))[0],
             "round": item.round,
             "topics": [],
         }
