@@ -121,7 +121,7 @@ export class BpDevicePreview extends LitElement {
   /** Arrow keys move a focused widget by one step; with Shift, left/right resize it. */
   private _key(e: KeyboardEvent, item: PreviewItem): void {
     const [dx, dy] = ARROWS[e.key] ?? [];
-    if (dx === undefined || dy === undefined) return;
+    if (dx === undefined || dy === undefined || e.altKey || e.ctrlKey || e.metaKey) return;
     e.preventDefault();
     const box = e.shiftKey ? resize(item, dx * STEP) : move(item, dx * STEP, dy * STEP);
     if (box.x === item.x && box.y === item.y && box.width === item.width) return;

@@ -129,6 +129,7 @@ it("moves and resizes a focused widget with the arrow keys", async () => {
   const key = (k: string, shiftKey = false) =>
     item.dispatchEvent(new KeyboardEvent("keydown", { key: k, shiftKey, bubbles: true }));
   key("ArrowDown");
+  item.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowLeft", altKey: true, bubbles: true }));
   key("ArrowShiftless");
   key("ArrowLeft", true);
   key("ArrowUp");
