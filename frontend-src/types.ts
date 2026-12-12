@@ -35,6 +35,7 @@ export interface PreviewButton {
   label: string;
   toplabel: string;
   svg: string;
+  leds?: Partial<Record<"front" | "wall", string>>; // "#RRGGBB", only for LEDs HA drives
 }
 
 export interface PageModel {

@@ -18,7 +18,8 @@ from .layout import Layout
 from .navigation import HOME_PAGE, NAV_PAGE, Nav, nav_buttons, nav_buttons_present, nav_positions
 from .plan import ItemPlan, Problem
 from .requirements import Requirements
-from .settings import DeviceSettings, Navigation
+from .settings import DeviceSettings, Indicator, Navigation
+from .topics import LED_SIDES, button_id
 
 __all__ = ["HOME_PAGE", "Problem"]
 
@@ -127,27 +128,43 @@ def compile_config(
 
 
 def buttons(settings: DeviceSettings, layout: Layout) -> list[dict[str, Any]]:
+    """Nav buttons on page 0, then Home's indicator buttons; LEDs and dynamic labels are set over MQTT."""
     return [
-        _nav_button(button, nav) for button, nav in nav_buttons(layout, settings.general.navigation).items()
+        _button(button, NAV_PAGE, svg=_chevron(nav))
+        for button, nav in nav_buttons(layout, settings.general.navigation).items()
+    ] + [
+        _button(
+            button_id(i.button, HOME_PAGE), HOME_PAGE, label="" if i.label_entity else drawable(i.label)[0]
+        )
+        for i in shown_indicators(settings, layout)
     ]
 
 
-def _nav_button(button: str, nav: Nav) -> dict[str, Any]:
-    svg = (
+def shown_indicators(settings: DeviceSettings, layout: Layout) -> list[Indicator]:
+    """Indicators whose button exists and does not page; the others are reported by `validate`."""
+    used_by_nav = nav_positions(layout, settings.general.navigation) or ()
+    return [i for i in settings.home.indicators if i.button in layout.buttons and i.button not in used_by_nav]
+
+
+def _chevron(nav: Nav) -> str:
+    return (
         '<svg width="60" height="60" viewBox="0 0 30 24">'
         f'<polyline points="{_CHEVRON[nav]}" fill="none" stroke="#fff" stroke-width="3"/></svg>'
     )
+
+
+def _button(button: str, page: int, label: str = "", svg: str = "") -> dict[str, Any]:
     return {
         "buttonid": button,
         "position": int(button.split("-")[0]),
-        "page": NAV_PAGE,
-        "label": "",
+        "page": page,
+        "label": label,
         "toplabel": "",
         "svg": svg,
         "longdelay": 40,
         "longrepeat": 15,
         "topics": [],
-        "leds": [{"frontwall": side, "onrgb": 0, "topics": []} for side in ("front", "wall")],
+        "leds": [{"frontwall": side, "onrgb": 0, "topics": []} for side in LED_SIDES],
     }
 
 

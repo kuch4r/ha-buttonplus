@@ -4,7 +4,10 @@ from __future__ import annotations
 
 from typing import Any
 
+from .compositor import LedLayer, Priority
+from .glyphs import drawable
 from .inputs import Inputs
+from .navigation import HOME_PAGE
 from .requirements import Requirements
 from .settings import Condition, Indicator
 
@@ -33,10 +36,42 @@ def is_on(condition: Condition, inputs: Inputs) -> bool:
     return number > condition.value if condition.kind == "above" else number < condition.value
 
 
+def led_layers(indicators: list[Indicator], inputs: Inputs) -> list[LedLayer]:
+    """Home-page layers: `color` while on, `off_color` while off; no layer leaves the LED dark."""
+    layers = []
+    for indicator in indicators:
+        color = indicator.color if is_on(indicator.condition, inputs) else indicator.off_color
+        if color is not None:
+            layers += [
+                LedLayer(indicator.button, side, color, Priority.INDICATOR, HOME_PAGE)
+                for side in indicator.sides
+            ]
+    return layers
+
+
+def has_label(indicator: Indicator) -> bool:
+    return bool(indicator.label or indicator.label_entity)
+
+
+def label_text(indicator: Indicator, inputs: Inputs) -> str:
+    """As the button display draws it (the small font); an entity with no value shows `--`."""
+    if not indicator.label_entity:
+        return drawable(indicator.label)[0]
+    state = inputs.state(indicator.label_entity)
+    if state is None:
+        value = None
+    elif indicator.label_attribute:
+        value = state.attributes.get(indicator.label_attribute)
+    else:
+        value = None if state.state in _NO_STATE else state.state
+    return drawable("--" if value is None else str(value))[0]
+
+
 def requirements(indicators: tuple[Indicator, ...]) -> Requirements:
     conditions = [i.condition for i in indicators]
     return Requirements(
-        entities=frozenset(c.entity for c in conditions if c.entity),
+        entities=frozenset(c.entity for c in conditions if c.entity)
+        | frozenset(i.label_entity for i in indicators if i.label_entity),
         templates=frozenset(c.template.strip() for c in conditions if c.kind == "template"),
     )
 

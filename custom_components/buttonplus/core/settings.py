@@ -3,16 +3,19 @@
 from __future__ import annotations
 
 import math
+import re
 import sys
 from dataclasses import dataclass, field
 from typing import Any
 
 from .brightness import Brightness
 from .errors import SettingsError
+from .topics import LED_SIDES
 
 __all__ = ["Brightness", "SettingsError"]
 
 WIDGET_SOURCES = ("clock", "entity", "weather", "template")
+_HEX_COLOR = re.compile(r"#[0-9A-Fa-f]{6}")
 CONDITIONS = ("on", "equals", "above", "below", "template")
 ALIGNMENTS = ("left", "center", "right")
 
@@ -105,20 +108,52 @@ class Condition:
 
 @dataclass(frozen=True)
 class Indicator:
-    """Drives one button (by position) from HA state."""
+    """Drives one button (by position) on Home from HA state: its LEDs, and optionally its label.
+
+    `color` lights `sides` while the condition holds, `off_color` (None: dark) otherwise.
+    The label is `label`, or the value of `label_entity` (or its `label_attribute`) when set.
+    """
 
     button: int
     condition: Condition
+    color: int = 0xFF8000
+    sides: tuple[str, ...] = LED_SIDES
+    off_color: int | None = None
+    label: str = ""
+    label_entity: str = ""
+    label_attribute: str = ""
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> Indicator:
         data = _dict(data)
+        sides = tuple(_choice(side, LED_SIDES) for side in _list(data.get("sides", list(LED_SIDES))))
+        if not sides or len(set(sides)) != len(sides):
+            raise SettingsError(f"Expected front and/or wall once each, got {sides!r}")
+        texts = {key: data.get(key, "") for key in ("label", "label_entity", "label_attribute")}
+        for key, text in texts.items():
+            if not isinstance(text, str):
+                raise SettingsError(f"Indicator {key} must be text, got {text!r}")
+        off_color = data.get("off_color")
         return cls(
-            button=_int(data.get("button"), 1, 64), condition=Condition.from_dict(data.get("condition"))
+            button=_int(data.get("button"), 1, 64),
+            condition=Condition.from_dict(data.get("condition")),
+            color=_color(data.get("color", "#FF8000")),
+            sides=sides,
+            off_color=None if off_color is None else _color(off_color),
+            **texts,
         )
 
     def to_dict(self) -> dict[str, Any]:
-        return {"button": self.button, "condition": self.condition.to_dict()}
+        return {
+            "button": self.button,
+            "condition": self.condition.to_dict(),
+            "color": _hex(self.color),
+            "sides": list(self.sides),
+            "off_color": None if self.off_color is None else _hex(self.off_color),
+            "label": self.label,
+            "label_entity": self.label_entity,
+            "label_attribute": self.label_attribute,
+        }
 
 
 @dataclass(frozen=True)
@@ -227,6 +262,16 @@ def _int(value: Any, low: int, high: int) -> int:
     if isinstance(value, bool) or not isinstance(value, int) or not low <= value <= high:
         raise SettingsError(f"Expected an integer in {low}..{high}, got {value!r}")
     return value
+
+
+def _color(value: Any) -> int:
+    if not isinstance(value, str) or not _HEX_COLOR.fullmatch(value):
+        raise SettingsError(f"Expected a colour like #FF8000, got {value!r}")
+    return int(value[1:], 16)
+
+
+def _hex(color: int) -> str:
+    return f"#{color:06X}"
 
 
 def _is_number(value: Any) -> bool:

@@ -2,7 +2,7 @@
 import { afterEach, expect, it } from "vitest";
 import reference from "../tests/fixtures/preview/reference_3.1.9-V2.json";
 import "./bp-device-preview";
-import type { BpDevicePreview } from "./bp-device-preview";
+import { ledStyle, type BpDevicePreview } from "./bp-device-preview";
 import type { PageModel } from "./types";
 
 const model = reference as PageModel;
@@ -44,4 +44,14 @@ it("renders nothing without a model", async () => {
   document.body.append(el);
   await el.updateComplete;
   expect(el.shadowRoot!.querySelector(".device")).toBeNull();
+});
+
+it("shows lit LEDs: front as an edge, wall as a glow", () => {
+  const button = { buttonid: "5-1", position: 5, page: 1, label: "", toplabel: "", svg: "" };
+  expect(ledStyle({ ...button, leds: { front: "#FF8000", wall: "#000000" } })).toEqual({
+    "border-bottom": "4px solid #FF8000",
+  });
+  expect(ledStyle({ ...button, leds: { wall: "#0000FF" } })).toEqual({ "box-shadow": "0 0 10px 2px #0000FF" });
+  expect(ledStyle(button)).toEqual({});
+  expect(ledStyle(undefined)).toEqual({});
 });

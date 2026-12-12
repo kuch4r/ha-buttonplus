@@ -3,6 +3,18 @@ import { styleMap } from "lit/directives/style-map.js";
 import { itemStyle, itemText, itemsOn, rows, svgSrc, type Row } from "./preview-geometry";
 import type { PageModel, PreviewButton } from "./types";
 
+const OFF = "#000000";
+
+/** Front LED as a coloured edge, wall LED as a glow; dark LEDs draw nothing. */
+export function ledStyle(button: PreviewButton | undefined): Record<string, string> {
+  const front = button?.leds?.front;
+  const wall = button?.leds?.wall;
+  return {
+    ...(front && front !== OFF ? { "border-bottom": `4px solid ${front}` } : {}),
+    ...(wall && wall !== OFF ? { "box-shadow": `0 0 10px 2px ${wall}` } : {}),
+  };
+}
+
 /** Draws the device as the page model describes it: modules top to bottom, screen items, button faces. */
 export class BpDevicePreview extends LitElement {
   static properties = {
@@ -19,7 +31,8 @@ export class BpDevicePreview extends LitElement {
   }
 
   private _button(button: PreviewButton | undefined, side: "left" | "right") {
-    return html`<div class="button ${side}" data-buttonid=${button?.buttonid ?? nothing}>
+    const leds = ledStyle(button);
+    return html`<div class="button ${side}" data-buttonid=${button?.buttonid ?? nothing} style=${styleMap(leds)}>
       ${button?.toplabel ? html`<span class="toplabel">${button.toplabel}</span>` : nothing}
       ${button?.svg ? html`<img alt="" src=${svgSrc(button.svg)} />` : nothing}
       ${button?.label ? html`<span class="label">${button.label}</span>` : nothing}
