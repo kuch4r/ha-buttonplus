@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 from datetime import UTC, datetime, timedelta
 
-from ..clock import clock_format
+from ..clock import clock_format, template_source
 from ..glyphs import charset, drawable
 from ..layout import Layout
 from ..plan import ItemPlan, PagePlan, Problem
@@ -35,9 +35,7 @@ class Home:
         return Requirements(
             entities=frozenset(w.options["entity"] for w in config.widgets if w.options.get("entity")),
             templates=frozenset(
-                w.options["template"]
-                for w in config.widgets
-                if w.source == "template" and w.options.get("template")
+                source for w in config.widgets if w.source == "template" and (source := template_source(w))
             ),
         )
 

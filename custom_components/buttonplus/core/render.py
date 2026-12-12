@@ -11,7 +11,7 @@ from datetime import UTC, datetime, timedelta
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Any
 
-from .clock import clock_format
+from .clock import clock_format, template_source
 from .compiler import slot_map
 from .glyphs import charset, drawable
 from .inputs import Inputs
@@ -69,7 +69,7 @@ def render(
         elif widget.source == "weather":
             text = weather_value(widget, inputs)
         else:
-            result = inputs.template(widget.options.get("template", ""))
+            result = inputs.template(template_source(widget))
             text = PLACEHOLDER if result is None else result
         desired[topic] = drawable(text, charset(widget.fontsize))[0]
     return Render(desired, next_wakeup, frozenset(volatile))

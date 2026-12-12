@@ -223,3 +223,8 @@ def test_values_are_transliterated_for_the_font() -> None:
     assert (
         _value(_source("template", fontsize=5, template=TEMPLATE), inputs) == " - 21"
     )  # the large font has no letters
+
+
+def test_a_template_with_surrounding_whitespace_finds_its_result() -> None:
+    inputs = Inputs(templates={TEMPLATE: "3 / 4"})
+    assert _value(_source("template", template=f"  {TEMPLATE}\n"), inputs) == "3 / 4"

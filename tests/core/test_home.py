@@ -111,7 +111,7 @@ def test_template_widgets_require_their_template() -> None:
     from custom_components.buttonplus.core.compiler import requirements
 
     settings = _home(
-        _widget("t", source="template", options={"template": "{{ 1 }}"}),
+        _widget("t", source="template", options={"template": " {{ 1 }}\n"}),
         _widget("e", source="entity", y=0, options={"entity": "sensor.x"}),
         _widget("w", source="weather", y=20, options={"entity": "weather.home"}),
     )
