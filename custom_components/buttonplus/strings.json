@@ -2,11 +2,76 @@
   "config": {
     "step": {
       "user": {
-        "title": "Add a Button+ device"
+        "title": "Add a Button+ device",
+        "menu_options": {
+          "scan": "Scan my network",
+          "manual": "Enter the address"
+        }
+      },
+      "manual": {
+        "title": "Add a Button+ device",
+        "description": "Enter the IP address or host name of the Button+ device.",
+        "data": {
+          "host": "Host"
+        }
+      },
+      "pick": {
+        "title": "Button+ devices found",
+        "description": "Devices that are already set up are not listed.",
+        "data": {
+          "host": "Device"
+        }
+      },
+      "name": {
+        "title": "Button+ {device_id}",
+        "description": "Firmware {firmware}. Detected modules: {layout}.",
+        "data": {
+          "name": "Name"
+        }
+      },
+      "broker": {
+        "title": "Broker for the device",
+        "description": "The MQTT broker address as the Button+ device reaches it on your network. HA-internal names such as localhost or core-mosquitto do not work from the device.",
+        "data": {
+          "host": "Broker host",
+          "port": "Port",
+          "username": "Username",
+          "password": "Password"
+        }
       }
     },
+    "error": {
+      "cannot_connect": "The device did not answer. Check the address and that it is on the same network.",
+      "not_buttonplus": "This address answered, but it is not a Button+ device.",
+      "invalid_response": "The device answered with something unexpected.",
+      "unknown_module": "Connector {connector} reports module type {type_code}, which is not supported yet. Please open an issue with the device's config export (the /config page of the device), after replacing every username and password in it.",
+      "unreachable_from_device": "The device cannot reach this address. Use the broker's LAN IP address or host name.",
+      "invalid_host": "Enter a host name or IP address, for example 192.168.0.62.",
+      "backup_failed": "Could not save a backup of the device's current config, so nothing was changed. Check Home Assistant's storage and logs, then try again."
+    },
     "abort": {
-      "not_implemented": "Adding a Button+ device is not available yet."
+      "already_configured": "This device is already set up. Its address has been updated.",
+      "no_devices_found": "No Button+ device that is not set up yet answered on the local network. Use \"Enter the address\" instead."
+    },
+    "progress": {
+      "scan": "Asking every address of the local network whether it is a Button+ device. This takes up to a minute."
+    }
+  },
+  "issues": {
+    "drift": {
+      "title": "{name}: config changed outside Home Assistant",
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "Push the settings to {name} again",
+            "description": "The device no longer has the settings Home Assistant applied. Push them again? Changes made in the device's own web interface to the parts Home Assistant manages (buttons, display items and its broker) are overwritten."
+          }
+        },
+        "abort": {
+          "apply_failed": "The device did not take the settings. Check that it is online and try again.",
+          "not_loaded": "The device is not set up in Home Assistant right now."
+        }
+      }
     }
   }
 }

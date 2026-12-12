@@ -1,8 +1,15 @@
 {
   "domain": "buttonplus",
   "name": "Button+",
-  "codeowners": ["@kuch4r"],
+  "codeowners": [
+    "@kuch4r"
+  ],
   "config_flow": true,
+  "dependencies": [
+    "http",
+    "mqtt",
+    "network"
+  ],
   "documentation": "https://github.com/kuch4r/ha-buttonplus",
   "integration_type": "device",
   "iot_class": "local_push",
