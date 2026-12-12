@@ -72,6 +72,32 @@ it("explains a navigation button instead of offering an indicator", async () => 
   expect(root.querySelector("button.add")).toBeNull();
 });
 
+it("keeps an indicator removable when its button is gone or pages", async () => {
+  const { el, root, emitted } = await mount(9);
+  el.settings = {
+    ...settings,
+    home: {
+      widgets: [],
+      indicators: [
+        { ...heating, button: 9 },
+        { ...heating, button: 3 },
+      ],
+    },
+  };
+  await el.updateComplete;
+  const labels = [...root.querySelectorAll("button.button")].map((b) => b.textContent!.replace(/\s+/g, " ").trim());
+  expect(labels.at(0)).toBe("3 · navigation");
+  expect(labels.at(-1)).toBe("9 · not on the device");
+  expect(root.querySelector(".inspector .note")?.textContent).toMatch(/not on the device/);
+  root.querySelector<HTMLButtonElement>("button.remove")!.click();
+  expect(emitted.at(-1)!.home!.indicators.map((i) => i.button)).toEqual([3]);
+  el.selected = 3;
+  await el.updateComplete;
+  expect(root.querySelector(".inspector .note")?.textContent).toMatch(/pages back or forward: remove/);
+  root.querySelector<HTMLButtonElement>("button.remove")!.click();
+  expect(emitted.at(-1)!.home!.indicators.map((i) => i.button)).toEqual([9]);
+});
+
 it("adds an indicator to a free button", async () => {
   const { root, emitted } = await mount(6);
   root.querySelector<HTMLButtonElement>("button.add")!.click();

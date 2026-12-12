@@ -260,9 +260,17 @@ export class BpButtonsTab extends LitElement {
 
   private _inspector(position: number) {
     const indicator = indicatorOn(this.settings!, position);
+    const nav = this.navigation.includes(position);
+    const note = !this.buttons.includes(position)
+      ? "This button is not on the device: remove its indicator."
+      : nav
+        ? indicator
+          ? "This button pages back or forward: remove its indicator."
+          : "This button pages back or forward."
+        : undefined;
     let body;
-    if (this.navigation.includes(position)) body = html`<p class="note">This button pages back or forward.</p>`;
-    else if (indicator) body = this._indicator(indicator);
+    if (indicator) body = this._indicator(indicator);
+    else if (nav) body = nothing;
     else
       body = html`<button
         class="add"
@@ -273,11 +281,12 @@ export class BpButtonsTab extends LitElement {
       </button>`;
     return html`<fieldset class="inspector">
       <legend>Button ${position}</legend>
-      ${body}
+      ${note ? html`<p class="note">${note}</p>` : nothing} ${body}
     </fieldset>`;
   }
 
   private _summary(position: number): string {
+    if (!this.buttons.includes(position)) return "not on the device";
     if (this.navigation.includes(position)) return "navigation";
     const indicator = indicatorOn(this.settings!, position);
     if (!indicator) return "free";
@@ -286,12 +295,15 @@ export class BpButtonsTab extends LitElement {
 
   render() {
     if (!this.settings?.home) return nothing;
-    const selected = this.selected !== undefined && this.buttons.includes(this.selected) ? this.selected : undefined;
+    // Saved indicators on buttons the layout lost stay listed, so they can be removed.
+    const saved = this.settings.home.indicators.map((i) => i.button);
+    const positions = [...new Set([...this.buttons, ...saved])].sort((a, b) => a - b);
+    const selected = this.selected !== undefined && positions.includes(this.selected) ? this.selected : undefined;
     return html`
       <fieldset>
         <legend>Buttons</legend>
         <ul class="buttons">
-          ${this.buttons.map(
+          ${positions.map(
             (p) =>
               html`<li>
                 <button
