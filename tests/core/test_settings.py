@@ -66,3 +66,16 @@ def test_malformed_settings_are_refused(change) -> None:
     change(data)
     with pytest.raises(SettingsError):
         DeviceSettings.from_dict(data)
+
+
+def test_default_brightness_follows_the_onboard_light_sensor() -> None:
+    brightness = default_settings().general.brightness
+    assert brightness.mode == "lux"
+    assert brightness.sensor is None
+
+
+def test_settings_without_brightness_get_the_default() -> None:
+    """Settings stored before brightness existed."""
+    data = default_settings().to_dict()
+    del data["general"]["brightness"]
+    assert DeviceSettings.from_dict(data) == default_settings()
