@@ -6,6 +6,7 @@ of our display items. Brightness joins the rendered topics, so it is resynced li
 
 from __future__ import annotations
 
+import math
 from collections.abc import Callable
 from datetime import datetime, timedelta
 
@@ -224,10 +225,12 @@ class DisplayOutput:
 
 
 def _number(value: str | None) -> float | None:
+    """A finite reading, else None: a NaN from a sensor must not reach the level maths."""
     try:
-        return float(value) if value is not None else None
+        number = float(value) if value is not None else None
     except ValueError:
         return None
+    return number if number is not None and math.isfinite(number) else None
 
 
 def _lux(display: DisplayOutput, state: HAState | None) -> None:
@@ -237,4 +240,4 @@ def _lux(display: DisplayOutput, state: HAState | None) -> None:
 
 def _elevation(display: DisplayOutput, state: HAState | None) -> None:
     elevation = state.attributes.get("elevation") if state is not None else None
-    display._set_input(elevation=float(elevation) if isinstance(elevation, int | float) else None)
+    display._set_input(elevation=_number(str(elevation)) if isinstance(elevation, int | float) else None)

@@ -18,6 +18,7 @@ from pytest_homeassistant_custom_component.common import (
 from custom_components.buttonplus.const import CONF_BROKER, CONF_CONNECTORS, CONF_FIRMWARE, DOMAIN
 from custom_components.buttonplus.core.settings import default_settings
 from custom_components.buttonplus.core.topics import Press
+from custom_components.buttonplus.runtime.display import _number
 from custom_components.buttonplus.runtime.press_router import press_signal
 from custom_components.buttonplus.runtime.publisher import Publisher
 from tests.common import load_device_config
@@ -329,3 +330,8 @@ async def test_first_press_at_night_only_wakes(hass: HomeAssistant, entry, mqtt_
     await _tick(hass, freezer, 31)
     await _settle(hass, entry)
     assert _brightness(mqtt_mock)[-1] == ("0", 0, True)
+
+
+@pytest.mark.parametrize("raw", ["nan", "inf", "-inf", "x", None])
+def test_unusable_readings_are_no_reading(raw) -> None:
+    assert _number(raw) is None
