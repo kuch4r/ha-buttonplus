@@ -16,7 +16,7 @@ from ..const import CONF_CONNECTORS, CONF_FIRMWARE, CONF_MACID, CONF_PSRAM
 from ..core.apply_state import Event
 from ..core.layout import Layout, LayoutError, parse_layout
 from ..device_client import DeviceClient, DeviceError
-from ..store import BackupStore
+from ..store import BackupStore, SettingsStore
 
 if TYPE_CHECKING:
     from .applier import Applier
@@ -36,6 +36,7 @@ class DeviceRuntime:
         self._config_listeners: list[Callable[[dict[str, Any]], None]] = []
         self.display: DisplayOutput | None = None
         self.applier: Applier | None = None
+        self.store: SettingsStore
 
     @property
     def client(self) -> DeviceClient:

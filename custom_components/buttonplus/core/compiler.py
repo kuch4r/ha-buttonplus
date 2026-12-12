@@ -55,13 +55,13 @@ def compile_config(
     `broker` is the entry's broker (host, port, username, password) as the device must reach it.
     """
     compiled = {key: copy.deepcopy(value) for key, value in device_config.items() if key != "info"}
-    compiled["buttons"] = _buttons(settings, layout)
-    compiled["displayitems"] = _display_items(settings, layout)
+    compiled["buttons"] = buttons(settings, layout)
+    compiled["displayitems"] = display_items(settings, layout)
     compiled["brokers"] = owned_brokers(compiled.get("brokers") or [], broker)
     return compiled
 
 
-def _buttons(settings: DeviceSettings, layout: Layout) -> list[dict[str, Any]]:
+def buttons(settings: DeviceSettings, layout: Layout) -> list[dict[str, Any]]:
     return [_nav_button(button, nav) for button, nav in nav_buttons(layout).items()]
 
 
@@ -90,7 +90,7 @@ def _home_items(settings: DeviceSettings, layout: Layout) -> list[tuple[str, Wid
     return [(str(index), w) for index, w in enumerate(settings.home.widgets[:MAX_DISPLAY_ITEMS])]
 
 
-def _display_items(settings: DeviceSettings, layout: Layout) -> list[dict[str, Any]]:
+def display_items(settings: DeviceSettings, layout: Layout) -> list[dict[str, Any]]:
     return [
         {
             "displayitemid": item_id,

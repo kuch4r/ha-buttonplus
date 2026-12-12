@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+from collections.abc import Callable
 from typing import Any
 
 from homeassistant.core import HomeAssistant
@@ -83,6 +84,12 @@ class SettingsStore:
         self.draft_generation = 0
         self.applied: DeviceSettings | None = None
         self.applied_generation: int | None = None
+        self._listeners: list[Callable[[], None]] = []
+
+    def add_listener(self, listener: Callable[[], None]) -> Callable[[], None]:
+        """Called whenever a new draft is saved."""
+        self._listeners.append(listener)
+        return lambda: self._listeners.remove(listener)
 
     async def async_load(self) -> None:
         data = await self._store.async_load()
@@ -97,8 +104,11 @@ class SettingsStore:
         """Store a new draft and return its generation."""
         self.draft = settings
         self.draft_generation += 1
+        generation = self.draft_generation  # another save may run while this one writes
+        for listener in list(self._listeners):
+            listener()
         await self._async_write()
-        return self.draft_generation
+        return generation
 
     async def async_mark_applied(self, generation: int, settings: DeviceSettings) -> None:
         """Record that `settings`, saved as draft `generation`, are now on the device.

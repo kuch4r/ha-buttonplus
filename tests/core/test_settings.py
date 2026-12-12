@@ -79,3 +79,10 @@ def test_settings_without_brightness_get_the_default() -> None:
     data = default_settings().to_dict()
     del data["general"]["brightness"]
     assert DeviceSettings.from_dict(data) == default_settings()
+
+
+def test_a_clock_format_must_be_text() -> None:
+    data = default_settings().to_dict()
+    data["home"]["widgets"][0]["options"] = {"format": 5}
+    with pytest.raises(SettingsError):
+        DeviceSettings.from_dict(data)

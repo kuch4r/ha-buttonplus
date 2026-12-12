@@ -249,6 +249,6 @@ def _optional_str(value: Any) -> str | None:
 
 def _time(value: Any) -> time:
     try:
-        return time.fromisoformat(value)
+        return time.fromisoformat(value).replace(second=0, microsecond=0)  # stored as HH:MM
     except ValueError as err:
         raise SettingsError(f"Expected a time HH:MM, got {value!r}") from err

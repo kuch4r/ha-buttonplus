@@ -42,6 +42,8 @@ class Widget:
             )
         except (KeyError, TypeError) as err:
             raise SettingsError(f"Malformed widget: {err!r}") from err
+        if "format" in widget.options:
+            _str(widget.options["format"])
         return widget
 
     def to_dict(self) -> dict[str, Any]:
