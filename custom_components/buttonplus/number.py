@@ -40,6 +40,6 @@ class BrightnessNumber(ButtonPlusEntity, NumberEntity):
         return self._display.brightness
 
     async def async_set_native_value(self, value: float) -> None:
-        if not self._display.state.machine.publishing:
+        if not self._display.state.machine.publishing or not self._display.applied:
             raise HomeAssistantError(translation_domain=DOMAIN, translation_key="not_publishing")
         self._display.set_brightness(round(value))

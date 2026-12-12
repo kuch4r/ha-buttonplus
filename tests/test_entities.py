@@ -160,3 +160,25 @@ async def test_automatic_brightness_resumes_after_the_hold(
     async_fire_time_changed(hass)
     await _settle(hass, entry)
     assert hass.states.get(NUMBER).state == "55"
+
+
+async def test_brightness_cannot_be_set_before_the_first_apply(
+    hass: HomeAssistant,
+    entry,  # noqa: F811
+    hass_storage,
+) -> None:
+    await hass.config_entries.async_unload(entry.entry_id)
+    hass_storage[f"buttonplus.settings.{entry.entry_id}"]["data"]["applied"] = None
+    hass_storage[f"buttonplus.settings.{entry.entry_id}"]["data"]["applied_generation"] = None
+    with patch(
+        "custom_components.buttonplus.runtime.DeviceClient.get_config",
+        return_value=load_device_config("reference_3.1.9-V2"),
+    ):
+        await hass.config_entries.async_setup(entry.entry_id)
+        await hass.async_block_till_done()
+    async_fire_mqtt_message(hass, SENSOR, "21.486")
+    await hass.async_block_till_done()
+    with pytest.raises(HomeAssistantError):
+        await hass.services.async_call(
+            "number", "set_value", {"entity_id": NUMBER, "value": 30}, blocking=True
+        )

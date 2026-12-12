@@ -137,6 +137,11 @@ class DisplayOutput:
         )
         self.presses.handle(button, press, self._runtime.layout, applied if acting else None, screen_off=dark)
 
+    @property
+    def applied(self) -> bool:
+        """Whether settings were applied: before that the device has none of our output."""
+        return self._store.applied is not None
+
     @callback
     def set_brightness(self, value: int) -> None:
         """Hold a level set by hand until the next day or night start."""
