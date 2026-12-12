@@ -18,6 +18,7 @@ from custom_components.buttonplus.const import (
     DOMAIN,
 )
 from custom_components.buttonplus.device_client import CannotConnect, InvalidResponse, NotButtonPlus
+from custom_components.buttonplus.store import BackupStore
 from tests.common import load_device_config
 
 HOST = "192.0.2.10"
@@ -50,6 +51,7 @@ async def test_manual_host_creates_entry(hass: HomeAssistant) -> None:
     result = await hass.config_entries.flow.async_configure(result["flow_id"], BROKER)
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert result["title"] == "Kitchen"
+    assert await BackupStore(hass, "btn_918274").async_load() == load_device_config("reference_3.1.9-V2")
     assert result["data"] == {
         "host": HOST,
         CONF_MACID: "btn_918274",

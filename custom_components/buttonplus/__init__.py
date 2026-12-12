@@ -9,14 +9,26 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ConfigEntryNotReady
+from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.event import async_track_time_interval
+from homeassistant.helpers.typing import ConfigType
 
+from .const import CONF_MACID, DOMAIN
+from .http import BackupView
 from .runtime import DeviceRuntime
+from .store import BackupStore
 
 PLATFORMS = [Platform.BINARY_SENSOR]
 POLL_INTERVAL = timedelta(minutes=1)
 
+CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
+
 type ButtonPlusConfigEntry = ConfigEntry[DeviceRuntime]
+
+
+async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
+    hass.http.register_view(BackupView())
+    return True
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ButtonPlusConfigEntry) -> bool:
@@ -34,3 +46,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: ButtonPlusConfigEntry) -
 async def async_unload_entry(hass: HomeAssistant, entry: ButtonPlusConfigEntry) -> bool:
     """Unload a Button+ config entry."""
     return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
+
+
+async def async_remove_entry(hass: HomeAssistant, entry: ButtonPlusConfigEntry) -> None:
+    """Removing the device from HA also deletes its backup."""
+    await BackupStore(hass, entry.data[CONF_MACID]).async_remove()

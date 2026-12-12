@@ -15,6 +15,7 @@ from .core.broker import broker_host, device_broker, unreachable_from_device
 from .core.layout import Layout, LayoutError, ModuleType, UnknownModuleError, parse_layout
 from .device_client import CannotConnect, DeviceClient, InvalidResponse, NotButtonPlus
 from .discovery import async_scan_network
+from .store import BackupStore
 
 MODULE_NAMES = {ModuleType.DISPLAY: "display", ModuleType.BAR: "button bar"}
 
@@ -161,6 +162,7 @@ class ButtonPlusConfigFlow(ConfigFlow, domain=DOMAIN):
                     CONF_USERNAME: user_input.get(CONF_USERNAME, ""),
                     CONF_PASSWORD: user_input.get(CONF_PASSWORD) or self._known_password(user_input),
                 }
+                await BackupStore(self.hass, info["macid"]).async_save_original(self._config)
                 return self.async_create_entry(
                     title=self._name,
                     data={
