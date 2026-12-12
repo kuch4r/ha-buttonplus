@@ -50,6 +50,15 @@ def test_device_broker_from_config() -> None:
     }
 
 
+@pytest.mark.parametrize(
+    ("url", "host"),
+    [("mqtt://[fd00:0:0::62]/", "fd00::62"), ("mqtt://mqtt.home.lan./", "mqtt.home.lan")],
+)
+def test_device_broker_host_is_normalised(url: str, host: str) -> None:
+    """The prefill must equal what the form stores, or the device's password is not kept."""
+    assert device_broker({"brokers": [{"url": url}]})["host"] == host
+
+
 @pytest.mark.parametrize("config", [{}, {"brokers": []}, {"brokers": [{"url": ""}]}])
 def test_device_broker_missing(config: dict) -> None:
     assert device_broker(config) is None
@@ -64,12 +73,16 @@ def test_device_broker_missing(config: dict) -> None:
         ("mqtt://mqtt.home.lan:1883", "mqtt.home.lan"),
         ("fd00::62", "fd00::62"),
         ("mqtt://[fd00::62]:1883/", "fd00::62"),
+        ("mqtt.home.lan.", "mqtt.home.lan"),
+        ("mqtt://mqtt.home.lan./", "mqtt.home.lan"),
     ],
 )
 def test_broker_host(value: str, host: str) -> None:
     assert broker_host(value) == host
 
 
-@pytest.mark.parametrize("value", ["", "mqtt://", "192.0.2.62/path", "my broker", "host:1883", "-bad.lan"])
+@pytest.mark.parametrize(
+    "value", ["", "mqtt://", "192.0.2.62/path", "my broker", "host:1883", "-bad.lan", "mqtt://[fd00::62", "."]
+)
 def test_broker_host_invalid(value: str) -> None:
     assert broker_host(value) is None

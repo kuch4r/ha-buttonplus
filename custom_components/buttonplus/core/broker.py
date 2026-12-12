@@ -16,7 +16,11 @@ def broker_host(value: str) -> str | None:
     """The host part of what the user typed (a bare host or a pasted mqtt:// URL), or None."""
     value = value.strip()
     if "://" in value:
-        value = urlsplit(value).hostname or ""
+        try:
+            value = urlsplit(value).hostname or ""
+        except ValueError:
+            return None
+    value = value.removesuffix(".") if value != "." else value
     try:
         return str(ipaddress.ip_address(value))
     except ValueError:
@@ -42,7 +46,7 @@ def device_broker(config: dict[str, Any]) -> dict[str, Any] | None:
         return None
     broker = brokers[0]
     url = broker.get("url") or ""
-    host = urlsplit(url if "://" in url else f"mqtt://{url}").hostname
+    host = broker_host(url if "://" in url else f"mqtt://{url}")
     if not host:
         return None
     return {
