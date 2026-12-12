@@ -119,10 +119,10 @@ An `event` entity fires for every press regardless. Service calls carry an HA `C
 
 ## 7. Home Assistant integration details
 
-- `manifest.dependencies: ["mqtt", "http", "frontend", "websocket_api"]`; setup waits for the MQTT client and raises `ConfigEntryNotReady` if it is missing.
+- `manifest.dependencies: ["mqtt", "http", "websocket_api"]`; setup waits for the MQTT client and raises `ConfigEntryNotReady` if it is missing.
 - Device offline at setup: setup still completes using the layout cached in the entry; entities exist and are unavailable.
 - Publishing starts at `async_at_started`, so restored states are present. `unknown`/`unavailable` render as a defined placeholder.
-- Panel, static path and websocket commands are registered once in `async_setup` (per integration), removed when the last entry unloads.
+- Websocket commands are registered once in `async_setup`. The panel (and its static path, once) is added with the first loaded entry and removed when the last entry unloads. `frontend` is not a hard dependency: without it, or without a built bundle, there is no panel and the integration still works.
 - Everything timed (minute tick, inactivity, debounce, forecast refresh, wake-ups) is registered through `entry.async_on_unload`. Runtime lives in `entry.runtime_data`.
 - IP change: discovery updates the host of the entry with the matching `macid`; a reconfigure flow allows manual change.
 - Missing or renamed entities referenced in settings raise a repair issue.

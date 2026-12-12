@@ -4,5 +4,6 @@ __pycache__/
 .pytest_cache/
 .ruff_cache/
 node_modules/
+/custom_components/buttonplus/frontend/
 .DS_Store
 /captures/

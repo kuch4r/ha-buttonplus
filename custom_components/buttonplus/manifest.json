@@ -1,6 +1,9 @@
 {
   "domain": "buttonplus",
   "name": "Button+",
+  "after_dependencies": [
+    "frontend"
+  ],
   "codeowners": [
     "@kuch4r"
   ],

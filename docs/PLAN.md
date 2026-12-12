@@ -79,7 +79,7 @@ Companion to `SPEC.md` and `ARCHITECTURE.md`.
 |---|---|---|
 | 1.33 | Websocket: `devices`, `device/status`, `settings/get`, `validate`, `apply` with revision | Admin-only on every command; stale revision rejected |
 | 1.34 | Websocket: `preview/subscribe` | Pushes a new page model when the draft or inputs change |
-| 1.35 | Frontend scaffold, panel registered in `async_setup`, release build | Panel removed with the last entry |
+| 1.35 | Frontend scaffold, panel added with the first entry, release build | Panel removed with the last entry |
 | 1.36 | `bp-device-preview` | Renders captured layouts from a page model |
 | 1.37 | General tab: navigation buttons, timeout, brightness; status banner | Forms emit settings; apply errors shown |
 | 1.38 | End-to-end smoke in Docker | Onboard, page with the device button, clock visible |

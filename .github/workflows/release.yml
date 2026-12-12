@@ -1,0 +1,30 @@
+name: Release
+
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: write
+
+jobs:
+  zip:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - name: Set the manifest version from the tag
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          jq --arg v "$version" '.version = $v' custom_components/buttonplus/manifest.json > manifest.tmp
+          mv manifest.tmp custom_components/buttonplus/manifest.json
+      - name: Zip the integration with the panel bundle
+        run: cd custom_components/buttonplus && zip -r "$GITHUB_WORKSPACE/buttonplus.zip" . -x '__pycache__/*' '*/__pycache__/*'
+      - run: gh release upload "$GITHUB_REF_NAME" buttonplus.zip --clobber
+        env:
+          GH_TOKEN: ${{ github.token }}
