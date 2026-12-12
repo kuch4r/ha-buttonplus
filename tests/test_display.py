@@ -36,7 +36,13 @@ async def _no_wait(_seconds: float) -> None:
 
 
 @pytest.fixture
-async def entry(hass: HomeAssistant, hass_storage, mqtt_mock, freezer):
+def settings() -> dict:
+    """Applied settings; tests override this with `pytest.mark.parametrize`."""
+    return default_settings().to_dict()
+
+
+@pytest.fixture
+async def entry(hass: HomeAssistant, hass_storage, mqtt_mock, freezer, settings):
     await hass.config.async_set_time_zone("UTC")
     freezer.move_to(START.replace(tzinfo=dt_util.UTC))
     config = load_device_config("reference_3.1.9-V2")
@@ -54,7 +60,6 @@ async def entry(hass: HomeAssistant, hass_storage, mqtt_mock, freezer):
         },
     )
     entry.add_to_hass(hass)
-    settings = default_settings().to_dict()
     hass_storage[f"buttonplus.settings.{entry.entry_id}"] = {
         "version": 1,
         "minor_version": 1,
@@ -250,3 +255,77 @@ async def test_inactivity_counts_real_seconds_across_a_dst_change(
     _press(hass, "5-2", "release")
     await _tick(hass, freezer, 31)  # clocks went back from 02:00 to 01:00 meanwhile
     assert _page_sets(mqtt_mock) == [(PAGE_SET, "1", 0, False)]
+
+
+BRIGHTNESS = "buttonplus/btn_kitchen/brightness/set"
+LIGHT = "buttonplus/btn_kitchen/sensor/sens2"
+
+
+def _brightness(mqtt_mock) -> list:
+    return [c.args[1:] for c in mqtt_mock.async_publish.call_args_list if c.args[0] == BRIGHTNESS]
+
+
+def _with_brightness(**brightness) -> dict:
+    data = default_settings().to_dict()
+    data["general"]["brightness"].update(brightness)
+    return data
+
+
+async def test_device_light_sensor_sets_the_brightness(hass: HomeAssistant, entry, mqtt_mock) -> None:
+    await _seen(hass, entry, mqtt_mock)
+    async_fire_mqtt_message(hass, LIGHT, "50")
+    await _settle(hass, entry)
+    assert _brightness(mqtt_mock) == [("55", 0, True)]
+
+
+async def test_small_lux_changes_publish_nothing(hass: HomeAssistant, entry, mqtt_mock) -> None:
+    await _seen(hass, entry, mqtt_mock)
+    async_fire_mqtt_message(hass, LIGHT, "50")
+    async_fire_mqtt_message(hass, LIGHT, "55")
+    await _settle(hass, entry)
+    assert _brightness(mqtt_mock) == [("55", 0, True)]
+
+
+@pytest.mark.parametrize("settings", [_with_brightness(sensor="sensor.lux")])
+async def test_ha_light_sensor_sets_the_brightness(hass: HomeAssistant, entry, mqtt_mock) -> None:
+    await _seen(hass, entry, mqtt_mock)
+    async_fire_mqtt_message(hass, LIGHT, "50")  # the device's own sensor is not used
+    hass.states.async_set("sensor.lux", "500")
+    await _settle(hass, entry)
+    assert _brightness(mqtt_mock) == [("100", 0, True)]
+
+
+@pytest.mark.parametrize("settings", [_with_brightness(mode="sun")])
+async def test_sun_elevation_sets_the_brightness(hass: HomeAssistant, entry, mqtt_mock) -> None:
+    await _seen(hass, entry, mqtt_mock)
+    hass.states.async_set("sun.sun", "above_horizon", {"elevation": 2})
+    await _settle(hass, entry)
+    assert _brightness(mqtt_mock) == [("55", 0, True)]
+
+
+NIGHT_NOW = _with_brightness(night_off=True, day_start="08:00", night_start="07:00")  # 07:05 is night
+
+
+@pytest.mark.parametrize("settings", [NIGHT_NOW])
+async def test_screen_is_off_at_night(hass: HomeAssistant, entry, mqtt_mock) -> None:
+    """Even before the light sensor has reported."""
+    async_fire_mqtt_message(hass, SENSOR, "21.486")
+    await _settle(hass, entry)
+    assert _brightness(mqtt_mock) == [("0", 0, True)]
+
+
+@pytest.mark.parametrize("settings", [NIGHT_NOW])
+async def test_first_press_at_night_only_wakes(hass: HomeAssistant, entry, mqtt_mock, freezer) -> None:
+    await _seen(hass, entry, mqtt_mock)
+    async_fire_mqtt_message(hass, LIGHT, "50")
+    await _settle(hass, entry)
+    _press(hass, "4-0")
+    await _settle(hass, entry)
+    assert _page_sets(mqtt_mock) == []
+    assert _brightness(mqtt_mock) == [("55", 0, True)]
+    _press(hass, "4-0")
+    await _settle(hass, entry)
+    assert _page_sets(mqtt_mock) == [(PAGE_SET, "1", 0, False)]
+    await _tick(hass, freezer, 31)
+    await _settle(hass, entry)
+    assert _brightness(mqtt_mock)[-1] == ("0", 0, True)

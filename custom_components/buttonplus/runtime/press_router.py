@@ -8,7 +8,7 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.dispatcher import async_dispatcher_send
 
 from ..const import DOMAIN
-from ..core.actions import SetPage
+from ..core.actions import SetPage, Wake
 from ..core.layout import Layout
 from ..core.navigation import nav_buttons, pages
 from ..core.presses import PressInput, route
@@ -29,14 +29,24 @@ class PressRouter:
         entry_id: str,
         pages_: PageTracker,
         set_page: Callable[[int], None],
+        wake: Callable[[], None],
     ) -> None:
         self._hass = hass
         self._signal = press_signal(entry_id)
         self._pages = pages_
         self._set_page = set_page
+        self._wake = wake
 
     @callback
-    def handle(self, button: str, press: Press, layout: Layout, settings: DeviceSettings | None) -> None:
+    def handle(
+        self,
+        button: str,
+        press: Press,
+        layout: Layout,
+        settings: DeviceSettings | None,
+        *,
+        screen_off: bool = False,
+    ) -> None:
         """`settings` are the applied ones; None while nothing may be published."""
         self._pages.press(button)
         async_dispatcher_send(self._hass, self._signal, button, press)
@@ -49,8 +59,11 @@ class PressRouter:
                 page=self._pages.page,
                 nav=nav_buttons(layout),
                 order=pages(settings),
+                screen_off=screen_off,
             )
         )
         for action in actions:
             if isinstance(action, SetPage):
                 self._set_page(action.page)
+            elif isinstance(action, Wake):
+                self._wake()

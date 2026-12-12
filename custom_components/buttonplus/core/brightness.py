@@ -1,6 +1,9 @@
 """Auto brightness: one level (0-100, as on `brightness/set`) for the whole device.
 No Home Assistant imports.
 
+With `night_off` the screen is off (level 0) between night and day start; a press wakes
+it for a while.
+
 Sources: a light sensor (the device's own by default, or an HA illuminance sensor) on a log
 scale between a dark and a bright level, the sun's elevation, or fixed day/night times.
 """
@@ -15,6 +18,7 @@ from typing import Any
 from .errors import SettingsError
 
 MODES = ("lux", "sun", "time")
+LIGHT_SENSOR_TYPE = 7  # `sensors[].type` of the ambient light sensor (reference config)
 
 
 @dataclass(frozen=True)
@@ -30,6 +34,7 @@ class Brightness:
     day_start: time = time(7)
     night_start: time = time(22)
     hysteresis: int = 5
+    night_off: bool = False
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> Brightness:
@@ -47,6 +52,7 @@ class Brightness:
                 day_start=_time(data.get("day_start", d.day_start.isoformat("minutes"))),
                 night_start=_time(data.get("night_start", d.night_start.isoformat("minutes"))),
                 hysteresis=_int(data.get("hysteresis", d.hysteresis), 0, 50),
+                night_off=_bool(data.get("night_off", d.night_off)),
             )
         except (TypeError, AttributeError) as err:
             raise SettingsError(f"Malformed brightness: {err!r}") from err
@@ -73,7 +79,61 @@ class Brightness:
             "day_start": self.day_start.isoformat("minutes"),
             "night_start": self.night_start.isoformat("minutes"),
             "hysteresis": self.hysteresis,
+            "night_off": self.night_off,
         }
+
+
+@dataclass(frozen=True)
+class Inputs:
+    lux: float | None = None
+    elevation: float | None = None
+
+
+@dataclass(frozen=True)
+class Level:
+    value: int | None  # None: not known yet, send nothing
+    next_wakeup: datetime | None  # when it changes by time alone
+
+
+def light_sensor(device_config: dict[str, Any]) -> str | None:
+    """The `sensorid` of the device's own light sensor, if it has one."""
+    for sensor in device_config.get("sensors", []):
+        if sensor.get("type") == LIGHT_SENSOR_TYPE:
+            return sensor.get("sensorid")
+    return None
+
+
+def level(
+    b: Brightness,
+    inputs: Inputs,
+    now: datetime,
+    *,
+    current: int | None = None,
+    awake_until: datetime | None = None,
+) -> Level:
+    """`current` is the last level sent with the screen on; `now` is local."""
+    wakeups: list[datetime] = []
+    if b.mode == "time":
+        target, change = time_level(now, b)
+        wakeups.append(change)
+    elif b.mode == "sun":
+        target = None if inputs.elevation is None else sun_level(inputs.elevation, b)
+    else:
+        target = None if inputs.lux is None else lux_level(inputs.lux, b)
+    value = current if target is None else settle(current, target, b)
+    if b.night_off:
+        wakeups.append(_daytime(now, b)[1])
+        if awake_until is not None and now < awake_until:
+            wakeups.append(awake_until)
+        if screen_off(b, now, awake_until=awake_until):
+            value = 0
+    return Level(value, min(wakeups, default=None))
+
+
+def screen_off(b: Brightness, now: datetime, *, awake_until: datetime | None = None) -> bool:
+    if not b.night_off or (awake_until is not None and now < awake_until):
+        return False
+    return not _daytime(now, b)[0]
 
 
 def lux_level(lux: float, b: Brightness) -> int:
@@ -89,14 +149,19 @@ def sun_level(elevation: float, b: Brightness) -> int:
 
 def time_level(now: datetime, b: Brightness) -> tuple[int, datetime]:
     """Level now and when it next changes; `now` is local, times are wall-clock times."""
+    day, change = _daytime(now, b)
+    return (b.maximum if day else b.minimum), change
+
+
+def _daytime(now: datetime, b: Brightness) -> tuple[bool, datetime]:
+    """Whether it is day, and when that next changes."""
     changes = sorted(
-        (datetime.combine(now.date() + timedelta(days=day), at, now.tzinfo), level)
-        for day in (-1, 0, 1)
-        for at, level in ((b.day_start, b.maximum), (b.night_start, b.minimum))
+        (datetime.combine(now.date() + timedelta(days=offset), at, now.tzinfo), day)
+        for offset in (-1, 0, 1)
+        for at, day in ((b.day_start, True), (b.night_start, False))
     )
-    current = next(level for at, level in reversed(changes) if at <= now)
-    following = next(at for at, _ in changes if at > now)
-    return current, following
+    day = next(day for at, day in reversed(changes) if at <= now)
+    return day, next(at for at, _ in changes if at > now)
 
 
 def settle(current: int | None, target: int, b: Brightness) -> int:
@@ -134,6 +199,12 @@ def _positive(value: Any) -> float:
     if number <= 0:
         raise SettingsError(f"Expected a positive number, got {value!r}")
     return number
+
+
+def _bool(value: Any) -> bool:
+    if not isinstance(value, bool):
+        raise SettingsError(f"Expected true or false, got {value!r}")
+    return value
 
 
 def _optional_str(value: Any) -> str | None:
