@@ -64,8 +64,9 @@ async def test_undecodable_body(client, aioclient_mock) -> None:
         {"info": {"macid": "x", "connectors": 5}},
         {"info": {"connectors": [{"connector": 1, "type": 1}]}},
         {"info": {"macid": ["x"], "connectors": [{"connector": 1, "type": 1}]}},
+        {"info": {"macid": "../../configuration", "connectors": [{"connector": 1, "type": 1}]}},
     ],
-    ids=["no-info", "no-connectors", "connectors-not-a-list", "no-macid", "macid-not-a-string"],
+    ids=["no-info", "no-connectors", "connectors-not-a-list", "no-macid", "macid-not-a-string", "macid-path"],
 )
 async def test_other_device_is_not_button_plus(client, aioclient_mock, body) -> None:
     aioclient_mock.get(URL, json=body)

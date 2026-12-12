@@ -3,11 +3,16 @@
 from __future__ import annotations
 
 import json
+import re
 from typing import Any
 
 from aiohttp import ClientError, ClientSession, ClientTimeout
 
 TIMEOUT = ClientTimeout(total=10)
+
+
+# The macid names files (backups), so it may not contain path characters.
+_MACID = re.compile(r"[A-Za-z0-9_-]{1,64}")
 
 
 class DeviceError(Exception):
@@ -51,7 +56,11 @@ class DeviceClient:
         if not isinstance(config, dict):
             raise InvalidResponse(f"{self.host} did not answer with a JSON object")
         info = config.get("info")
-        if not isinstance(info, dict) or not isinstance(info.get("macid"), str) or not info["macid"]:
+        if (
+            not isinstance(info, dict)
+            or not isinstance(info.get("macid"), str)
+            or not _MACID.fullmatch(info["macid"])
+        ):
             raise NotButtonPlus(f"{self.host} is not a Button+ device")
         connectors = info.get("connectors")
         if not isinstance(connectors, list) or not connectors:
