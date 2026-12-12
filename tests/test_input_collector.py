@@ -158,3 +158,16 @@ async def test_a_time_driven_template_renders_every_minute(hass: HomeAssistant, 
     await hass.async_block_till_done()
     assert collector.inputs.template(source) == "6"
     assert len(collector.renders) == 1
+
+
+@pytest.mark.parametrize(
+    ("source", "result"),
+    [
+        ("{{ '%.2f' | format(21) }}", "21.00"),
+        ("{{ '0.000010' }}", "0.000010"),
+        ("{{ '[1, 2]' }}", "[1, 2]"),
+    ],
+)
+async def test_template_results_are_the_rendered_text(hass: HomeAssistant, collector, source, result) -> None:
+    collector.track(Requirements(templates=frozenset({source})))
+    assert collector.inputs.template(source) == result

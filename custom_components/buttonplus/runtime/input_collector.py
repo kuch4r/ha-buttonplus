@@ -58,7 +58,7 @@ class InputCollector:
         if requirements.templates:
             info = async_track_template_result(
                 self._hass,
-                [TrackTemplate(Template(source, self._hass), None) for source in requirements.templates],
+                [TrackTemplate(_TextTemplate(source, self._hass), None) for source in requirements.templates],
                 self._templates_changed,
                 log_fn=lambda level, message: _LOGGER.debug(message),  # errors become problems
             )
@@ -128,6 +128,14 @@ class InputCollector:
             else:
                 self._notifications[key] = _notification(notification)
         self._changed()
+
+
+class _TextTemplate(Template):
+    """Rendered as text: HA would parse `21.00` into the number 21.0."""
+
+    @callback
+    def async_render(self, variables: Any = None, parse_result: bool = True, **kwargs: Any) -> Any:
+        return super().async_render(variables, False, **kwargs)
 
 
 def _notification(data: Any) -> Notification:
