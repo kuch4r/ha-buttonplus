@@ -1,0 +1,282 @@
+{
+  "info": {
+    "id": "btn_kitchen",
+    "mac": "00:00:00:00:00:00",
+    "macid": "btn_918274",
+    "ipaddress": "192.0.2.10",
+    "firmware": "3.1.9-V2",
+    "ssid": "",
+    "ledv2": true,
+    "psram": true,
+    "connectors": [
+      {
+        "id": 0,
+        "connector": 1,
+        "type": 0
+      },
+      {
+        "id": 1,
+        "connector": 2,
+        "type": 3
+      },
+      {
+        "id": 2,
+        "connector": 3,
+        "type": 1
+      },
+      {
+        "id": 3,
+        "connector": 4,
+        "type": 1
+      }
+    ],
+    "sensors": [
+      {
+        "type": 7,
+        "description": "Liteon LTR303 Ambient Light Sensor"
+      },
+      {
+        "type": 1,
+        "description": "Sensirion STS35 Temperature Sensor"
+      },
+      {
+        "type": 8,
+        "description": "ESP32S3 Free Memory"
+      },
+      {
+        "type": 9,
+        "description": "Wifi Strength"
+      },
+      {
+        "type": 6,
+        "description": "ESP32S3 Chip Temperature"
+      }
+    ]
+  },
+  "core": {
+    "deviceid": "btn_kitchen",
+    "location": "Kitchen",
+    "autobackup": true,
+    "brightness": 50,
+    "color": 16767093,
+    "wallledscolor": 0,
+    "statusbar": 2,
+    "topics": []
+  },
+  "buttons": [
+    {
+      "buttonid": "5-1",
+      "position": 5,
+      "page": 1,
+      "label": "",
+      "toplabel": "",
+      "svg": "<svg width=\"60\" height=\"60\" viewBox=\"0 0 30 24\"><path d=\"M10,13V5C10,3.34,8.66,2,7,2S4,3.34,4,5V13C1.79,14.66,1.34,17.79,3,20S7.79,22.66,10,21,12.66,16.21,11,14C10.72,13.62,10.38,13.28,10,13ZM7,4C7.55,4,8,4.45,8,5V8H6V5C6,4.45,6.45,4,7,4Z\" fill=\"#fff\"></path><path d=\"M23.41,12.17,26.58,9,28,10.41,23.41,15,18.82,10.41,20.24,9Z\" fill=\"blue\"></path></svg>\n",
+      "longdelay": 40,
+      "longrepeat": 15,
+      "topics": [],
+      "leds": [
+        {
+          "frontwall": "front",
+          "onrgb": 0,
+          "topics": []
+        },
+        {
+          "frontwall": "wall",
+          "onrgb": 0,
+          "topics": []
+        }
+      ]
+    },
+    {
+      "buttonid": "6-1",
+      "position": 6,
+      "page": 1,
+      "label": "",
+      "toplabel": "",
+      "svg": "<svg width=\"60\" height=\"60\" viewBox=\"0 0 30 24\"><path d=\"M10,13V5C10,3.34,8.66,2,7,2S4,3.34,4,5V13C1.79,14.66,1.34,17.79,3,20S7.79,22.66,10,21,12.66,16.21,11,14C10.72,13.62,10.38,13.28,10,13ZM7,4C7.55,4,8,4.45,8,5V8H6V5C6,4.45,6.45,4,7,4Z\" fill=\"#fff\"></path><path d=\"M23.41,11.83,26.58,15,28,13.59,23.41,9,18.82,13.59,20.24,15Z\" fill=\"red\"></path></svg>\n",
+      "longdelay": 40,
+      "longrepeat": 15,
+      "topics": [],
+      "leds": [
+        {
+          "frontwall": "front",
+          "onrgb": 16711680,
+          "topics": []
+        },
+        {
+          "frontwall": "wall",
+          "onrgb": 16711680,
+          "topics": []
+        }
+      ]
+    },
+    {
+      "buttonid": "3-0",
+      "position": 3,
+      "page": 0,
+      "label": "",
+      "toplabel": "",
+      "svg": "",
+      "longdelay": 40,
+      "longrepeat": 15,
+      "topics": [],
+      "leds": [
+        {
+          "frontwall": "front",
+          "onrgb": 0,
+          "topics": []
+        },
+        {
+          "frontwall": "wall",
+          "onrgb": 0,
+          "topics": []
+        }
+      ]
+    },
+    {
+      "buttonid": "4-0",
+      "position": 4,
+      "page": 0,
+      "label": "",
+      "toplabel": "",
+      "svg": "",
+      "longdelay": 40,
+      "longrepeat": 15,
+      "topics": [],
+      "leds": [
+        {
+          "frontwall": "front",
+          "onrgb": 0,
+          "topics": []
+        },
+        {
+          "frontwall": "wall",
+          "onrgb": 0,
+          "topics": []
+        }
+      ]
+    },
+    {
+      "buttonid": "7-1",
+      "position": 7,
+      "page": 1,
+      "label": "",
+      "toplabel": "",
+      "svg": "<svg width=\"60\" height=\"60\" viewBox=\"0 0 30 24\">\n  <path d=\"M18,13V5C18,3.34,16.66,2,15,2S12,3.34,12,5V13C9.79,14.66,9.34,17.79,11,20S15.79,22.66,18,21,20.66,16.21,19,14C18.72,13.62,18.38,13.28,18,13ZM15,4C15.55,4,16,4.45,16,5V8H14V5C14,4.45,14.45,4,15,4Z\" fill=\"#fff\"></path>\n  <path d=\"M9.21,4.79L22.21,17.79L20.79,19.21L7.79,6.21Z\" fill=\"red\"></path>\n</svg>",
+      "longdelay": 40,
+      "longrepeat": 15,
+      "topics": [],
+      "leds": [
+        {
+          "frontwall": "front",
+          "onrgb": 16711680,
+          "topics": []
+        },
+        {
+          "frontwall": "wall",
+          "onrgb": 0,
+          "topics": []
+        }
+      ]
+    }
+  ],
+  "displayitems": [
+    {
+      "displayitemid": "0",
+      "x": 0,
+      "y": 0,
+      "boxtype": 0,
+      "fontsize": 5,
+      "align": 1,
+      "width": 100,
+      "round": null,
+      "label": "Date / Time",
+      "unit": "",
+      "page": 0,
+      "topics": []
+    },
+    {
+      "displayitemid": "1",
+      "x": 0,
+      "y": 50,
+      "boxtype": 0,
+      "fontsize": 4,
+      "align": 1,
+      "width": 50,
+      "round": null,
+      "label": "Temperature",
+      "unit": "",
+      "page": 1,
+      "topics": []
+    },
+    {
+      "displayitemid": "2",
+      "x": 50,
+      "y": 50,
+      "boxtype": 0,
+      "fontsize": 4,
+      "align": 1,
+      "width": 50,
+      "round": null,
+      "label": "Target",
+      "unit": "",
+      "page": 1,
+      "topics": []
+    },
+    {
+      "displayitemid": "3",
+      "x": 0,
+      "y": 50,
+      "boxtype": 0,
+      "fontsize": 3,
+      "align": 1,
+      "width": 50,
+      "round": 0,
+      "label": "CO2",
+      "unit": "",
+      "page": 2,
+      "topics": []
+    },
+    {
+      "displayitemid": "4",
+      "x": 50,
+      "y": 50,
+      "boxtype": 0,
+      "fontsize": 3,
+      "align": 1,
+      "width": 50,
+      "round": 0,
+      "label": "PM22.5",
+      "unit": "",
+      "page": 2,
+      "topics": []
+    }
+  ],
+  "brokers": [
+    {
+      "brokerid": "home_assistant",
+      "url": "mqtt://192.0.2.62/",
+      "port": 1883,
+      "wsport": 1884,
+      "username": "REDACTED",
+      "password": "REDACTED",
+      "defaultschema": true,
+      "defaultschemalocalstate": true,
+      "hassdiscovery": true
+    }
+  ],
+  "sensors": [
+    {
+      "sensorid": "sens1",
+      "type": 1,
+      "interval": 10,
+      "topics": []
+    },
+    {
+      "sensorid": "sens2",
+      "type": 7,
+      "interval": 10,
+      "topics": []
+    }
+  ]
+}
