@@ -11,9 +11,9 @@ from homeassistant.const import CONF_HOST
 from homeassistant.core import CALLBACK_TYPE, HomeAssistant, callback
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
-from .const import CONF_CONNECTORS, CONF_FIRMWARE, CONF_MACID
-from .core.layout import Layout, LayoutError, parse_layout
-from .device_client import DeviceClient, DeviceError
+from ..const import CONF_CONNECTORS, CONF_FIRMWARE, CONF_MACID
+from ..core.layout import Layout, LayoutError, parse_layout
+from ..device_client import DeviceClient, DeviceError
 
 
 class DeviceRuntime:
