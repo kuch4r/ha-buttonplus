@@ -93,11 +93,11 @@ async def test_another_device_at_the_address_is_not_written(device, store) -> No
     assert store.applied is None
 
 
-async def test_offline_device_is_not_applied(applier, device, store) -> None:
+async def test_device_silent_on_mqtt_is_applied_over_http(applier, device, store) -> None:
     applier.machine = Machine(State.OFFLINE)
-    with pytest.raises(ApplyError):
-        await applier.async_apply()
-    assert device.saves == []
+    await applier.async_apply()
+    assert len(device.saves) == 1
+    assert store.applied == store.draft
 
 
 async def test_newer_draft_saved_during_an_apply_is_applied_after_it(applier, device, store) -> None:
