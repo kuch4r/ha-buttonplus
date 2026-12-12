@@ -46,6 +46,17 @@ async def test_publishes_desired_output_once_resumed(publisher: Publisher, sent:
     assert all(retain for *_, retain in sent)
 
 
+async def test_volatile_topics_are_sent_non_retained(publisher: Publisher, sent: list) -> None:
+    publisher.update({"t/a": "1", "t/b": "2"}, volatile={"t/b"})
+    publisher.resume()
+    await publisher.async_wait_idle()
+    assert [(topic, payload, retain) for _, topic, payload, retain in sent] == [
+        ("t/a", "1", True),
+        ("t/b", "", True),
+        ("t/b", "2", False),
+    ]
+
+
 async def test_only_changes_are_published(publisher: Publisher, sent: list) -> None:
     publisher.resume()
     publisher.update({"t/a": "1", "t/b": "2"})

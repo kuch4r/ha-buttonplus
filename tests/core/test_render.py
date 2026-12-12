@@ -38,6 +38,11 @@ def test_default_clock_shows_hours_and_minutes() -> None:
     assert result.desired == {TOPICS.item_value_set("0"): "07:05"}
 
 
+def test_clock_is_volatile() -> None:
+    """Not retained: a device rebooting while HA is down shows no time rather than a frozen one."""
+    assert render(default_settings(), LAYOUT, TOPICS, NOW).volatile == {TOPICS.item_value_set("0")}
+
+
 def test_next_render_is_at_the_next_minute() -> None:
     result = render(default_settings(), LAYOUT, TOPICS, NOW)
     assert result.next_wakeup == datetime(2026, 12, 12, 7, 6, tzinfo=UTC)

@@ -9,6 +9,7 @@ topics but mark their state unknown (`None`), so all are published or cleared ag
 from __future__ import annotations
 
 from collections.abc import Mapping
+from collections.abc import Set as AbstractSet
 from dataclasses import dataclass
 
 
@@ -22,8 +23,17 @@ class Publish:
 CLEAR = ""  # an empty retained payload deletes the retained message on the broker
 
 
-def diff(desired: Mapping[str, str], sent: Mapping[str, str | None]) -> list[Publish]:
-    """Publishes for topics that are new, changed or no longer desired, in topic order."""
-    changed = [(t, p) for t, p in desired.items() if t not in sent or sent[t] != p]
+def diff(
+    desired: Mapping[str, str], sent: Mapping[str, str | None], volatile: AbstractSet[str] = frozenset()
+) -> list[Publish]:
+    """Publishes for topics that are new, changed or no longer desired, in topic order.
+
+    `volatile` topics are sent non-retained, after first clearing whatever value the broker may
+    still retain for them (unknown after start or resync)."""
+    changed = [
+        (t, CLEAR if t in volatile and sent.get(t) is None else p)
+        for t, p in desired.items()
+        if t not in sent or sent[t] != p
+    ]
     stale = [(t, CLEAR) for t, p in sent.items() if t not in desired and p != CLEAR]
-    return [Publish(topic, payload) for topic, payload in sorted(changed + stale)]
+    return [Publish(t, p, t not in volatile or p == CLEAR) for t, p in sorted(changed + stale)]

@@ -6,14 +6,14 @@ import asyncio
 from typing import Any
 
 import voluptuous as vol
-from homeassistant.config_entries import ConfigEntryState, ConfigFlow, ConfigFlowResult
+from homeassistant.config_entries import ConfigEntry, ConfigEntryState, ConfigFlow, ConfigFlowResult
 from homeassistant.const import CONF_HOST, CONF_NAME, CONF_PASSWORD, CONF_PORT, CONF_USERNAME
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
 from .const import CONF_BROKER, CONF_CONNECTORS, CONF_DEVICE_ID, CONF_FIRMWARE, CONF_MACID, DOMAIN
 from .core.broker import broker_host, device_broker, unreachable_from_device
 from .core.layout import Layout, LayoutError, ModuleType, UnknownModuleError, parse_layout
-from .device_client import CannotConnect, DeviceClient, InvalidResponse, NotButtonPlus
+from .device_client import CannotConnect, DeviceClient, DeviceError, InvalidResponse, NotButtonPlus
 from .discovery import async_scan_network
 from .store import BackupError, BackupStore
 
@@ -97,7 +97,7 @@ class ButtonPlusConfigFlow(ConfigFlow, domain=DOMAIN):
             entry = configured.get(info["macid"])
             if entry is None:
                 choices[host] = f"{_default_name(config)} ({host}, {info.get('firmware', '')})"
-            elif entry.data.get(CONF_HOST) != host:
+            elif entry.data.get(CONF_HOST) != host and not await self._async_still_at(entry):
                 self.hass.config_entries.async_update_entry(entry, data={**entry.data, CONF_HOST: host})
                 if entry.state is ConfigEntryState.LOADED:
                     self.hass.config_entries.async_schedule_reload(entry.entry_id)
@@ -109,6 +109,16 @@ class ButtonPlusConfigFlow(ConfigFlow, domain=DOMAIN):
             errors=errors,
             description_placeholders=placeholders or None,
         )
+
+    async def _async_still_at(self, entry: ConfigEntry) -> bool:
+        """Whether the device still answers at its saved address; then another responder claiming
+        its id must not take over the address, and with it the config and broker credentials."""
+        client = DeviceClient(async_get_clientsession(self.hass), entry.data[CONF_HOST])
+        try:
+            config = await client.get_config()
+        except DeviceError:
+            return False
+        return config["info"].get("macid") == entry.unique_id
 
     async def _async_accept(
         self, host: str, config: dict[str, Any], errors: dict[str, str], placeholders: dict[str, str]

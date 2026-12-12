@@ -46,8 +46,9 @@ def test_second_apply_still_runs_when_the_first_fails() -> None:
     assert machine == Machine(State.APPLYING)
 
 
-def test_apply_waits_for_an_offline_device() -> None:
-    assert transition(Machine(), Event.APPLY) == Machine()
+def test_apply_runs_while_mqtt_is_silent() -> None:
+    """Apply only needs HTTP; it is how broken broker settings on the device get fixed."""
+    assert transition(Machine(), Event.APPLY) == Machine(State.APPLYING)
 
 
 def test_device_rebooting_during_apply_is_not_offline() -> None:

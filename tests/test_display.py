@@ -1,6 +1,8 @@
 """End to end: the applied Home clock is published once the device is seen, then once per minute."""
 
+import asyncio
 from datetime import datetime
+from functools import partial
 from unittest.mock import patch
 
 import pytest
@@ -14,11 +16,20 @@ from pytest_homeassistant_custom_component.common import (
 
 from custom_components.buttonplus.const import CONF_BROKER, CONF_CONNECTORS, CONF_FIRMWARE, DOMAIN
 from custom_components.buttonplus.core.settings import default_settings
+from custom_components.buttonplus.runtime.publisher import Publisher
 from tests.common import load_device_config
 
 CLOCK = "buttonplus/btn_kitchen/displayitem/0/value/set"
 SENSOR = "buttonplus/btn_kitchen/sensor/sens1"
 START = datetime(2026, 12, 12, 7, 5, 42)
+
+
+PUBLISHER = "custom_components.buttonplus.runtime.display.Publisher"
+
+
+async def _no_wait(_seconds: float) -> None:
+    """Throttling is covered by the publisher tests; here it only delays the asserts."""
+    await asyncio.sleep(0)
 
 
 @pytest.fixture
@@ -47,7 +58,10 @@ async def entry(hass: HomeAssistant, hass_storage, mqtt_mock, freezer):
         "key": f"buttonplus.settings.{entry.entry_id}",
         "data": {"draft": settings, "draft_generation": 1, "applied": settings, "applied_generation": 1},
     }
-    with patch("custom_components.buttonplus.runtime.DeviceClient.get_config", return_value=config):
+    with (
+        patch("custom_components.buttonplus.runtime.DeviceClient.get_config", return_value=config),
+        patch(PUBLISHER, partial(Publisher, sleep=_no_wait)),
+    ):
         await hass.config_entries.async_setup(entry.entry_id)
         await hass.async_block_till_done()
         yield entry
@@ -64,24 +78,32 @@ async def _tick(hass: HomeAssistant, freezer, seconds: float) -> None:
     await hass.async_block_till_done(wait_background_tasks=True)
 
 
+async def _settle(hass: HomeAssistant, entry) -> None:
+    """Until the publisher has sent everything."""
+    await hass.async_block_till_done(wait_background_tasks=True)
+    await entry.runtime_data.display.publisher.async_wait_idle()
+
+
 async def test_nothing_is_published_before_the_device_is_seen(hass: HomeAssistant, entry, mqtt_mock) -> None:
     assert _clock_publishes(mqtt_mock) == []
 
 
-async def test_clock_is_published_when_the_device_is_seen(hass: HomeAssistant, entry, mqtt_mock) -> None:
+async def test_clock_is_published_when_the_device_is_seen(
+    hass: HomeAssistant, entry, mqtt_mock, freezer
+) -> None:
     async_fire_mqtt_message(hass, SENSOR, "21.486")
-    await hass.async_block_till_done(wait_background_tasks=True)
-    assert _clock_publishes(mqtt_mock) == [(CLOCK, "07:05", 0, True)]
+    await _settle(hass, entry)
+    assert _clock_publishes(mqtt_mock) == [(CLOCK, "", 0, True), (CLOCK, "07:05", 0, False)]
 
 
 async def test_clock_is_published_once_per_minute(hass: HomeAssistant, entry, mqtt_mock, freezer) -> None:
     async_fire_mqtt_message(hass, SENSOR, "21.486")
-    await hass.async_block_till_done(wait_background_tasks=True)
+    await _settle(hass, entry)
     for _ in range(12):  # two minutes in 10 s steps, the device's sensors keep it alive
         await _tick(hass, freezer, 10)
         async_fire_mqtt_message(hass, SENSOR, "21.486")
-    await hass.async_block_till_done(wait_background_tasks=True)
-    assert [args[1] for args in _clock_publishes(mqtt_mock)] == ["07:05", "07:06", "07:07"]
+    await _settle(hass, entry)
+    assert [args[1] for args in _clock_publishes(mqtt_mock)] == ["", "07:05", "07:06", "07:07"]
 
 
 async def test_nothing_is_published_without_applied_settings(
