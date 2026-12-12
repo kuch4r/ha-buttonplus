@@ -18,7 +18,7 @@ from custom_components.buttonplus.const import (
     DOMAIN,
 )
 from custom_components.buttonplus.device_client import CannotConnect, InvalidResponse, NotButtonPlus
-from custom_components.buttonplus.store import BackupStore
+from custom_components.buttonplus.store import BackupError, BackupStore
 from tests.common import load_device_config
 
 HOST = "192.0.2.10"
@@ -110,6 +110,17 @@ async def test_malformed_core_section_still_shows_name_form(hass: HomeAssistant,
     result = await _start(hass, return_value=config)
     assert result["step_id"] == "name"
     assert _name_default(result) == "btn_kitchen"
+
+
+async def test_failed_backup_creates_no_entry(hass: HomeAssistant) -> None:
+    result = await _at_broker_step(hass, load_device_config("reference_3.1.9-V2"))
+    with patch(
+        "custom_components.buttonplus.config_flow.BackupStore.async_save_original", side_effect=BackupError
+    ):
+        result = await hass.config_entries.flow.async_configure(result["flow_id"], BROKER)
+    assert result["type"] is FlowResultType.FORM
+    assert result["errors"] == {"base": "backup_failed"}
+    assert not hass.config_entries.async_entries(DOMAIN)
 
 
 def _name_default(result) -> str:
