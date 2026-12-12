@@ -144,9 +144,9 @@ export class BpDeviceEditor extends LitElement {
     await this._refreshStatus();
   }
 
-  /** The preview shows the saved draft; Home widgets are placed where the unsaved one has them. */
+  /** The preview shows the saved settings; with unsaved edits, Home widgets are placed where the draft has them. */
   private _previewModel(): PageModel | undefined {
-    const widgets = this._settings?.home?.widgets;
+    const widgets = this._dirty ? this._settings?.home?.widgets : undefined;
     return this._model && widgets ? withDraftGeometry(this._model, widgets) : this._model;
   }
 

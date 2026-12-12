@@ -174,3 +174,18 @@ it("saves a widget dragged in the preview and shows it there before Apply", asyn
   const sent = calls.find((c) => c.type === "buttonplus/settings/apply")!;
   expect((sent.settings as Settings).home!.widgets[0]).toMatchObject({ y: 20, width: 80, source: "clock" });
 });
+
+it("follows another panel's saved widget move while this draft is untouched", async () => {
+  const { hass } = fakeHass();
+  let push: (model: unknown) => void = () => undefined;
+  hass.connection.subscribeMessage = vi.fn(async (callback: (event: never) => void) => {
+    push = callback as (model: unknown) => void;
+    callback(reference as never);
+    return () => undefined;
+  }) as HomeAssistant["connection"]["subscribeMessage"];
+  const { el, root } = await mount(hass);
+  push({ ...reference, items: [{ ...reference.items[0], y: 30 }] });
+  await settle(el);
+  const preview = root.querySelector("bp-device-preview") as BpDevicePreview;
+  expect(preview.model!.items[0]).toMatchObject({ y: 30 });
+});
