@@ -33,7 +33,10 @@ export class ButtonPlusPanel extends LitElement {
 
   render() {
     return html`
-      <header>Button+</header>
+      <header>
+        <ha-menu-button .hass=${this.hass} .narrow=${this.narrow}></ha-menu-button>
+        <span>Button+</span>
+      </header>
       <main>
         ${this._error
           ? html`<p class="error">${this._error}</p>`
@@ -63,8 +66,12 @@ export class ButtonPlusPanel extends LitElement {
       min-height: 100vh;
     }
     header {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      height: 56px;
       font-size: 20px;
-      padding: 16px;
+      padding: 0 16px;
       background: var(--app-header-background-color, var(--primary-color));
       color: var(--app-header-text-color, white);
     }
