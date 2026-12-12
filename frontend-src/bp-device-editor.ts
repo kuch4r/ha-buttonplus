@@ -7,6 +7,7 @@ import {
   errorMessage,
   getSettings,
   getStatus,
+  savedRevision,
   subscribePreview,
   validateSettings,
 } from "./api";
@@ -118,6 +119,11 @@ export class BpDeviceEditor extends LitElement {
     } catch (err) {
       this._stale = errorCode(err) === "stale_revision";
       this._error = errorMessage(err);
+      const saved = savedRevision(err);
+      if (saved !== undefined) {
+        this._revision = saved;
+        this._dirty = false;
+      }
     } finally {
       this._applying = false;
     }

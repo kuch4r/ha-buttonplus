@@ -110,6 +110,9 @@
   "exceptions": {
     "not_publishing": {
       "message": "The device is being configured or is detached; try again after the next apply."
+    },
+    "apply_failed": {
+      "message": "Saved, but the device did not take the settings: {error}"
     }
   }
 }

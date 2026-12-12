@@ -83,15 +83,23 @@ it("applies the edited settings with the revision they were loaded at", async ()
   expect(calls.filter((c) => c.type === "buttonplus/settings/apply").at(-1)!.revision).toBe(4);
 });
 
-it("shows an apply error", async () => {
-  const { hass } = fakeHass({
-    "buttonplus/settings/apply": () => Promise.reject({ code: "apply_failed", message: "Device rejected the config" }),
+it("shows an apply error and retries from the draft it saved", async () => {
+  const { hass, calls } = fakeHass({
+    "buttonplus/settings/apply": (msg) =>
+      Promise.reject({
+        code: "apply_failed",
+        message: "Device rejected the config",
+        translation_key: "apply_failed",
+        translation_placeholders: { error: "Device rejected the config", revision: (msg.revision as number) + 1 },
+      }),
   });
   const { root, edit, apply } = await mount(hass);
   await edit({ inactivity_timeout: 60 });
   await apply();
   expect(root.querySelector('[role="alert"]')?.textContent).toMatch(/Device rejected the config/);
   expect(root.querySelector(".reload")).toBeNull();
+  await apply();
+  expect(calls.filter((c) => c.type === "buttonplus/settings/apply").map((c) => c.revision)).toEqual([3, 4]);
 });
 
 it("offers a reload when the settings were changed elsewhere", async () => {

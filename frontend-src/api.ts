@@ -33,3 +33,10 @@ export const applySettings = (hass: HomeAssistant, entryId: string, settings: Se
 export function errorCode(err: unknown): string | undefined {
   return typeof err === "object" && err !== null && "code" in err ? String(err.code) : undefined;
 }
+
+/** An `apply_failed` error still saved the draft; this is its revision. */
+export function savedRevision(err: unknown): number | undefined {
+  if (errorCode(err) !== "apply_failed" || typeof err !== "object" || err === null) return undefined;
+  const placeholders = (err as { translation_placeholders?: { revision?: unknown } }).translation_placeholders;
+  return typeof placeholders?.revision === "number" ? placeholders.revision : undefined;
+}
