@@ -38,7 +38,9 @@ export function navigationWith(
 
 const PROBLEMS: Record<string, string> = {
   no_display: "Home has widgets but this device has no display.",
-  widget_overflow: "A widget runs off the right edge of the screen.",
+  widget_overflow: "A widget runs off the edge of the screen.",
+  widget_overlap: "A widget overlaps another one.",
+  undrawable_text: "A widget's label or unit has characters the screen cannot draw.",
   too_many_display_items: "Too many screen items; the extra ones are left out.",
   nav_button_missing: "A navigation button is not on this device.",
 };

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import sys
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -44,6 +45,11 @@ class Widget:
             raise SettingsError(f"Malformed widget: {err!r}") from err
         if "format" in widget.options:
             _str(widget.options["format"])
+        for key in ("label", "unit"):
+            if not isinstance(widget.options.get(key, ""), str):
+                raise SettingsError(f"Widget {key} must be text, got {widget.options[key]!r}")
+        if widget.options.get("round") is not None:
+            _int(widget.options["round"], 0, sys.maxsize)
         return widget
 
     def to_dict(self) -> dict[str, Any]:

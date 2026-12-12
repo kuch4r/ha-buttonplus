@@ -73,7 +73,10 @@ def test_widget_past_the_right_edge_is_reported() -> None:
 
 
 def test_too_many_display_items_are_reported_and_not_compiled() -> None:
-    widgets = [_widget(f"w{i}") for i in range(MAX_DISPLAY_ITEMS + 1)]
+    widgets = [
+        _widget(f"w{i}", x=20 * (i // 10), y=10 * (i % 10), width=20, fontsize=1)
+        for i in range(MAX_DISPLAY_ITEMS + 1)
+    ]
     settings = _with_widgets(*widgets)
     assert validate(settings, LAYOUT) == [Problem("too_many_display_items", "home")]
     assert len(compile_config(settings, LAYOUT, REFERENCE, BROKER)["displayitems"]) == MAX_DISPLAY_ITEMS
