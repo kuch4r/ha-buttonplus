@@ -55,7 +55,7 @@ class Publisher:
 
     def resync(self) -> None:
         """Forget what was sent, so the whole desired output is published again."""
-        self._sent.clear()
+        self._sent = {}  # a send in flight records into the old map
         self._kick()
 
     async def async_wait_idle(self) -> None:
@@ -72,13 +72,13 @@ class Publisher:
     async def _run(self) -> None:
         try:
             while not self._paused and (pending := diff(self._desired, self._sent)):
-                publish = pending[0]
+                publish, sent = pending[0], self._sent
                 try:
                     await self._send(publish.topic, publish.payload, publish.retain)
                 except Exception:  # any send error: keep `sent` accurate, retry on the next change
                     _LOGGER.warning("Publishing to %s failed; will retry on the next change", publish.topic)
                     return
-                self._sent[publish.topic] = publish.payload
+                sent[publish.topic] = publish.payload
                 await self._sleep(self._interval)
         finally:
             self._idle.set()
