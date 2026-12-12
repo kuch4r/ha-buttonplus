@@ -1,5 +1,6 @@
 """The input collector renders on changes to required states only, debounced."""
 
+import threading
 from datetime import timedelta
 
 import pytest
@@ -14,8 +15,8 @@ from custom_components.buttonplus.runtime.input_collector import InputCollector
 
 @pytest.fixture
 async def collector(hass: HomeAssistant):
-    renders: list[None] = []
-    collector = InputCollector(hass, lambda: renders.append(None))
+    renders: list[int] = []
+    collector = InputCollector(hass, lambda: renders.append(threading.get_ident()))
     collector.renders = renders
     yield collector
     collector.stop()
@@ -38,6 +39,12 @@ async def test_only_required_entities_render(hass: HomeAssistant, collector) -> 
     assert collector.renders == []
     await _set(hass, "sensor.t", "21.5")
     assert len(collector.renders) == 1
+
+
+async def test_changes_are_handled_in_the_event_loop(hass: HomeAssistant, collector) -> None:
+    collector.track(Requirements(entities=frozenset({"sensor.t"})))
+    await _set(hass, "sensor.t", "21.5")
+    assert collector.renders == [threading.get_ident()]
 
 
 async def test_any_entity_of_a_required_domain_renders(hass: HomeAssistant, collector) -> None:

@@ -17,11 +17,15 @@ COOLDOWN = 1.0  # seconds; the first change renders at once, a burst renders onc
 
 
 class InputCollector:
+    """`on_change` runs in the event loop."""
+
     def __init__(self, hass: HomeAssistant, on_change: Callable[[], None]) -> None:
         self._hass = hass
         self._requirements = Requirements()
         self._tracker: Callable[[], None] | None = None
-        self._debouncer = Debouncer(hass, _LOGGER, cooldown=COOLDOWN, immediate=True, function=on_change)
+        self._debouncer = Debouncer(
+            hass, _LOGGER, cooldown=COOLDOWN, immediate=True, function=callback(lambda: on_change())
+        )
 
     @callback
     def track(self, requirements: Requirements) -> None:
