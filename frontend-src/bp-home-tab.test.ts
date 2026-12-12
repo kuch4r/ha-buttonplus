@@ -111,6 +111,16 @@ it("shows the fields of each source", async () => {
   expect(field("format")).toBeNull();
 });
 
+it("suggests only weather entities for a weather widget", async () => {
+  const { el, root, field, change, emitted } = await mount("clock");
+  change("source", "weather");
+  el.settings = emitted.at(-1)!;
+  await el.updateComplete;
+  expect(field("entity")!.getAttribute("list")).toBe("weather-entities");
+  const options = [...root.querySelectorAll("#weather-entities option")].map((o) => o.getAttribute("value"));
+  expect(options).toEqual(["weather.home"]);
+});
+
 it("adds a widget in a free place and selects it", async () => {
   const { change, emitted, selections } = await mount();
   change("add", "weather");

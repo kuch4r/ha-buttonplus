@@ -113,7 +113,7 @@ export class BpHomeTab extends LitElement {
       >${label}
       <input
         name=${key}
-        list=${opts.entity ? "entities" : (opts.list ?? nothing)}
+        list=${opts.list ?? (opts.entity ? "entities" : nothing)}
         placeholder=${opts.placeholder ?? nothing}
         .value=${typeof value === "string" ? value : ""}
         ?disabled=${this.disabled}
@@ -160,7 +160,7 @@ export class BpHomeTab extends LitElement {
         ${this._text(w, "attribute", "Attribute", { placeholder: "The state" })} ${label}
         ${this._text(w, "unit", "Unit")} ${this._round(w)}`;
       case "weather":
-        return html`${this._text(w, "entity", "Weather entity", { entity: true })} ${label}`;
+        return html`${this._text(w, "entity", "Weather entity", { entity: true, list: "weather-entities" })} ${label}`;
       case "template":
         return html`${this._template(w)} ${label} ${this._text(w, "unit", "Unit")}`;
       default:
@@ -247,6 +247,9 @@ export class BpHomeTab extends LitElement {
       </fieldset>
       ${selected ? this._inspector(selected) : nothing}
       <datalist id="entities">${this.entities.map((e) => html`<option value=${e}></option>`)}</datalist>
+      <datalist id="weather-entities">
+        ${this.entities.filter((e) => e.startsWith("weather.")).map((e) => html`<option value=${e}></option>`)}
+      </datalist>
       <datalist id="formats">${CLOCK_FORMATS.map((f) => html`<option value=${f}></option>`)}</datalist>
     `;
   }
