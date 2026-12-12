@@ -78,9 +78,12 @@ async def test_already_configured_updates_host(hass: HomeAssistant) -> None:
     assert entry.data["host"] == HOST
 
 
-async def test_null_core_section_still_shows_name_form(hass: HomeAssistant) -> None:
+@pytest.mark.parametrize(
+    "core", [None, "x", {"location": ["Kitchen"]}], ids=["null", "string", "location-list"]
+)
+async def test_malformed_core_section_still_shows_name_form(hass: HomeAssistant, core) -> None:
     config = load_device_config("reference_3.1.9-V2")
-    config["core"] = None
+    config["core"] = core
     result = await _start(hass, return_value=config)
     assert result["step_id"] == "name"
     assert _name_default(result) == "btn_kitchen"
