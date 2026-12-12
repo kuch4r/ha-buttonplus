@@ -34,15 +34,16 @@ class NotButtonPlus(DeviceError):
 class DeviceClient:
     """Talks to one device over plain HTTP. The host may change; the device is identified by macid."""
 
-    def __init__(self, session: ClientSession, host: str) -> None:
+    def __init__(self, session: ClientSession, host: str, timeout: ClientTimeout = TIMEOUT) -> None:
         self._session = session
         self.host = host
+        self._timeout = timeout
 
     async def get_config(self) -> dict[str, Any]:
         """Full device config, including the read-only `info` section."""
         try:
             async with self._session.get(
-                f"http://{self.host}/config", timeout=TIMEOUT, allow_redirects=False
+                f"http://{self.host}/config", timeout=self._timeout, allow_redirects=False
             ) as resp:
                 status, body = resp.status, await resp.read()
         except (TimeoutError, ClientError) as err:
@@ -72,7 +73,7 @@ class DeviceClient:
         body = {key: value for key, value in config.items() if key != "info"}
         try:
             async with self._session.post(
-                f"http://{self.host}/configsave", json=body, timeout=TIMEOUT, allow_redirects=False
+                f"http://{self.host}/configsave", json=body, timeout=self._timeout, allow_redirects=False
             ) as resp:
                 status = resp.status
         except (TimeoutError, ClientError) as err:

@@ -1,5 +1,6 @@
-"""Manual onboarding: host -> detected device -> name -> entry keyed by macid."""
+"""Onboarding: manual host or scan -> detected device -> name -> broker -> entry keyed by macid."""
 
+import asyncio
 from unittest.mock import patch
 
 import pytest
@@ -19,8 +20,9 @@ GET_CONFIG = "custom_components.buttonplus.config_flow.DeviceClient.get_config"
 
 async def _start(hass: HomeAssistant, host: str = HOST, **patch_kwargs):
     result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": SOURCE_USER})
-    assert result["type"] is FlowResultType.FORM
-    assert result["step_id"] == "user"
+    assert result["type"] is FlowResultType.MENU
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], {"next_step_id": "manual"})
+    assert result["step_id"] == "manual"
     with patch(GET_CONFIG, **patch_kwargs):
         return await hass.config_entries.flow.async_configure(result["flow_id"], {"host": host})
 
@@ -67,7 +69,7 @@ async def test_name_defaults_to_device_location(hass: HomeAssistant) -> None:
 async def test_device_errors_reshow_form(hass: HomeAssistant, exc, error) -> None:
     result = await _start(hass, side_effect=exc)
     assert result["type"] is FlowResultType.FORM
-    assert result["step_id"] == "user"
+    assert result["step_id"] == "manual"
     assert result["errors"] == {"base": error}
 
 
@@ -182,3 +184,76 @@ async def test_broker_port_out_of_range_is_rejected(hass: HomeAssistant, port: i
     result = await _at_broker_step(hass, load_device_config("reference_3.1.9-V2"))
     with pytest.raises(InvalidData):
         await hass.config_entries.flow.async_configure(result["flow_id"], {**BROKER, "port": port})
+
+
+SCAN = "custom_components.buttonplus.config_flow.async_scan_network"
+
+
+async def _scan(hass: HomeAssistant, found: dict):
+    scanned = asyncio.Event()
+
+    async def scan(_hass: HomeAssistant) -> dict:
+        await scanned.wait()
+        return found
+
+    result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": SOURCE_USER})
+    with patch(SCAN, side_effect=scan):
+        result = await hass.config_entries.flow.async_configure(result["flow_id"], {"next_step_id": "scan"})
+        assert result["type"] is FlowResultType.SHOW_PROGRESS
+        scanned.set()
+        await hass.async_block_till_done()
+    return await hass.config_entries.flow.async_configure(result["flow_id"])
+
+
+def _other_device() -> dict:
+    config = load_device_config("reference_3.1.9-V2")
+    config["info"].update(macid="btn_000002", id="btn_hall")
+    config["core"]["location"] = "Hall"
+    return config
+
+
+def _two_devices() -> dict:
+    return {HOST: load_device_config("reference_3.1.9-V2"), "192.0.2.11": _other_device()}
+
+
+async def test_scan_lists_found_devices_and_continues_with_the_picked_one(hass: HomeAssistant) -> None:
+    result = await _scan(
+        hass, {HOST: load_device_config("reference_3.1.9-V2"), "192.0.2.11": _other_device()}
+    )
+    assert result["step_id"] == "pick"
+    choices = result["data_schema"].schema["host"].container
+    assert choices == {HOST: "Kitchen (192.0.2.10, 3.1.9-V2)", "192.0.2.11": "Hall (192.0.2.11, 3.1.9-V2)"}
+
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], {"host": "192.0.2.11"})
+    assert result["step_id"] == "name"
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], {"name": "Hall"})
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], BROKER)
+    assert result["data"]["host"] == "192.0.2.11"
+    assert result["result"].unique_id == "btn_000002"
+
+
+async def test_scan_hides_configured_devices_and_updates_their_host(hass: HomeAssistant) -> None:
+    entry = MockConfigEntry(domain=DOMAIN, unique_id="btn_918274", data={"host": "192.0.2.99"})
+    entry.add_to_hass(hass)
+    result = await _scan(
+        hass, {HOST: load_device_config("reference_3.1.9-V2"), "192.0.2.11": _other_device()}
+    )
+    assert list(result["data_schema"].schema["host"].container) == ["192.0.2.11"]
+    assert entry.data["host"] == HOST
+
+
+async def test_scan_without_new_devices_aborts(hass: HomeAssistant) -> None:
+    MockConfigEntry(domain=DOMAIN, unique_id="btn_918274", data={"host": HOST}).add_to_hass(hass)
+    result = await _scan(hass, {HOST: load_device_config("reference_3.1.9-V2")})
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "no_devices_found"
+
+
+async def test_picked_device_with_unknown_module_shows_error(hass: HomeAssistant) -> None:
+    config = load_device_config("reference_3.1.9-V2")
+    config["info"]["connectors"][0]["type"] = 9
+    result = await _scan(hass, {HOST: config})
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], {"host": HOST})
+    assert result["step_id"] == "pick"
+    assert result["errors"] == {"base": "unknown_module"}
+    assert result["description_placeholders"] == {"connector": "1", "type_code": "9"}

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 from typing import Any
 
 import voluptuous as vol
@@ -13,6 +14,7 @@ from .const import CONF_BROKER, CONF_DEVICE_ID, CONF_MACID, DOMAIN
 from .core.broker import broker_host, device_broker, unreachable_from_device
 from .core.layout import Layout, LayoutError, ModuleType, UnknownModuleError, parse_layout
 from .device_client import CannotConnect, DeviceClient, InvalidResponse, NotButtonPlus
+from .discovery import async_scan_network
 
 MODULE_NAMES = {ModuleType.DISPLAY: "display", ModuleType.BAR: "button bar"}
 
@@ -32,37 +34,97 @@ class ButtonPlusConfigFlow(ConfigFlow, domain=DOMAIN):
         self._config: dict[str, Any] = {}
         self._layout: Layout | None = None
         self._name = ""
+        self._scan_task: asyncio.Task[dict[str, dict[str, Any]]] | None = None
+        self._found: dict[str, dict[str, Any]] = {}
 
     async def async_step_user(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """Scan the local network or enter the address by hand."""
+        return self.async_show_menu(step_id="user", menu_options=["scan", "manual"])
+
+    async def async_step_manual(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         """Manual host or IP address."""
         errors: dict[str, str] = {}
         placeholders: dict[str, str] = {}
-        if user_input is not None:
+        # After the scan, HA passes the scan step's input on to this step.
+        if user_input is not None and CONF_HOST in user_input:
             host = user_input[CONF_HOST].strip()
             client = DeviceClient(async_get_clientsession(self.hass), host)
             try:
                 config = await client.get_config()
-                layout = parse_layout(config["info"])
             except CannotConnect:
                 errors["base"] = "cannot_connect"
             except NotButtonPlus:
                 errors["base"] = "not_buttonplus"
-            except UnknownModuleError as err:
-                errors["base"] = "unknown_module"
-                placeholders = {"connector": str(err.connector), "type_code": str(err.type_code)}
-            except (InvalidResponse, LayoutError):
+            except InvalidResponse:
                 errors["base"] = "invalid_response"
             else:
-                await self.async_set_unique_id(config["info"]["macid"])
-                self._abort_if_unique_id_configured(updates={CONF_HOST: host})
-                self._host, self._config, self._layout = host, config, layout
-                return await self.async_step_name()
+                if (result := await self._async_accept(host, config, errors, placeholders)) is not None:
+                    return result
         return self.async_show_form(
-            step_id="user",
+            step_id="manual",
             data_schema=vol.Schema({vol.Required(CONF_HOST): str}),
             errors=errors,
             description_placeholders=placeholders or None,
         )
+
+    async def async_step_scan(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """Ask every address of HA's local networks for /config."""
+        if self._scan_task is None:
+            self._scan_task = self.hass.async_create_task(async_scan_network(self.hass))
+        if not self._scan_task.done():
+            return self.async_show_progress(
+                step_id="scan", progress_action="scan", progress_task=self._scan_task
+            )
+        self._found = self._scan_task.result()
+        return self.async_show_progress_done(next_step_id="pick")
+
+    async def async_step_pick(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """Choose one of the devices the scan found that is not set up yet."""
+        errors: dict[str, str] = {}
+        placeholders: dict[str, str] = {}
+        # After the scan, HA passes the scan step's input on to this step.
+        if user_input is not None and CONF_HOST in user_input:
+            host = user_input[CONF_HOST]
+            if (
+                result := await self._async_accept(host, self._found[host], errors, placeholders)
+            ) is not None:
+                return result
+        configured = {entry.unique_id: entry for entry in self._async_current_entries(include_ignore=False)}
+        choices: dict[str, str] = {}
+        for host, config in self._found.items():
+            info = config["info"]
+            entry = configured.get(info["macid"])
+            if entry is None:
+                location = (config.get("core") or {}).get("location") or info.get("id", "")
+                choices[host] = f"{location} ({host}, {info.get('firmware', '')})"
+            elif entry.data.get(CONF_HOST) != host:
+                self.hass.config_entries.async_update_entry(entry, data={**entry.data, CONF_HOST: host})
+        if not choices:
+            return self.async_abort(reason="no_devices_found")
+        return self.async_show_form(
+            step_id="pick",
+            data_schema=vol.Schema({vol.Required(CONF_HOST): vol.In(choices)}),
+            errors=errors,
+            description_placeholders=placeholders or None,
+        )
+
+    async def _async_accept(
+        self, host: str, config: dict[str, Any], errors: dict[str, str], placeholders: dict[str, str]
+    ) -> ConfigFlowResult | None:
+        """A Button+ answered at host: continue with it, or fill errors and return None."""
+        try:
+            layout = parse_layout(config["info"])
+        except UnknownModuleError as err:
+            errors["base"] = "unknown_module"
+            placeholders.update(connector=str(err.connector), type_code=str(err.type_code))
+            return None
+        except LayoutError:
+            errors["base"] = "invalid_response"
+            return None
+        await self.async_set_unique_id(config["info"]["macid"])
+        self._abort_if_unique_id_configured(updates={CONF_HOST: host})
+        self._host, self._config, self._layout = host, config, layout
+        return await self.async_step_name()
 
     async def async_step_name(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         """Confirm the detected device and give it a name."""

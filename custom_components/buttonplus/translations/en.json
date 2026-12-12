@@ -3,9 +3,23 @@
     "step": {
       "user": {
         "title": "Add a Button+ device",
+        "menu_options": {
+          "scan": "Scan my network",
+          "manual": "Enter the address"
+        }
+      },
+      "manual": {
+        "title": "Add a Button+ device",
         "description": "Enter the IP address or host name of the Button+ device.",
         "data": {
           "host": "Host"
+        }
+      },
+      "pick": {
+        "title": "Button+ devices found",
+        "description": "Devices that are already set up are not listed.",
+        "data": {
+          "host": "Device"
         }
       },
       "name": {
@@ -35,7 +49,11 @@
       "invalid_host": "Enter a host name or IP address, for example 192.168.0.62."
     },
     "abort": {
-      "already_configured": "This device is already set up. Its address has been updated."
+      "already_configured": "This device is already set up. Its address has been updated.",
+      "no_devices_found": "No Button+ device that is not set up yet answered on the local network. Use \"Enter the address\" instead."
+    },
+    "progress": {
+      "scan": "Asking every address of the local network whether it is a Button+ device. This takes up to a minute."
     }
   }
 }
