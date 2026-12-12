@@ -55,3 +55,55 @@ def device_broker(config: dict[str, Any]) -> dict[str, Any] | None:
         "username": broker.get("username") or "",
         "password": broker.get("password") or "",
     }
+
+
+OWNED_BROKER_ID = "buttonplus_ha"
+_DEFAULT_WSPORT = 9001
+_PUBLIC_SUFFIX = "button.plus"
+
+
+def _url_host(url: str) -> str | None:
+    return broker_host(url if "://" in url else f"mqtt://{url}")
+
+
+def owned_brokers(brokers: list[dict[str, Any]], broker: dict[str, Any]) -> list[dict[str, Any]]:
+    """`brokers` with exactly one owned broker for `broker` (host/port/username/password).
+
+    A broker already pointing at the same host and port is taken over (keeping its unknown
+    fields) so the device does not connect twice. Others stay, all with HA discovery off,
+    because this integration is the only source of entities.
+    """
+    host = broker_host(broker["host"]) or broker["host"]
+    result: list[dict[str, Any]] = []
+    taken: dict[str, Any] | None = None
+    for existing in brokers:
+        same = existing.get("brokerid") == OWNED_BROKER_ID or (
+            _url_host(existing.get("url") or "") == host and existing.get("port", 1883) == broker["port"]
+        )
+        if same:
+            taken = taken or existing
+        else:
+            result.append({**existing, "hassdiscovery": False})
+    url_host = f"[{host}]" if ":" in host else host
+    result.append(
+        {
+            **(taken or {}),
+            "brokerid": OWNED_BROKER_ID,
+            "url": f"mqtt://{url_host}/",
+            "port": broker["port"],
+            "wsport": (taken or {}).get("wsport", _DEFAULT_WSPORT),
+            "username": broker.get("username", ""),
+            "password": broker.get("password", ""),
+            "defaultschema": True,
+            "defaultschemalocalstate": True,
+            "hassdiscovery": False,
+        }
+    )
+    return result
+
+
+def broker_warnings(config: dict[str, Any]) -> list[str]:
+    """Problems with a compiled config's brokers: `public_broker` if the Button+ cloud broker is kept."""
+    hosts = [_url_host(b.get("url") or "") or "" for b in config.get("brokers") or []]
+    public = any(h == _PUBLIC_SUFFIX or h.endswith(f".{_PUBLIC_SUFFIX}") for h in hosts)
+    return ["public_broker"] if public else []
