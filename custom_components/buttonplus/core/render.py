@@ -13,6 +13,7 @@ from typing import Any
 
 from .clock import clock_format
 from .compiler import slot_map
+from .glyphs import charset, drawable
 from .inputs import Inputs
 from .layout import Layout
 from .settings import DeviceSettings, Widget
@@ -42,7 +43,8 @@ def render(
         if item is None:
             continue
         if widget.source == "clock":
-            desired[topics.item_value_set(item)] = now.strftime(clock_format(widget))
+            text = now.strftime(clock_format(widget))
+            desired[topics.item_value_set(item)] = drawable(text, charset(widget.fontsize))[0]
             volatile.add(topics.item_value_set(item))
             next_wakeup = _next_minute(now)
         elif widget.source == "entity":

@@ -62,3 +62,9 @@ def test_names_cannot_be_drawn_in_the_large_font(fmt: str) -> None:
 
 def test_default_settings_are_valid() -> None:
     assert validate(default_settings(), LAYOUT) == []
+
+
+def test_characters_with_a_plain_form_are_sent_transliterated() -> None:
+    settings = _clock(fontsize=5, format="%H\u2013%M")  # en dash
+    assert validate(settings, LAYOUT) == []
+    assert render(settings, LAYOUT, TOPICS, EVENING).desired == {VALUE: "19-05"}
