@@ -72,10 +72,12 @@ class Layout:
 
 def parse_layout(info: dict[str, Any]) -> Layout:
     connectors = info.get("connectors")
-    if not connectors:
+    if not isinstance(connectors, list) or not connectors:
         raise LayoutError("Device reports no connectors")
     modules: dict[int, Module] = {}
     for entry in connectors:
+        if not isinstance(entry, dict):
+            raise LayoutError(f"Malformed connector entry: {entry}")
         connector, type_code = entry.get("connector"), entry.get("type")
         if connector not in CONNECTORS or not isinstance(type_code, int):
             raise LayoutError(f"Malformed connector entry: {entry}")

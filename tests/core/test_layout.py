@@ -66,11 +66,13 @@ def test_unknown_module_type_is_refused_with_details() -> None:
     [
         {},
         {"connectors": []},
+        {"connectors": 5},
+        {"connectors": [None]},
         {"connectors": [{"connector": 1}]},
         {"connectors": [{"connector": 5, "type": 1}]},
         {"connectors": [{"connector": 1, "type": 1}, {"connector": 1, "type": 3}]},
     ],
-    ids=["missing", "empty", "no-type", "out-of-range", "duplicate"],
+    ids=["missing", "empty", "not-a-list", "null-entry", "no-type", "out-of-range", "duplicate"],
 )
 def test_malformed_connectors(info: dict) -> None:
     with pytest.raises(LayoutError):
