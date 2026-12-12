@@ -107,7 +107,8 @@ Companion to `SPEC.md` and `ARCHITECTURE.md`.
 | 2.12 | Notification text widget | Active rule's text appears in its slot |
 | 2.13 | Panel: Home editor - geometry functions, then drag/resize | Unit tests for snap/overlap; browser component test for drag |
 | 2.13b | Repair issue for missing/renamed entities | Removed entity raises the issue |
-| 2.14 | Panel: inspector for widgets and buttons, starter layouts | Form tests |
+| 2.14a | Panel: Home widget inspector, starter layouts | Form tests; starter layouts pass backend validation |
+| 2.14b | Panel: button (indicator) inspector | Form tests |
 | 2.15 | Panel: notification rules editor | Form tests |
 | 2.R | Real-device checklist | Preview vs photo of the device; LED behaviour |
 
