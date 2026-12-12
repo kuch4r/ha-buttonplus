@@ -1,7 +1,8 @@
 """HA glue for what the device shows: render the applied settings, publish over MQTT, resync.
 
-Nothing is rendered before settings were applied, because until then the device has none
-of our display items. Brightness joins the rendered topics, so it is resynced like the rest.
+Nothing is rendered before HA has started, so restored states are not published as unknown,
+nor before settings were applied, because until then the device has none of our display items.
+Brightness joins the rendered topics, so it is resynced like the rest.
 """
 
 from __future__ import annotations
@@ -16,17 +17,21 @@ from homeassistant.const import STATE_UNAVAILABLE, STATE_UNKNOWN
 from homeassistant.core import CALLBACK_TYPE, Event, EventStateChangedData, HomeAssistant, callback
 from homeassistant.core import State as HAState
 from homeassistant.helpers.event import async_track_point_in_time, async_track_state_change_event
+from homeassistant.helpers.start import async_at_started
 from homeassistant.util import dt as dt_util
 
 from ..const import CONF_DEVICE_ID
 from ..core.apply_state import Machine, State
 from ..core.brightness import Inputs, level, light_sensor, manual_until, screen_off
+from ..core.compiler import requirements
+from ..core.inputs import Inputs as StateInputs
 from ..core.navigation import HOME_PAGE, pages, return_home_at
 from ..core.render import render
 from ..core.topics import Topics, parse_press
 from ..store import SettingsStore
 from . import DeviceRuntime
 from .device_state import DeviceState
+from .input_collector import InputCollector
 from .page_tracker import PageTracker
 from .press_router import PressRouter
 from .publisher import Publisher
@@ -56,6 +61,8 @@ class DisplayOutput:
         self.brightness: int | None = None  # the level last rendered
         self._brightness_listeners: list[Callable[[], None]] = []
         self._untrack_inputs: CALLBACK_TYPE | None = None
+        self._started = False
+        self._collector = InputCollector(hass, lambda: self.render())
 
     async def async_start(self) -> None:
         for topic in self.topics.subscriptions:
@@ -63,6 +70,11 @@ class DisplayOutput:
         self._unsubs.append(self._runtime.async_add_listener(self._online_changed))
         self._unsubs.append(mqtt.async_subscribe_connection_status(self._hass, self._broker_changed))
         self._unsubs.append(self.state.add_listener(self._state_changed))
+        self._unsubs.append(async_at_started(self._hass, self._ha_started))
+
+    @callback
+    def _ha_started(self, _hass: HomeAssistant) -> None:
+        self._started = True
         self._track_inputs()
         self.render()
 
@@ -73,6 +85,7 @@ class DisplayOutput:
             self._timer()
             self._timer = None
         self._cancel_inactivity()
+        self._collector.stop()
         if self._untrack_inputs:
             self._untrack_inputs()
             self._untrack_inputs = None
@@ -84,7 +97,7 @@ class DisplayOutput:
         if self._timer:
             self._timer()
             self._timer = None
-        if self._store.applied is None:
+        if not self._started or self._store.applied is None:
             return
         now = dt_util.now()
         if self._manual and now >= self._manual[1]:
@@ -138,6 +151,11 @@ class DisplayOutput:
         self.presses.handle(button, press, self._runtime.layout, applied if acting else None, screen_off=dark)
 
     @property
+    def inputs(self) -> StateInputs:
+        """The HA states the applied pages need."""
+        return self._collector.inputs
+
+    @property
     def applied(self) -> bool:
         """Whether settings were applied: before that the device has none of our output."""
         return self._store.applied is not None
@@ -170,13 +188,14 @@ class DisplayOutput:
 
     @callback
     def _track_inputs(self) -> None:
-        """Follow the HA entities the applied brightness settings need."""
+        """Follow the HA states the applied pages and brightness settings need."""
         if self._untrack_inputs:
             self._untrack_inputs()
             self._untrack_inputs = None
         applied = self._store.applied
-        if applied is None:
+        if not self._started or applied is None:
             return
+        self._collector.track(requirements(applied))
         brightness = applied.general.brightness
         if brightness.mode == "sun":
             entity, read = "sun.sun", _elevation

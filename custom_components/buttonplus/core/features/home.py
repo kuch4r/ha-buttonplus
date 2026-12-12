@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from ..layout import Layout
 from ..plan import ItemPlan, PagePlan, Problem
+from ..requirements import Requirements
 from ..settings import HomeSettings
 
 
@@ -12,6 +13,11 @@ class Home:
 
     def validate(self, config: HomeSettings, layout: Layout) -> list[Problem]:
         return []
+
+    def requirements(self, config: HomeSettings) -> Requirements:
+        return Requirements(
+            entities=frozenset(w.options["entity"] for w in config.widgets if w.options.get("entity"))
+        )
 
     def plan(self, config: HomeSettings, layout: Layout) -> PagePlan:
         return PagePlan(

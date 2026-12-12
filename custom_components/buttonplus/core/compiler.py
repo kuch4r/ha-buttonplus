@@ -16,6 +16,7 @@ from .features.home import HOME
 from .layout import Layout
 from .navigation import HOME_PAGE, NAV_PAGE, Nav, nav_buttons, nav_buttons_present
 from .plan import ItemPlan, Problem
+from .requirements import Requirements
 from .settings import DeviceSettings, Navigation
 
 __all__ = ["HOME_PAGE", "Problem"]
@@ -40,6 +41,14 @@ class Page:
 
 def pages(settings: DeviceSettings) -> list[Page]:
     return [Page(HOME_PAGE, "home", HOME, settings.home)]
+
+
+def requirements(settings: DeviceSettings) -> Requirements:
+    """What every page needs from HA."""
+    result = Requirements()
+    for page in pages(settings):
+        result |= page.feature.requirements(page.config)
+    return result
 
 
 def validate(settings: DeviceSettings, layout: Layout) -> list[Problem]:

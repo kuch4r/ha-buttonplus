@@ -6,7 +6,8 @@ from functools import partial
 from unittest.mock import patch
 
 import pytest
-from homeassistant.core import HomeAssistant
+from homeassistant.const import EVENT_HOMEASSISTANT_STARTED
+from homeassistant.core import CoreState, HomeAssistant
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.util import dt as dt_util
 from pytest_homeassistant_custom_component.common import (
@@ -356,3 +357,54 @@ async def test_configured_nav_buttons_page_instead_of_the_display_buttons(
     _press(hass, "6-0")
     await hass.async_block_till_done()
     assert _page_sets(mqtt_mock) == [(PAGE_SET, "1", 0, False)]
+
+
+@pytest.fixture
+def not_started(hass: HomeAssistant) -> None:
+    hass.set_state(CoreState.not_running)
+
+
+async def test_nothing_is_rendered_before_ha_has_started(
+    hass: HomeAssistant, not_started, entry, mqtt_mock
+) -> None:
+    async_fire_mqtt_message(hass, SENSOR, "21.486")
+    await _settle(hass, entry)
+    assert _clock_publishes(mqtt_mock) == []
+    hass.set_state(CoreState.running)
+    hass.bus.async_fire(EVENT_HOMEASSISTANT_STARTED)
+    await _settle(hass, entry)
+    assert _clock_publishes(mqtt_mock) == [(CLOCK, "", 0, True), (CLOCK, "07:05", 0, False)]
+
+
+@pytest.mark.parametrize(
+    "settings",
+    [
+        {
+            **default_settings().to_dict(),
+            "home": {
+                "widgets": [
+                    {
+                        "id": "temp",
+                        "source": "entity",
+                        "x": 0,
+                        "y": 0,
+                        "width": 100,
+                        "fontsize": 3,
+                        "align": "left",
+                        "options": {"entity": "sensor.outdoor"},
+                    }
+                ]
+            },
+        }
+    ],
+)
+async def test_only_required_entities_render(hass: HomeAssistant, entry, freezer) -> None:
+    display = entry.runtime_data.display
+    with patch.object(type(display), "render", autospec=True) as render:
+        hass.states.async_set("sensor.unrelated", "1")
+        await hass.async_block_till_done()
+        assert render.call_count == 0
+        hass.states.async_set("sensor.outdoor", "4.5")
+        await hass.async_block_till_done()
+        assert render.call_count == 1
+    assert display.inputs.state("sensor.outdoor").state == "4.5"
