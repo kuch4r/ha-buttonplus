@@ -49,10 +49,21 @@ async def test_invalid_response(client, aioclient_mock, status, text) -> None:
         await client.get_config()
 
 
+async def test_undecodable_body(client, aioclient_mock) -> None:
+    aioclient_mock.get(URL, content=b"\xff\xfe\x00garbage")
+    with pytest.raises(InvalidResponse):
+        await client.get_config()
+
+
 @pytest.mark.parametrize(
     "body",
-    [{"status": "ok"}, {"info": {"macid": "x"}}, {"info": {"connectors": []}}],
-    ids=["no-info", "no-connectors", "no-macid"],
+    [
+        {"status": "ok"},
+        {"info": {"macid": "x"}},
+        {"info": {"macid": "x", "connectors": 5}},
+        {"info": {"connectors": [{"connector": 1, "type": 1}]}},
+    ],
+    ids=["no-info", "no-connectors", "connectors-not-a-list", "no-macid"],
 )
 async def test_other_device_is_not_button_plus(client, aioclient_mock, body) -> None:
     aioclient_mock.get(URL, json=body)

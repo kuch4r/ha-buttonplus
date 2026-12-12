@@ -37,18 +37,21 @@ class DeviceClient:
         """Full device config, including the read-only `info` section."""
         try:
             async with self._session.get(f"http://{self.host}/config", timeout=TIMEOUT) as resp:
-                status, text = resp.status, await resp.text()
+                status, body = resp.status, await resp.read()
         except (TimeoutError, ClientError) as err:
             raise CannotConnect(f"{self.host} did not answer: {err!r}") from err
         if status != 200:
             raise InvalidResponse(f"{self.host} answered HTTP {status}")
         try:
-            config = json.loads(text)
+            config = json.loads(body)
         except ValueError as err:
             raise InvalidResponse(f"{self.host} did not answer with JSON") from err
         if not isinstance(config, dict):
             raise InvalidResponse(f"{self.host} did not answer with a JSON object")
         info = config.get("info")
-        if not isinstance(info, dict) or not info.get("macid") or not info.get("connectors"):
+        if not isinstance(info, dict) or not info.get("macid"):
+            raise NotButtonPlus(f"{self.host} is not a Button+ device")
+        connectors = info.get("connectors")
+        if not isinstance(connectors, list) or not connectors:
             raise NotButtonPlus(f"{self.host} is not a Button+ device")
         return config
