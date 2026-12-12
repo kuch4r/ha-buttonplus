@@ -31,6 +31,9 @@ class FirmwareUpdate(ButtonPlusEntity, UpdateEntity):
     async def async_added_to_hass(self) -> None:
         await super().async_added_to_hass()
         self.async_on_remove(self._list.async_add_listener(self.async_write_ha_state))
+        self.async_on_remove(
+            self._runtime.async_add_config_listener(lambda _config: self.async_write_ha_state())
+        )
 
     @property
     def available(self) -> bool:
