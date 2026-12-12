@@ -1,0 +1,54 @@
+"""HTTP client for the Button+ config API (`GET /config`, `POST /configsave`)."""
+
+from __future__ import annotations
+
+import json
+from typing import Any
+
+from aiohttp import ClientError, ClientSession, ClientTimeout
+
+TIMEOUT = ClientTimeout(total=10)
+
+
+class DeviceError(Exception):
+    """Base error for talking to a Button+ device."""
+
+
+class CannotConnect(DeviceError):
+    """The device did not answer."""
+
+
+class InvalidResponse(DeviceError):
+    """The device answered with an error or something that is not a JSON object."""
+
+
+class NotButtonPlus(DeviceError):
+    """The host answered, but not like a Button+ device."""
+
+
+class DeviceClient:
+    """Talks to one device over plain HTTP. The host may change; the device is identified by macid."""
+
+    def __init__(self, session: ClientSession, host: str) -> None:
+        self._session = session
+        self.host = host
+
+    async def get_config(self) -> dict[str, Any]:
+        """Full device config, including the read-only `info` section."""
+        try:
+            async with self._session.get(f"http://{self.host}/config", timeout=TIMEOUT) as resp:
+                status, text = resp.status, await resp.text()
+        except (TimeoutError, ClientError) as err:
+            raise CannotConnect(f"{self.host} did not answer: {err!r}") from err
+        if status != 200:
+            raise InvalidResponse(f"{self.host} answered HTTP {status}")
+        try:
+            config = json.loads(text)
+        except ValueError as err:
+            raise InvalidResponse(f"{self.host} did not answer with JSON") from err
+        if not isinstance(config, dict):
+            raise InvalidResponse(f"{self.host} did not answer with a JSON object")
+        info = config.get("info")
+        if not isinstance(info, dict) or not info.get("macid") or not info.get("connectors"):
+            raise NotButtonPlus(f"{self.host} is not a Button+ device")
+        return config
