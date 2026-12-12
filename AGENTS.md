@@ -13,6 +13,7 @@ Home Assistant custom integration `buttonplus` for Button+ displays. Product con
 .venv/bin/ruff check . && .venv/bin/pytest          # Python 3.14 venv, HA 2026.10 test harness
 npm run typecheck && npm test && npm run build       # panel (frontend-src/, TypeScript + Lit, no decorators)
 ```
+- `e2e/run.sh`: Docker smoke (HA + Mosquitto + `e2e/fake_device.py`): onboard, apply, clock, paging. Runs nightly; run it before a release. Bump `HA_VERSION` in `e2e/docker-compose.yml` with the test harness.
 - The built bundle is not committed; releases ship it in `buttonplus.zip`.
 - `strings.json` must be copied to `translations/en.json` after edits.
 - Panel tests (vitest) use `tests/fixtures/preview/*.json` (page models) and `tests/fixtures/settings/default.json`, both built by the core; `tests/core/test_preview.py` and `test_settings.py` fail when they go stale.

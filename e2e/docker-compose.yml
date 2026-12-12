@@ -1,0 +1,34 @@
+# End-to-end smoke: HA with this integration, Mosquitto, and a fake Button+.
+# Run with e2e/run.sh; HA_VERSION follows requirements_dev.txt's harness.
+name: buttonplus-e2e
+
+services:
+  mosquitto:
+    image: eclipse-mosquitto:2
+    volumes:
+      - ./mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
+    ports:
+      - "127.0.0.1:${MQTT_PORT:-18830}:1883"
+
+  fakedevice:
+    # The HA image already has aiohttp and paho-mqtt.
+    image: ghcr.io/home-assistant/home-assistant:${HA_VERSION:-2026.10.2}
+    entrypoint: ["python3", "-u", "/e2e/fake_device.py"]
+    environment:
+      MQTT_HOST: mosquitto
+      CONFIG: /fixtures/reference_3.1.9-V2.json
+    volumes:
+      - ./fake_device.py:/e2e/fake_device.py:ro
+      - ../tests/fixtures/device:/fixtures:ro
+    depends_on:
+      - mosquitto
+
+  homeassistant:
+    image: ghcr.io/home-assistant/home-assistant:${HA_VERSION:-2026.10.2}
+    volumes:
+      - ../custom_components:/config/custom_components:ro
+    ports:
+      - "127.0.0.1:${HA_PORT:-18123}:8123"
+    depends_on:
+      - mosquitto
+      - fakedevice
