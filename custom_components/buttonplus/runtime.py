@@ -11,7 +11,7 @@ from homeassistant.const import CONF_HOST
 from homeassistant.core import CALLBACK_TYPE, HomeAssistant, callback
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
-from .const import CONF_CONNECTORS, CONF_FIRMWARE
+from .const import CONF_CONNECTORS, CONF_FIRMWARE, CONF_MACID
 from .core.layout import Layout, LayoutError, parse_layout
 from .device_client import DeviceClient, DeviceError
 
@@ -38,6 +38,10 @@ class DeviceRuntime:
             config = await client.get_config()
             layout = parse_layout(config["info"])
         except (DeviceError, LayoutError):
+            self._set_online(False)
+            return
+        if config["info"]["macid"] != self._entry.data[CONF_MACID]:
+            # Another device took over the address: ours is offline until a rescan finds it.
             self._set_online(False)
             return
         self.config, self.layout = config, layout

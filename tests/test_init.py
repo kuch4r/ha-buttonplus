@@ -71,6 +71,14 @@ async def test_offline_device_sets_up_from_cached_layout(hass: HomeAssistant, mq
     assert [m.connector for m in entry.runtime_data.layout.modules] == [1, 2, 3, 4]
 
 
+async def test_other_device_at_the_address_is_not_ours(hass: HomeAssistant, mqtt_ready, entry) -> None:
+    other = load_device_config("reference_3.1.9-V2")
+    other["info"].update(macid="btn_000002", firmware="9.9.9-V2")
+    await _setup(hass, entry, return_value=other)
+    assert hass.states.get(CONNECTIVITY).state == STATE_OFF
+    assert entry.data[CONF_FIRMWARE] == "3.1.8-V2"
+
+
 async def test_device_coming_online_is_noticed(hass: HomeAssistant, mqtt_ready, entry) -> None:
     await _setup(hass, entry, side_effect=CannotConnect("down"))
     with patch(GET_CONFIG, return_value=load_device_config("reference_3.1.9-V2")):
