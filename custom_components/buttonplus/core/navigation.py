@@ -28,14 +28,21 @@ def nav_buttons(layout: Layout, navigation: Navigation | None = None) -> dict[st
 
     Configured buttons the layout lacks (a module unplugged) fall back to the display buttons.
     """
+    positions = nav_positions(layout, navigation)
+    if positions is None:
+        return {}
+    previous, following = positions
+    return {button_id(previous, NAV_PAGE): Nav.PREVIOUS, button_id(following, NAV_PAGE): Nav.NEXT}
+
+
+def nav_positions(layout: Layout, navigation: Navigation | None = None) -> tuple[int, int] | None:
+    """(previous, next) button positions in use, as `nav_buttons` picks them."""
     if navigation is not None and nav_buttons_present(layout, navigation):
         assert navigation.previous is not None and navigation.next is not None
-        previous, following = navigation.previous, navigation.next
-    elif len(layout.display_buttons) >= 2:
-        previous, following = layout.display_buttons[:2]
-    else:
-        return {}
-    return {button_id(previous, NAV_PAGE): Nav.PREVIOUS, button_id(following, NAV_PAGE): Nav.NEXT}
+        return navigation.previous, navigation.next
+    if len(layout.display_buttons) >= 2:
+        return layout.display_buttons[0], layout.display_buttons[1]
+    return None
 
 
 def nav_buttons_present(layout: Layout, navigation: Navigation) -> bool:

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 import sys
 from dataclasses import dataclass, field
 from typing import Any
@@ -12,6 +13,7 @@ from .errors import SettingsError
 __all__ = ["Brightness", "SettingsError"]
 
 WIDGET_SOURCES = ("clock", "entity", "weather", "template")
+CONDITIONS = ("on", "equals", "above", "below", "template")
 ALIGNMENTS = ("left", "center", "right")
 
 
@@ -66,18 +68,80 @@ class Widget:
 
 
 @dataclass(frozen=True)
+class Condition:
+    """When an indicator is on: an entity's state (or `attribute`) is on, equals `value`,
+    is above or below the number `value`, or a template renders true."""
+
+    kind: str
+    entity: str = ""
+    attribute: str = ""
+    value: str | float | None = None
+    template: str = ""
+
+    @classmethod
+    def from_dict(cls, data: dict[str, Any]) -> Condition:
+        data = _dict(data)
+        kind = _choice(data.get("kind"), CONDITIONS)
+        if kind == "template":
+            return cls(kind, template=_str(data.get("template")))
+        entity, attribute = _str(data.get("entity")), data.get("attribute", "")
+        if not isinstance(attribute, str):
+            raise SettingsError(f"Condition attribute must be text, got {attribute!r}")
+        value = data.get("value")
+        if kind == "equals" and not isinstance(value, str):
+            raise SettingsError(f"Expected text to compare with, got {value!r}")
+        if kind in ("above", "below") and not _is_number(value):
+            raise SettingsError(f"Expected a number to compare with, got {value!r}")
+        return cls(kind, entity, attribute, value if kind != "on" else None)
+
+    def to_dict(self) -> dict[str, Any]:
+        if self.kind == "template":
+            return {"kind": self.kind, "template": self.template}
+        data: dict[str, Any] = {"kind": self.kind, "entity": self.entity, "attribute": self.attribute}
+        if self.kind != "on":
+            data["value"] = self.value
+        return data
+
+
+@dataclass(frozen=True)
+class Indicator:
+    """Drives one button (by position) from HA state."""
+
+    button: int
+    condition: Condition
+
+    @classmethod
+    def from_dict(cls, data: dict[str, Any]) -> Indicator:
+        data = _dict(data)
+        return cls(
+            button=_int(data.get("button"), 1, 64), condition=Condition.from_dict(data.get("condition"))
+        )
+
+    def to_dict(self) -> dict[str, Any]:
+        return {"button": self.button, "condition": self.condition.to_dict()}
+
+
+@dataclass(frozen=True)
 class HomeSettings:
     widgets: tuple[Widget, ...] = ()
+    indicators: tuple[Indicator, ...] = ()
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> HomeSettings:
-        widgets = tuple(Widget.from_dict(w) for w in _list(_dict(data).get("widgets", [])))
+        data = _dict(data)
+        widgets = tuple(Widget.from_dict(w) for w in _list(data.get("widgets", [])))
         if len({w.id for w in widgets}) != len(widgets):
             raise SettingsError("Widget ids must be unique")
-        return cls(widgets=widgets)
+        indicators = tuple(Indicator.from_dict(i) for i in _list(data.get("indicators", [])))
+        if len({i.button for i in indicators}) != len(indicators):
+            raise SettingsError("A button can have only one indicator")
+        return cls(widgets=widgets, indicators=indicators)
 
     def to_dict(self) -> dict[str, Any]:
-        return {"widgets": [w.to_dict() for w in self.widgets]}
+        return {
+            "widgets": [w.to_dict() for w in self.widgets],
+            "indicators": [i.to_dict() for i in self.indicators],
+        }
 
 
 @dataclass(frozen=True)
@@ -163,6 +227,10 @@ def _int(value: Any, low: int, high: int) -> int:
     if isinstance(value, bool) or not isinstance(value, int) or not low <= value <= high:
         raise SettingsError(f"Expected an integer in {low}..{high}, got {value!r}")
     return value
+
+
+def _is_number(value: Any) -> bool:
+    return isinstance(value, int | float) and not isinstance(value, bool) and math.isfinite(value)
 
 
 def _choice(value: Any, choices: tuple[str, ...]) -> str:

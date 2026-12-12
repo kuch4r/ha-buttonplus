@@ -12,10 +12,10 @@ from typing import Any
 
 from .broker import owned_brokers
 from .features.base import Feature
-from .features.home import HOME
+from .features.home import HOME, indicator_ref
 from .glyphs import charset, drawable
 from .layout import Layout
-from .navigation import HOME_PAGE, NAV_PAGE, Nav, nav_buttons, nav_buttons_present
+from .navigation import HOME_PAGE, NAV_PAGE, Nav, nav_buttons, nav_buttons_present, nav_positions
 from .plan import ItemPlan, Problem
 from .requirements import Requirements
 from .settings import DeviceSettings, Navigation
@@ -58,6 +58,12 @@ def validate(settings: DeviceSettings, layout: Layout) -> list[Problem]:
     navigation = settings.general.navigation
     if navigation != Navigation() and not nav_buttons_present(layout, navigation):
         problems.append(Problem("nav_button_missing", "general/navigation"))
+    used_by_nav = nav_positions(layout, navigation) or ()
+    problems += [
+        Problem("indicator_on_navigation", f"{HOME.type}/{indicator_ref(i)}")
+        for i in settings.home.indicators
+        if i.button in used_by_nav
+    ]
     return problems
 
 
