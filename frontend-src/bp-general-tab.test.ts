@@ -75,3 +75,18 @@ it("emits navigation buttons as a pair", async () => {
   change("nav-next", "");
   expect(emitted.at(-1)?.general.navigation).toEqual({ previous: null, next: null });
 });
+
+it("shows a side that was moved by picking its button for the other side", async () => {
+  const { el, emitted, change, field } = await mount();
+  const follow = async () => {
+    el.settings = emitted.at(-1);
+    await el.updateComplete;
+  };
+  change("nav-previous", "5");
+  await follow();
+  change("nav-next", "5");
+  await follow();
+  expect(emitted.at(-1)?.general.navigation).toEqual({ previous: 6, next: 5 });
+  expect(field<HTMLSelectElement>("nav-previous").value).toBe("6");
+  expect(field<HTMLSelectElement>("nav-next").value).toBe("5");
+});

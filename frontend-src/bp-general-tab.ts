@@ -57,8 +57,8 @@ export class BpGeneralTab extends LitElement {
     return html`<label
       >${label}
       <select name="nav-${side}" ?disabled=${this.disabled} @change=${(e: Event) => this._nav(side, e)}>
-        <option value="" ?selected=${current === null}>Beside the screen</option>
-        ${this.buttons.map((p) => html`<option value=${p} ?selected=${current === p}>Button ${p}</option>`)}
+        <option value="" .selected=${current === null}>Beside the screen</option>
+        ${this.buttons.map((p) => html`<option value=${p} .selected=${current === p}>Button ${p}</option>`)}
       </select></label
     >`;
   }
@@ -139,7 +139,7 @@ export class BpGeneralTab extends LitElement {
             ?disabled=${this.disabled}
             @change=${(e: Event) => this._brightness({ mode: str(e) as BrightnessMode })}
           >
-            ${MODES.map(([mode, label]) => html`<option value=${mode} ?selected=${b.mode === mode}>${label}</option>`)}
+            ${MODES.map(([mode, label]) => html`<option value=${mode} .selected=${b.mode === mode}>${label}</option>`)}
           </select></label
         >
         ${this._number("minimum", "Minimum (%)")} ${this._number("maximum", "Maximum (%)")} ${this._modeFields(b)}
