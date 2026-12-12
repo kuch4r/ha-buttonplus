@@ -144,9 +144,9 @@ class DisplayOutput:
 
     @callback
     def set_brightness(self, value: int) -> None:
-        """Hold a level set by hand until the next day or night start."""
+        """Hold a level set by hand for five minutes."""
         assert self._store.applied is not None
-        self._manual = (value, manual_until(self._store.applied.general.brightness, dt_util.now()))
+        self._manual = (value, manual_until(dt_util.now()))
         self.render()
 
     def add_brightness_listener(self, listener: Callable[[], None]) -> Callable[[], None]:

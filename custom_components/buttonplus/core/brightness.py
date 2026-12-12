@@ -18,6 +18,7 @@ from typing import Any
 from .errors import SettingsError
 
 MODES = ("lux", "sun", "time")
+MANUAL_HOLD = timedelta(minutes=5)
 LIGHT_SENSOR_TYPE = 7  # `sensors[].type` of the ambient light sensor (reference config)
 
 
@@ -143,9 +144,9 @@ def screen_off(
     return b.night_off and not held and not _daytime(now, b)[0]
 
 
-def manual_until(b: Brightness, now: datetime) -> datetime:
-    """A level set by hand holds until the next day or night start."""
-    return _daytime(now, b)[1]
+def manual_until(now: datetime) -> datetime:
+    """A level set by hand holds for a while, then automatic brightness takes over again."""
+    return now + MANUAL_HOLD
 
 
 def lux_level(lux: float, b: Brightness) -> int:
