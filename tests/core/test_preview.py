@@ -27,6 +27,7 @@ def test_home_items_carry_their_live_value() -> None:
             "width": 100,
             "fontsize": 5,
             "align": "center",
+            "slot": "home/clock",
             "label": "",
             "unit": "",
             "value": "07:05",

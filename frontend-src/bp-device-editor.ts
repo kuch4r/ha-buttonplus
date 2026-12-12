@@ -1,5 +1,6 @@
 import { LitElement, css, html, nothing } from "lit";
 import "./bp-device-preview";
+import type { WidgetGeometry } from "./bp-device-preview";
 import "./bp-general-tab";
 import {
   applySettings,
@@ -12,6 +13,7 @@ import {
   validateSettings,
 } from "./api";
 import { buttonPositions, problemText, statusSummary } from "./general";
+import { withDraftGeometry } from "./home-geometry";
 import type { DeviceStatus, HomeAssistant, PageModel, Problem, Settings } from "./types";
 
 /** One device: status banner, General settings with Apply, and the live preview. */
@@ -90,8 +92,20 @@ export class BpDeviceEditor extends LitElement {
     }
   }
 
-  private async _changed(e: CustomEvent<{ settings: Settings }>): Promise<void> {
-    const settings = e.detail.settings;
+  private _changed(e: CustomEvent<{ settings: Settings }>): Promise<void> {
+    return this._update(e.detail.settings);
+  }
+
+  /** A widget dragged or resized in the preview: the draft takes its snapped geometry. */
+  private _widgetChanged(e: CustomEvent<WidgetGeometry>): Promise<void> | undefined {
+    const settings = this._settings;
+    if (!settings?.home) return undefined;
+    const { id, x, y, width } = e.detail;
+    const widgets = settings.home.widgets.map((w) => (w.id === id ? { ...w, x, y, width } : w));
+    return this._update({ ...settings, home: { ...settings.home, widgets } });
+  }
+
+  private async _update(settings: Settings): Promise<void> {
     this._settings = settings;
     this._dirty = true;
     this._error = undefined;
@@ -128,6 +142,12 @@ export class BpDeviceEditor extends LitElement {
       this._applying = false;
     }
     await this._refreshStatus();
+  }
+
+  /** The preview shows the saved settings; with unsaved edits, Home widgets are placed where the draft has them. */
+  private _previewModel(): PageModel | undefined {
+    const widgets = this._dirty ? this._settings?.home?.widgets : undefined;
+    return this._model && widgets ? withDraftGeometry(this._model, widgets) : this._model;
   }
 
   private _banner() {
@@ -170,7 +190,11 @@ export class BpDeviceEditor extends LitElement {
             ${this._applying ? "Applying…" : this._dirty ? "Apply" : "Apply again"}
           </button>
         </section>
-        <bp-device-preview .model=${this._model}></bp-device-preview>
+        <bp-device-preview
+          .model=${this._previewModel()}
+          ?editable=${!!this._settings?.home && !this._applying}
+          @widget-changed=${this._widgetChanged}
+        ></bp-device-preview>
       </div>
     `;
   }

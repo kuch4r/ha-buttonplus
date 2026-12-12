@@ -10,7 +10,7 @@ from collections.abc import Mapping
 from datetime import datetime
 from typing import Any
 
-from .compiler import _ALIGN, buttons, display_items
+from .compiler import _ALIGN, buttons, display_items, slot_map
 from .inputs import Inputs
 from .layout import Layout
 from .notifications import Notice
@@ -37,11 +37,13 @@ def page_model(
     """
     rendered = render(settings, layout, _TOPICS, now, inputs, notices)
     values = rendered.desired
+    slots = {item_id: slot for slot, item_id in slot_map(settings, layout).items()}
     model = {
         "connectors": [int(module.type) for module in layout.modules],
         "items": [
             {
                 **{key: item[key] for key in _ITEM_FIELDS},
+                "slot": slots[item["displayitemid"]],  # e.g. home/<widget id>, for the editor
                 "align": _ALIGN_NAME[item["align"]],
                 "value": values.get(_TOPICS.item_value_set(item["displayitemid"]), ""),
             }

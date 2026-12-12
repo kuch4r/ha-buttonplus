@@ -4,6 +4,7 @@ import reference from "../tests/fixtures/preview/reference_3.1.9-V2.json";
 import defaults from "../tests/fixtures/settings/default.json";
 import "./bp-device-editor";
 import type { BpDeviceEditor } from "./bp-device-editor";
+import type { BpDevicePreview } from "./bp-device-preview";
 import type { BpGeneralTab } from "./bp-general-tab";
 import type { DeviceStatus, HomeAssistant, Settings } from "./types";
 
@@ -156,4 +157,35 @@ it("shows malformed settings and blocks apply", async () => {
   await edit({ inactivity_timeout: NaN });
   expect(root.querySelector(".invalid")?.textContent).toMatch(/Expected an integer/);
   expect(root.querySelector<HTMLButtonElement>("button.apply")!.disabled).toBe(true);
+});
+
+it("saves a widget dragged in the preview and shows it there before Apply", async () => {
+  const { hass, calls } = fakeHass();
+  const { el, root, apply } = await mount(hass);
+  const preview = root.querySelector("bp-device-preview") as BpDevicePreview;
+  expect(preview.editable).toBe(true);
+  const detail = { id: "clock", x: 0, y: 20, width: 80 };
+  preview.dispatchEvent(new CustomEvent("widget-changed", { detail, bubbles: true, composed: true }));
+  await settle(el);
+  expect(preview.model!.items[0]).toMatchObject({ slot: "home/clock", y: 20, width: 80 });
+  const validated = calls.filter((c) => c.type === "buttonplus/settings/validate").at(-1)!;
+  expect((validated.settings as Settings).home!.widgets[0]).toMatchObject({ id: "clock", x: 0, y: 20, width: 80 });
+  await apply();
+  const sent = calls.find((c) => c.type === "buttonplus/settings/apply")!;
+  expect((sent.settings as Settings).home!.widgets[0]).toMatchObject({ y: 20, width: 80, source: "clock" });
+});
+
+it("follows another panel's saved widget move while this draft is untouched", async () => {
+  const { hass } = fakeHass();
+  let push: (model: unknown) => void = () => undefined;
+  hass.connection.subscribeMessage = vi.fn(async (callback: (event: never) => void) => {
+    push = callback as (model: unknown) => void;
+    callback(reference as never);
+    return () => undefined;
+  }) as HomeAssistant["connection"]["subscribeMessage"];
+  const { el, root } = await mount(hass);
+  push({ ...reference, items: [{ ...reference.items[0], y: 30 }] });
+  await settle(el);
+  const preview = root.querySelector("bp-device-preview") as BpDevicePreview;
+  expect(preview.model!.items[0]).toMatchObject({ y: 30 });
 });

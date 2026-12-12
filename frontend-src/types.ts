@@ -1,3 +1,5 @@
+import type { HomeWidget } from "./home-geometry";
+
 export interface HomeAssistant {
   callWS<T>(msg: Record<string, unknown>): Promise<T>;
   connection: {
@@ -17,6 +19,7 @@ export interface Device {
 
 export interface PreviewItem {
   displayitemid: string;
+  slot: string; // "<page ref>/<slot>", e.g. "home/<widget id>"
   page: number;
   x: number;
   y: number;
@@ -73,9 +76,15 @@ export interface General {
   notifications: unknown[]; // edited in the notification rules editor (2.15); round-trips here
 }
 
-/** The draft as `settings/get` returns it; only `general` is edited here, the rest round-trips. */
+export interface HomeSettings {
+  widgets: HomeWidget[];
+  indicators: unknown[]; // edited in the inspector (2.14); round-trips here
+}
+
+/** The draft as `settings/get` returns it; sections not edited here round-trip. */
 export interface Settings {
   general: General;
+  home?: HomeSettings;
   [section: string]: unknown;
 }
 
