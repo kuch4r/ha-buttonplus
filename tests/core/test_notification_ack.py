@@ -96,6 +96,14 @@ def test_a_new_update_version_re_triggers_an_installed_one_does_not() -> None:
     assert _pending(UPDATE_RULE, _updates(a="1"), "ack", _updates(a="1", b="2")) is True
 
 
+def test_an_update_loading_its_versions_does_not_re_trigger() -> None:
+    loading = Inputs(states={"update.a": EntityState("off", {"latest_version": None})})
+    unavailable = Inputs(states={"update.a": EntityState("unavailable", {})})
+    assert _pending(UPDATE_RULE, _updates(a="1.0"), "ack", loading, unavailable, _updates(a="1.0")) is False
+    assert _pending(UPDATE_RULE, _updates(a="1.0"), "ack", loading, _updates(a="1.1")) is True
+    assert _run(UPDATE_RULE, _updates(a="1.0"), _updates(a="1.1"))["fw"].seen == {"update.a@1.1"}
+
+
 def test_a_new_persistent_notification_re_triggers_a_dismissed_one_does_not() -> None:
     assert _pending(HA_RULE, _notes("x", "y"), "ack", _notes("y")) is False
     assert _pending(HA_RULE, _notes("x"), "ack", _notes("x", "z")) is True

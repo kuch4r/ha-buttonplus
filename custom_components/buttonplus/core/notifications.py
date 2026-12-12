@@ -84,9 +84,19 @@ def advance(
         notice = notices.get(rule.id, Notice())
         present = instances(rule, inputs)
         if present is not None:
-            notice = Notice(notice.pending or bool(present - notice.seen), present)
+            seen = present | _still_offered(rule, notice.seen, present)
+            notice = Notice(notice.pending or bool(present - notice.seen), seen)
         advanced[rule.id] = notice
     return advanced
+
+
+def _still_offered(rule: NotificationRule, seen: frozenset[str], present: frozenset[str]) -> frozenset[str]:
+    """An update's version stays seen until the entity offers another one: an update entity
+    that is off or unavailable while its version list loads must not re-trigger the rule."""
+    if rule.trigger.kind != "update":
+        return frozenset()
+    offering = {instance.split("@", 1)[0] for instance in present}
+    return frozenset(i for i in seen if i.split("@", 1)[0] not in offering)
 
 
 def acknowledge(notices: Mapping[str, Notice], rule_id: str) -> dict[str, Notice]:
