@@ -1,0 +1,209 @@
+[
+  {
+    "Id": 48,
+    "Date": "2026-06-25T18:57:32.2348683+02:00",
+    "FirmwareType": 0,
+    "Stable": true,
+    "Description": "- Improved rendering of Button+ device in WebUI\n- Allow scaling of SVG, see [SVG documentation](support/docs/159)\n- Fix non-optional rounding of payloads starting with digit. Rounding can now be null (empty in WebUI) to disable rounding.",
+    "Version": "3.1.8-V2",
+    "PSRAM": true
+  },
+  {
+    "Id": 47,
+    "Date": "2026-05-22T12:45:43.0077029+02:00",
+    "FirmwareType": 0,
+    "Stable": true,
+    "Description": "V1 ONLY!\n\n- Fix non-optional rounding of payloads starting with digit. Rounding can now be null (empty in WebUI) to disable rounding.\n- Fix colors not showing on large display after power on\n- Fix MQTT brokers disappearing after OTA firmware update\n- Fix Captive portal (for setting up WiFi) not showing after connecting to Button+ AP\n- Fix parts of display/button labels not updating under some circumstances\n- More memory available (approx. 10kb to 15kb)\n- Enable secure (mqtts) connections (example mqtts://mqtt.button.plus, port 8883, websocket port 8083), warning: uses approx. 40kb RAM extra.",
+    "Version": "3.1.7",
+    "PSRAM": false
+  },
+  {
+    "Id": 46,
+    "Date": "2026-05-20T14:26:44.562+00:00",
+    "FirmwareType": 0,
+    "Stable": true,
+    "Description": "- Fix Captive portal (for setting up WiFi) not showing after connecting to Button+ AP\n- Fix parts of display/button labels not updating under some circumstances\n- More memory available (approx. 10kb to 15kb)\n- Enable secure (mqtts) connections (example mqtts://mqtt.button.plus, port 8883, websocket port 8083), warning: uses approx. 40kb RAM extra.\n",
+    "Version": "3.1.6-V2",
+    "PSRAM": true
+  },
+  {
+    "Id": 45,
+    "Date": "2026-05-16T15:51:03.335+00:00",
+    "FirmwareType": 0,
+    "Stable": true,
+    "Description": "- Fix colors not showing on large display after power on\n- Fix LED addressing on 1 or 2 bar configurations\n- Fix MQTT brokers disappearing after OTA firmware update\n- Fix factory reset LED flash\n- Fix LED color swap on V2",
+    "Version": "3.1.5-V2",
+    "PSRAM": true
+  },
+  {
+    "Id": 43,
+    "Date": "2026-05-10T10:01:20.989+00:00",
+    "FirmwareType": 0,
+    "Stable": true,
+    "Description": "- Fix display module LEDs addressing\n- Balance backlight brightness of display and bar modules",
+    "Version": "3.1.3-V2",
+    "PSRAM": true
+  },
+  {
+    "Id": 42,
+    "Date": "2026-03-31T06:46:53.6740143+02:00",
+    "FirmwareType": 0,
+    "Stable": true,
+    "Description": "V1 ONLY!\n\n- Paging function of display button now disabled when button configuration defined for these buttons\n- Added flash2.bat to firmware.zip for flashing with esptool.exe (download from https://github.com/espressif/esptool/releases)\n- **frontwall** indicator **both** is not longer supported, please use individual MQTT messages to control **front** and **wall** LEDs",
+    "Version": "3.1.2",
+    "PSRAM": false
+  },
+  {
+    "Id": 41,
+    "Date": "2026-03-31T04:47:17.649+00:00",
+    "FirmwareType": 0,
+    "Stable": true,
+    "Description": "V2 ONLY! Do not install on V1 first generation devices!\n\n- Paging function of display button now disabled when button configuration defined for these buttons\n- Added flash2.bat to firmware.zip for flashing with esptool.exe (download from https://github.com/espressif/esptool/releases)\n- **frontwall** indicator **both** is not longer supported, please use individual MQTT messages to control **front** and **wall** LEDs",
+    "Version": "3.1.2-V2",
+    "PSRAM": true
+  },
+  {
+    "Id": 35,
+    "Date": "2026-01-10T17:59:13.3128316+01:00",
+    "FirmwareType": 0,
+    "Stable": true,
+    "Description": "Fix garbled displays on some devices (SPI frequency was lowered)",
+    "Version": "3.0.3",
+    "PSRAM": false
+  },
+  {
+    "Id": 34,
+    "Date": "2025-12-16T20:12:14.5098183+01:00",
+    "FirmwareType": 0,
+    "Stable": true,
+    "Description": "> NOTE: After the upgrade is succeeded and the device has rebooted, colors of the main display will not be correct. Please **perform a hard reset** (small tactile switch at the right bottom of the device) to restore the correct colors.\n\nMQTT client subscribe with default schema is now more fine grained, instead of general buttonplus/deviceid/#. \nWith the latter buttonplus/deviceid/# all outgoing messages are also echoed back to the device. \nThe messages are ignored, but are partially processed, causing needless cycles.\nThis update subscribes to \nbuttonplus/btn_467fb8/button/+/label/set\nbuttonplus/btn_467fb8/button/+/toplabel/set\nbuttonplus/btn_467fb8/button/+/led/+/rgb/set\netc., helping stability in higher load environment.",
+    "Version": "3.0.2",
+    "PSRAM": false
+  },
+  {
+    "Id": 33,
+    "Date": "2025-12-12T22:51:12.5770591+01:00",
+    "FirmwareType": 0,
+    "Stable": true,
+    "Description": "- Fix reboot on empty MQTT message\n- Fix reboot on malformed SVG in config or MQTT message",
+    "Version": "3.0.1",
+    "PSRAM": false
+  },
+  {
+    "Id": 32,
+    "Date": "2025-11-27T16:44:53.7669357+01:00",
+    "FirmwareType": 0,
+    "Stable": true,
+    "Description": "Firmware 3 is now based on ESP-IDF 5, improving Wifi stability and bringing a host of improvements, many of them under-the-hood.\n\nFurthermore, simple SVG graphics can now be used to enable icons on the buttons.\n\nFor more information, see [blogpost 116](blog/115)",
+    "Version": "3.0",
+    "PSRAM": false
+  },
+  {
+    "Id": 24,
+    "Date": "2025-03-27T23:00:00+00:00",
+    "FirmwareType": 0,
+    "Stable": true,
+    "Description": "# Latest stable\n\nMinor updates to 2.0.0 ",
+    "Version": "2.0.1",
+    "PSRAM": false
+  },
+  {
+    "Id": 23,
+    "Date": "2024-12-18T15:30:48.4465747+01:00",
+    "FirmwareType": 0,
+    "Stable": true,
+    "Description": "- Create multiple 'pages' for buttons, as well as display items\n- All functions and events now have default MQTT topics\n- Home Assistant now fully support via auto-discovery: Button+ will automatically appear in HA.\n- Many internal improvements for better stability and less memory usage, allows larger configurations\n\nSee [blog post](blog/106) for more information.\n\n",
+    "Version": "2.0.0",
+    "PSRAM": false
+  },
+  {
+    "Id": 19,
+    "Date": "2024-11-29T01:07:02.6474873+01:00",
+    "FirmwareType": 0,
+    "Stable": true,
+    "Description": "# Previous version\nThis is an update to the original 1.13 firmware released in June 2024. It added paging for the display items.\n",
+    "Version": "1.13.3",
+    "PSRAM": false
+  },
+  {
+    "Id": 15,
+    "Date": "2024-10-28T21:41:46.6449236+01:00",
+    "FirmwareType": 0,
+    "Stable": true,
+    "Description": "",
+    "Version": "1.13.2",
+    "PSRAM": false
+  },
+  {
+    "Id": 13,
+    "Date": "2024-06-22T13:20:00.6682632+02:00",
+    "FirmwareType": 0,
+    "Stable": true,
+    "Description": "Hotfix: fix non-responsive/rebooting devices with configuration of (typically) more than 20 display items.",
+    "Version": "1.12.3",
+    "PSRAM": false
+  },
+  {
+    "Id": 11,
+    "Date": "2024-05-12T14:42:38.2855249+02:00",
+    "FirmwareType": 0,
+    "Stable": true,
+    "Description": "# Changes in 1.12.2\nFix reboot loop when using or importing older configurations with more than 8 mqttbutton entries\n# Changes in 1.12 (versus 1.11)\n- New LED event types (see [manual page](https://button.plus/support/docs/96))\n- Brightness of displays/LEDs control combined in one setting, gamma correction for linear visual brightness perception\n- This firmware will check and load newer version from API instead of static file\n- Added these symbols: °³€$£øØÅåæÆéèêàâïîôöùûüçäöüßÄÖÜë↑↓ (for small font sizes), APM°FC/ for larger font sizes\n- Line below display item can now be hidden via Box type",
+    "Version": "1.12.2",
+    "PSRAM": false
+  },
+  {
+    "Id": 10,
+    "Date": "2024-02-17T15:18:00.4250964+01:00",
+    "FirmwareType": 0,
+    "Stable": true,
+    "Description": "# Changes in 1.11 (versus 1.081)\n- Paging: Allow display items to appear on specific page. Switch page with DISPLAY buttons.\n- Support alignment of display items: Choose left center right, top middle bottom and offset with positive of negative x and y\n- Change brightness of DISPLAY or BAR module TFT's with MQTT\n- Performing factory reset is more easy, visual confirmation by short red flash of LEDs.\n- Fix: Modal screen 'Initializing...' remains visible after WIFI credential are (re)set, even though Button+ has started succesfully.\n- Fix (versus 1.1): Factory reset on power cycle.",
+    "Version": "1.11",
+    "PSRAM": false
+  },
+  {
+    "Id": 9,
+    "Date": "2024-01-29T22:43:36.5807596+01:00",
+    "FirmwareType": 0,
+    "Stable": true,
+    "Description": "# Changes vs 1.07: \n- Status bar can be at top/bottom or hidden\n- Fix color not updating\n- Fix failed startup with large configuration\n- Several minor fixes",
+    "Version": "1.081",
+    "PSRAM": false
+  },
+  {
+    "Id": 8,
+    "Date": "2023-12-25T12:48:11.3753796+01:00",
+    "FirmwareType": 0,
+    "Stable": true,
+    "Description": "Changes vs 1.06: Support for username/password of MQTT broker",
+    "Version": "1.07",
+    "PSRAM": false
+  },
+  {
+    "Id": 7,
+    "Date": "2023-12-21T15:32:16.8780034+01:00",
+    "FirmwareType": 0,
+    "Stable": true,
+    "Description": "Changes vs 1.05: - Fix 'Unable to remove MQTT topics' - Remove invert display option",
+    "Version": "1.06",
+    "PSRAM": false
+  },
+  {
+    "Id": 6,
+    "Date": "2023-12-13T22:00:54.8369305+01:00",
+    "FirmwareType": 0,
+    "Stable": true,
+    "Description": "Attention, this is for factory testing only!",
+    "Version": "1.2",
+    "PSRAM": false
+  },
+  {
+    "Id": 3,
+    "Date": "2023-12-05T14:28:00+00:00",
+    "FirmwareType": 0,
+    "Stable": true,
+    "Description": "Initial shipping firmware",
+    "Version": "1.05",
+    "PSRAM": false
+  }
+]

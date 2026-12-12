@@ -12,7 +12,7 @@ from homeassistant.core import CALLBACK_TYPE, HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
-from ..const import CONF_CONNECTORS, CONF_FIRMWARE, CONF_MACID
+from ..const import CONF_CONNECTORS, CONF_FIRMWARE, CONF_MACID, CONF_PSRAM
 from ..core.apply_state import Event
 from ..core.layout import Layout, LayoutError, parse_layout
 from ..device_client import DeviceClient, DeviceError
@@ -45,6 +45,11 @@ class DeviceRuntime:
     def firmware(self) -> str:
         return self._entry.data.get(CONF_FIRMWARE, "")
 
+    @property
+    def psram(self) -> bool:
+        """`info.psram`, cached; V2 builds (`-V2`) are the PSRAM ones until the device is read."""
+        return self._entry.data.get(CONF_PSRAM, self.firmware.endswith("-V2"))
+
     async def async_refresh(self, _now: datetime | None = None) -> None:
         """Read /config; on success, refresh the cached layout and firmware in the entry."""
         try:
@@ -62,7 +67,11 @@ class DeviceRuntime:
             self._hass.config_entries.async_schedule_reload(self._entry.entry_id)
         self.config, self.layout = config, layout
         info = config["info"]
-        cached = {CONF_CONNECTORS: info["connectors"], CONF_FIRMWARE: info.get("firmware", "")}
+        cached = {
+            CONF_CONNECTORS: info["connectors"],
+            CONF_FIRMWARE: info.get("firmware", ""),
+            CONF_PSRAM: info.get("psram") is True,
+        }
         if any(self._entry.data.get(key) != value for key, value in cached.items()):
             self._hass.config_entries.async_update_entry(self._entry, data={**self._entry.data, **cached})
         self._set_online(True)
