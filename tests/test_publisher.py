@@ -131,3 +131,13 @@ async def test_a_failed_send_is_retried_on_the_next_update(clock: Clock, sent: l
     publisher.update({"t/a": "1"})
     await publisher.async_wait_idle()
     assert _topics(sent) == [("t/a", "1")]
+
+
+async def test_resync_during_a_send_sends_that_topic_again(
+    publisher: Publisher, sent: list, after_send: list
+) -> None:
+    after_send.append(publisher.resync)
+    publisher.update({"t/a": "1"})
+    publisher.resume()
+    await publisher.async_wait_idle()
+    assert _topics(sent) == [("t/a", "1"), ("t/a", "1")]
