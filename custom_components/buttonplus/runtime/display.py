@@ -62,7 +62,8 @@ class DisplayOutput:
         self._brightness_listeners: list[Callable[[], None]] = []
         self._untrack_inputs: CALLBACK_TYPE | None = None
         self._started = False
-        self._collector = InputCollector(hass, lambda: self.render())
+        self._input_listeners: list[Callable[[], None]] = []
+        self._collector = InputCollector(hass, lambda: self._inputs_changed())
 
     async def async_start(self) -> None:
         for topic in self.topics.subscriptions:
@@ -76,7 +77,7 @@ class DisplayOutput:
     def _ha_started(self, _hass: HomeAssistant) -> None:
         self._started = True
         self._track_inputs()
-        self.render()
+        self._inputs_changed()
 
     @callback
     def async_stop(self) -> None:
@@ -102,7 +103,7 @@ class DisplayOutput:
         now = dt_util.now()
         if self._manual and now >= self._manual[1]:
             self._manual = None
-        result = render(self._store.applied, self._runtime.layout, self.topics, now)
+        result = render(self._store.applied, self._runtime.layout, self.topics, now, self.inputs)
         desired = dict(result.desired)
         bright = level(
             self._store.applied.general.brightness,
@@ -166,6 +167,17 @@ class DisplayOutput:
         assert self._store.applied is not None
         self._manual = (value, manual_until(dt_util.now()))
         self.render()
+
+    def add_inputs_listener(self, listener: Callable[[], None]) -> Callable[[], None]:
+        """Called when `inputs` may have changed, so a preview can show the new values."""
+        self._input_listeners.append(listener)
+        return lambda: self._input_listeners.remove(listener)
+
+    @callback
+    def _inputs_changed(self) -> None:
+        self.render()
+        for listener in list(self._input_listeners):
+            listener()
 
     def add_brightness_listener(self, listener: Callable[[], None]) -> Callable[[], None]:
         self._brightness_listeners.append(listener)
@@ -246,7 +258,7 @@ class DisplayOutput:
     def _state_changed(self, old: Machine, new: Machine) -> None:
         if old.state is State.VERIFYING and new.state is State.SYNCING:
             self._track_inputs()
-            self.render()  # the verified settings are now the applied ones
+            self._inputs_changed()  # the verified settings are now the applied ones
 
     @callback
     def _reassert_page(self) -> None:

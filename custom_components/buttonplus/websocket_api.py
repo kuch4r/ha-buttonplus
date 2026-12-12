@@ -166,7 +166,7 @@ def unloaded_signal(entry_id: str) -> str:
 @websocket_api.websocket_command({vol.Required("type"): "buttonplus/preview/subscribe", **_ENTRY})
 @callback
 def ws_preview(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict) -> None:
-    """Push the draft's page model now, whenever a draft is saved, and when the clock ticks."""
+    """Push the draft's page model now, on draft saves, entity changes and clock ticks."""
     if (runtime := _runtime(hass, connection, msg)) is None:
         return
     timer: CALLBACK_TYPE | None = None
@@ -177,16 +177,23 @@ def ws_preview(hass: HomeAssistant, connection: websocket_api.ActiveConnection, 
         if timer:
             timer()
             timer = None
-        model, wakeup = page_model(runtime.store.draft, runtime.layout, dt_util.now())
+        model, wakeup = page_model(
+            runtime.store.draft,
+            runtime.layout,
+            dt_util.now(),
+            runtime.display.inputs if runtime.display else None,
+        )
         connection.send_message(websocket_api.event_message(msg["id"], model))
         if wakeup is not None:
             timer = async_track_point_in_time(hass, send, wakeup)
 
     remove_listener = runtime.store.add_listener(send)
+    remove_inputs = runtime.display.add_inputs_listener(send) if runtime.display else lambda: None
 
     @callback
     def unsubscribe() -> None:
         remove_listener()
+        remove_inputs()
         remove_unload()
         if timer:
             timer()

@@ -45,7 +45,7 @@ class Widget:
             raise SettingsError(f"Malformed widget: {err!r}") from err
         if "format" in widget.options:
             _str(widget.options["format"])
-        for key in ("label", "unit"):
+        for key in ("label", "unit", "entity", "attribute"):
             if not isinstance(widget.options.get(key, ""), str):
                 raise SettingsError(f"Widget {key} must be text, got {widget.options[key]!r}")
         if widget.options.get("round") is not None:
