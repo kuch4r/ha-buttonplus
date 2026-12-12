@@ -19,6 +19,7 @@ LAYOUT = parse_layout(load_device_config("reference_3.1.9-V2")["info"])
         ("Łódź, żółw, Kraków", "Lodz, zolw, Krakow"),
         ("Señor – “quoted”…", 'Senor - "quoted"...'),
         ("m²", "m2"),
+        ("Cafe\u0301, Zo\u0301\u0142w, q\u0301", "Café, Zolw, q"),
     ],
 )
 def test_small_font_text_is_kept_or_transliterated(text: str, expected: str) -> None:

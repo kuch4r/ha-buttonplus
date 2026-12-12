@@ -43,9 +43,11 @@ def drawable(text: str, glyphs: frozenset[str] = SMALL) -> tuple[str, str]:
     """(`text` with what can be transliterated replaced, characters that cannot be drawn dropped)."""
     out: list[str] = []
     missing: list[str] = []
-    for char in text:
+    for char in unicodedata.normalize("NFC", text):
         if char in glyphs:
             out.append(char)
+            continue
+        if unicodedata.combining(char):  # an accent with no composed form: draw the base letter only
             continue
         plain = _REPLACE.get(char) or "".join(
             c for c in unicodedata.normalize("NFKD", char) if not unicodedata.combining(c)
