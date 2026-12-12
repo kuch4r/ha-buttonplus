@@ -10,7 +10,7 @@ Draft 2 incorporates the independent review (`REVIEW.md`); section 11 maps each 
 1. **Pure core, thin glue.** All decisions (compiled device config, what each output shows, what a press does) are pure Python with no Home Assistant imports. Time is always an input (`now`), never read from a clock.
 2. **One source of truth.** The integration's settings model. Device config, MQTT output and panel preview are derived from it by the same code.
 3. **Desired state, not events.** The core computes the full desired output; a differ publishes changes. Resync = clear the "last sent" cache.
-4. **The device is an active peer.** It changes pages on its own, reboots, and can be edited behind our back. The device is the truth for "current page" and "is my config still there"; HA is the truth for content.
+4. **The device is an active peer.** It reboots and can be edited behind our back. It does not switch pages itself (probe): HA sets the page, and the device confirms it on `page/state`. The device is the truth for "is my config still there"; HA is the truth for content and the current page.
 5. **Fixed feature set.** Home, Thermostat, Weather, Lights implement one internal protocol. No dynamic plugin registry.
 6. **Unknown device fields survive.** Device config is a raw dict; only owned fields are replaced.
 
