@@ -1,3 +1,5 @@
+import type { PageModel } from "./types";
+
 /**
  * Interaction geometry for the Home editor: snap, move, resize and overlap hints.
  * Positions and widths are percent of the screen. The backend stays authoritative:
@@ -47,7 +49,7 @@ export const overlaps = (a: Box, b: Box): boolean =>
   a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + height(b.fontsize) && b.y < a.y + height(a.fontsize);
 
 /** Ids of every widget that overlaps another, to highlight both while dragging. */
-export function overlapping(widgets: readonly HomeWidget[]): Set<string> {
+export function overlapping(widgets: readonly (Box & { id: string })[]): Set<string> {
   const ids = new Set<string>();
   widgets.forEach((a, i) =>
     widgets.slice(i + 1).forEach((b) => {
@@ -59,3 +61,22 @@ export function overlapping(widgets: readonly HomeWidget[]): Set<string> {
 
 /** A pointer movement in pixels as percent of the screen's size. */
 export const toPercent = (pixels: number, size: number): number => (size > 0 ? (pixels / size) * 100 : 0);
+
+const HOME = "home/";
+
+/** The Home widget a preview item draws, by its slot; undefined for other pages' items. */
+export const widgetId = (slot: string): string | undefined =>
+  slot.startsWith(HOME) ? slot.slice(HOME.length) : undefined;
+
+/** The model with Home items placed where the draft has them, before the draft is applied. */
+export function withDraftGeometry(model: PageModel, widgets: readonly HomeWidget[]): PageModel {
+  const byId = new Map(widgets.map((w) => [w.id, w]));
+  return {
+    ...model,
+    items: model.items.map((item) => {
+      const id = widgetId(item.slot);
+      const widget = id === undefined ? undefined : byId.get(id);
+      return widget ? { ...item, x: widget.x, y: widget.y, width: widget.width } : item;
+    }),
+  };
+}

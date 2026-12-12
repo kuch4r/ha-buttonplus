@@ -1,7 +1,25 @@
 import { LitElement, css, html, nothing } from "lit";
 import { styleMap } from "lit/directives/style-map.js";
+import { height, move, overflows, overlapping, resize, toPercent, widgetId, type Box } from "./home-geometry";
 import { itemStyle, itemText, itemsOn, rows, svgSrc, type Row } from "./preview-geometry";
-import type { PageModel, PreviewButton } from "./types";
+import type { PageModel, PreviewButton, PreviewItem } from "./types";
+
+export interface WidgetGeometry {
+  id: string;
+  x: number;
+  y: number;
+  width: number;
+}
+
+interface Drag {
+  slot: string;
+  mode: "move" | "resize";
+  startX: number;
+  startY: number;
+  size: { width: number; height: number };
+  origin: Box;
+  box: Box;
+}
 
 const OFF = "#000000";
 
@@ -15,19 +33,115 @@ export function ledStyle(button: PreviewButton | undefined): Record<string, stri
   };
 }
 
-/** Draws the device as the page model describes it: modules top to bottom, screen items, button faces. */
+/**
+ * Draws the device as the page model describes it: modules top to bottom, screen items, button faces.
+ * With `editable`, Home widgets can be dragged and resized from their right edge; on release a
+ * `widget-changed` event carries the snapped geometry.
+ */
 export class BpDevicePreview extends LitElement {
   static properties = {
     model: { attribute: false },
     page: { type: Number },
+    editable: { type: Boolean },
+    _drag: { state: true },
   };
 
   declare model?: PageModel;
   declare page: number;
+  declare editable: boolean;
+  declare _drag?: Drag;
 
   constructor() {
     super();
     this.page = 1;
+    this.editable = false;
+  }
+
+  disconnectedCallback(): void {
+    super.disconnectedCallback();
+    this._stop();
+  }
+
+  private _start(e: PointerEvent, item: PreviewItem, mode: Drag["mode"]): void {
+    if (!this.editable || widgetId(item.slot) === undefined || e.button !== 0) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const screen = this.renderRoot.querySelector(".screen")!.getBoundingClientRect();
+    const origin = { x: item.x, y: item.y, width: item.width, fontsize: item.fontsize };
+    this._drag = {
+      slot: item.slot,
+      mode,
+      startX: e.clientX,
+      startY: e.clientY,
+      size: { width: screen.width, height: screen.height },
+      origin,
+      box: origin,
+    };
+    window.addEventListener("pointermove", this._onMove);
+    window.addEventListener("pointerup", this._onUp);
+    window.addEventListener("pointercancel", this._onCancel);
+  }
+
+  private _onMove = (e: PointerEvent): void => {
+    const drag = this._drag;
+    if (!drag) return;
+    const dx = toPercent(e.clientX - drag.startX, drag.size.width);
+    const dy = toPercent(e.clientY - drag.startY, drag.size.height);
+    this._drag = { ...drag, box: drag.mode === "move" ? move(drag.origin, dx, dy) : resize(drag.origin, dx) };
+  };
+
+  private _onUp = (): void => {
+    const drag = this._drag;
+    this._stop();
+    if (!drag) return;
+    const { origin, box } = drag;
+    if (box.x === origin.x && box.y === origin.y && box.width === origin.width) return;
+    const detail: WidgetGeometry = { id: widgetId(drag.slot)!, x: box.x, y: box.y, width: box.width };
+    this.dispatchEvent(new CustomEvent("widget-changed", { detail, bubbles: true, composed: true }));
+  };
+
+  private _onCancel = (): void => this._stop();
+
+  private _stop(): void {
+    this._drag = undefined;
+    window.removeEventListener("pointermove", this._onMove);
+    window.removeEventListener("pointerup", this._onUp);
+    window.removeEventListener("pointercancel", this._onCancel);
+  }
+
+  /** Items on this page, the dragged one where the pointer has it. */
+  private _items(model: PageModel): PreviewItem[] {
+    const drag = this._drag;
+    return itemsOn(model, this.page).map((item) => (drag?.slot === item.slot ? { ...item, ...drag.box } : item));
+  }
+
+  private _screen(model: PageModel) {
+    const items = this._items(model);
+    const home = items.filter((item) => widgetId(item.slot) !== undefined);
+    const clashes = this.editable ? overlapping(home.map((item) => ({ ...item, id: item.slot }))) : new Set<string>();
+    return html`<div class="screen">${items.map((item) => this._item(item, clashes))}</div>`;
+  }
+
+  private _item(item: PreviewItem, clashes: Set<string>) {
+    const editable = this.editable && widgetId(item.slot) !== undefined;
+    const style = editable ? { ...itemStyle(item), height: `${height(item.fontsize)}%` } : itemStyle(item);
+    const classes = [
+      "item",
+      editable ? "editable" : "",
+      clashes.has(item.slot) || (editable && overflows(item)) ? "clash" : "",
+      this._drag?.slot === item.slot ? "dragging" : "",
+    ].filter(Boolean);
+    return html`<div
+      class=${classes.join(" ")}
+      data-itemid=${item.displayitemid}
+      style=${styleMap(style)}
+      @pointerdown=${editable ? (e: PointerEvent) => this._start(e, item, "move") : nothing}
+    >
+      ${itemText(item)}
+      ${editable
+        ? html`<span class="handle" @pointerdown=${(e: PointerEvent) => this._start(e, item, "resize")}></span>`
+        : nothing}
+    </div>`;
   }
 
   private _button(button: PreviewButton | undefined, side: "left" | "right") {
@@ -43,14 +157,7 @@ export class BpDevicePreview extends LitElement {
     if (row.module === "none") return nothing;
     const middle =
       row.module === "display"
-        ? html`<div class="screen">
-            ${itemsOn(model, this.page).map(
-              (item) =>
-                html`<div class="item" data-itemid=${item.displayitemid} style=${styleMap(itemStyle(item))}>
-                  ${itemText(item)}
-                </div>`,
-            )}
-          </div>`
+        ? this._screen(model)
         : row.module === "unknown"
           ? html`<div class="unknown">Unknown module</div>`
           : nothing;
@@ -120,6 +227,29 @@ export class BpDevicePreview extends LitElement {
       white-space: nowrap;
       overflow: hidden;
       line-height: 1.1;
+    }
+    .item.editable {
+      cursor: move;
+      outline: 1px dashed rgba(255, 255, 255, 0.4);
+      outline-offset: -1px;
+      touch-action: none;
+      user-select: none;
+    }
+    .item.dragging {
+      outline-style: solid;
+      outline-color: var(--primary-color, #03a9f4);
+    }
+    .item.clash {
+      outline: 2px solid var(--error-color, #db4437);
+    }
+    .handle {
+      position: absolute;
+      top: 0;
+      right: 0;
+      bottom: 0;
+      width: 6px;
+      cursor: ew-resize;
+      background: rgba(255, 255, 255, 0.3);
     }
     .unknown {
       flex: 2;

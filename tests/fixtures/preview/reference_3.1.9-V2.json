@@ -15,6 +15,7 @@
       "fontsize": 5,
       "label": "",
       "unit": "",
+      "slot": "home/clock",
       "align": "center",
       "value": "07:05"
     }

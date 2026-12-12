@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { STEP, height, move, overflows, overlapping, overlaps, resize, snap, toPercent, type HomeWidget } from "./home-geometry";
+import { STEP, height, move, overflows, overlapping, overlaps, resize, snap, toPercent, widgetId, withDraftGeometry, type HomeWidget } from "./home-geometry";
 
 const widget = (id: string, x: number, y: number, width: number, fontsize: number): HomeWidget => ({
   id,
@@ -82,5 +82,27 @@ describe("toPercent", () => {
   it("converts pixels to percent of the screen", () => {
     expect(toPercent(55, 220)).toBe(25);
     expect(toPercent(10, 0)).toBe(0);
+  });
+});
+
+describe("draft geometry in the preview", () => {
+  it("moves Home items to the draft's place and leaves others alone", () => {
+    const item = { displayitemid: "0", page: 1, x: 0, y: 0, width: 100, fontsize: 5, align: "center" as const };
+    const texts = { label: "", unit: "", value: "" };
+    const model = {
+      connectors: [],
+      buttons: [],
+      items: [
+        { ...item, ...texts, slot: "home/a" },
+        { ...item, ...texts, slot: "other/a" },
+      ],
+    };
+    const out = withDraftGeometry(model, [widget("a", 10, 20, 30, 2)]);
+    expect(out.items.map(({ x, y, width, fontsize }) => [x, y, width, fontsize])).toEqual([
+      [10, 20, 30, 5],
+      [0, 0, 100, 5],
+    ]);
+    expect(widgetId("home/a")).toBe("a");
+    expect(widgetId("other/a")).toBeUndefined();
   });
 });
