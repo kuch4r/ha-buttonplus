@@ -51,3 +51,8 @@ async def test_backup_content_is_never_logged(hass: HomeAssistant, hass_storage,
     ours = [r.getMessage() for r in caplog.records if r.name.startswith("custom_components.buttonplus")]
     assert ours, "expected the store to log what it did"
     assert not any("s3cret-pw" in message for message in ours)
+
+
+async def test_backup_file_is_private(hass: HomeAssistant, hass_storage) -> None:
+    store = BackupStore(hass, MACID)
+    assert store._store._private is True

@@ -23,7 +23,9 @@ class BackupStore:
 
     def __init__(self, hass: HomeAssistant, macid: str) -> None:
         self._macid = macid
-        self._store: Store[dict[str, Any]] = Store(hass, BACKUP_VERSION, f"{DOMAIN}.backup.{macid}")
+        self._store: Store[dict[str, Any]] = Store(
+            hass, BACKUP_VERSION, f"{DOMAIN}.backup.{macid}", private=True
+        )
 
     async def async_load(self) -> dict[str, Any] | None:
         return await self._store.async_load()
