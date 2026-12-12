@@ -65,7 +65,7 @@ class DisplayOutput:
         if self._store.applied is None:
             return
         result = render(self._store.applied, self._runtime.layout, self.topics, dt_util.now())
-        self.publisher.update(result.desired)
+        self.publisher.update(result.desired, result.volatile)
         if result.next_wakeup:
             self._timer = async_track_point_in_time(self._hass, self.render, result.next_wakeup)
 

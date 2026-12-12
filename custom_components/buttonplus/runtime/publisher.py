@@ -10,6 +10,7 @@ from __future__ import annotations
 import asyncio
 import logging
 from collections.abc import Awaitable, Callable, Mapping
+from collections.abc import Set as AbstractSet
 
 from ..core.output import CLEAR, diff
 
@@ -32,6 +33,7 @@ class Publisher:
         self._interval = 1 / rate
         self._sleep = sleep
         self._desired: dict[str, str] = {}
+        self._volatile: frozenset[str] = frozenset()
         self._sent: dict[str, str | None] = {}
         self._paused = True
         self._task: asyncio.Task[None] | None = None
@@ -42,8 +44,10 @@ class Publisher:
     def paused(self) -> bool:
         return self._paused
 
-    def update(self, desired: Mapping[str, str]) -> None:
+    def update(self, desired: Mapping[str, str], volatile: AbstractSet[str] = frozenset()) -> None:
+        """`volatile` topics are sent non-retained."""
         self._desired = dict(desired)
+        self._volatile = frozenset(volatile)
         self._kick()
 
     def pause(self) -> None:
@@ -71,14 +75,14 @@ class Publisher:
     def _kick(self) -> None:
         if self._paused or (self._task and not self._task.done()):
             return
-        if not diff(self._desired, self._sent):
+        if not diff(self._desired, self._sent, self._volatile):
             return
         self._idle.clear()
         self._task = asyncio.get_running_loop().create_task(self._run())
 
     async def _run(self) -> None:
         try:
-            while not self._paused and (pending := diff(self._desired, self._sent)):
+            while not self._paused and (pending := diff(self._desired, self._sent, self._volatile)):
                 publish, sent = pending[0], self._sent
                 try:
                     await self._send(publish.topic, publish.payload, publish.retain)

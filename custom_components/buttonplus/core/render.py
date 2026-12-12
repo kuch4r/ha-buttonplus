@@ -22,19 +22,22 @@ CLOCK_FORMAT = "%H:%M"
 class Render:
     desired: dict[str, str]
     next_wakeup: datetime | None
+    volatile: frozenset[str] = frozenset()  # sent non-retained: stale after a reboot without HA
 
 
 def render(settings: DeviceSettings, layout: Layout, topics: Topics, now: datetime) -> Render:
     slots = slot_map(settings, layout)
     desired: dict[str, str] = {}
+    volatile: set[str] = set()
     next_wakeup: datetime | None = None
     for widget in settings.home.widgets:
         item = slots.get(f"home/{widget.id}")
         if item is None or widget.source != "clock":
             continue
         desired[topics.item_value_set(item)] = now.strftime(widget.options.get("format", CLOCK_FORMAT))
+        volatile.add(topics.item_value_set(item))
         next_wakeup = _next_minute(now)
-    return Render(desired, next_wakeup)
+    return Render(desired, next_wakeup, frozenset(volatile))
 
 
 def _next_minute(now: datetime) -> datetime:
