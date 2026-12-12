@@ -17,7 +17,7 @@ from homeassistant.util import dt as dt_util
 
 from ..const import CONF_DEVICE_ID
 from ..core.apply_state import Machine, State
-from ..core.navigation import HOME_PAGE, pages
+from ..core.navigation import HOME_PAGE, pages, return_home_at
 from ..core.render import render
 from ..core.topics import Topics, parse_press
 from ..store import SettingsStore
@@ -42,6 +42,7 @@ class DisplayOutput:
         self.sync = DeviceSync(self.state, self.publisher, on_resync=self._reassert_page)
         self._unsubs: list[Callable[[], None]] = []
         self._timer: CALLBACK_TYPE | None = None
+        self._inactivity: CALLBACK_TYPE | None = None
         self.pages = PageTracker()
         self.presses = PressRouter(hass, entry.entry_id, self.pages, self._set_page)
 
@@ -59,6 +60,7 @@ class DisplayOutput:
         if self._timer:
             self._timer()
             self._timer = None
+        self._cancel_inactivity()
         while self._unsubs:
             self._unsubs.pop()()
 
@@ -85,12 +87,15 @@ class DisplayOutput:
         button = self.topics.button_of(msg.topic)
         if button is None or (press := parse_press(str(msg.payload))) is None:
             return
+        self._restart_inactivity()
         acting = self.state.machine.publishing
         self.presses.handle(button, press, self._runtime.layout, self._store.applied if acting else None)
 
     @callback
     def _set_page(self, page: int) -> None:
         self.pages.page = page
+        if page != HOME_PAGE:
+            self._restart_inactivity()
         self._hass.async_create_task(
             mqtt.async_publish(self._hass, self.topics.page_set, str(page), qos=0, retain=False)
         )
@@ -117,3 +122,24 @@ class DisplayOutput:
             return
         order = pages(self._store.applied)
         self._set_page(self.pages.page if self.pages.page in order else HOME_PAGE)
+
+    @callback
+    def _restart_inactivity(self) -> None:
+        self._cancel_inactivity()
+        if self._store.applied is None:
+            return
+        due = return_home_at(dt_util.utcnow(), self._store.applied.general.inactivity_timeout)
+        if due is not None:
+            self._inactivity = async_track_point_in_time(self._hass, self._return_home, due)
+
+    @callback
+    def _cancel_inactivity(self) -> None:
+        if self._inactivity:
+            self._inactivity()
+            self._inactivity = None
+
+    @callback
+    def _return_home(self, _now: datetime) -> None:
+        self._inactivity = None
+        if self.state.machine.publishing and self.pages.page != HOME_PAGE:
+            self._set_page(HOME_PAGE)

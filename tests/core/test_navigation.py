@@ -1,5 +1,7 @@
 """Navigation: the two buttons next to the screen page previous/next on every page, wrapping."""
 
+from datetime import UTC, datetime, timedelta
+
 import pytest
 
 from custom_components.buttonplus.core.compiler import compile_config
@@ -11,6 +13,7 @@ from custom_components.buttonplus.core.navigation import (
     nav_buttons,
     page_after,
     pages,
+    return_home_at,
 )
 from custom_components.buttonplus.core.settings import default_settings
 from tests.common import load_device_config
@@ -62,3 +65,12 @@ def test_nav_buttons_compile_to_page_zero() -> None:
 
 def test_no_nav_buttons_without_a_display() -> None:
     assert compile_config(default_settings(), NO_DISPLAY, REFERENCE, BROKER)["buttons"] == []
+
+
+def test_inactivity_returns_home_after_the_timeout() -> None:
+    now = datetime(2026, 12, 12, 7, 5, tzinfo=UTC)
+    assert return_home_at(now, 30) == now + timedelta(seconds=30)
+
+
+def test_inactivity_timeout_zero_never_returns_home() -> None:
+    assert return_home_at(datetime(2026, 12, 12, 7, 5, tzinfo=UTC), 0) is None

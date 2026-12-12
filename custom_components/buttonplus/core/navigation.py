@@ -7,6 +7,7 @@ screen, compiled on page 0 so they are there on every page.
 
 from __future__ import annotations
 
+from datetime import datetime, timedelta
 from enum import IntEnum
 
 from .layout import Layout
@@ -40,3 +41,11 @@ def page_after(current: int | None, nav: Nav, order: tuple[int, ...]) -> int:
     if current not in order:
         return HOME_PAGE
     return order[(order.index(current) + nav) % len(order)]
+
+
+def return_home_at(last_activity: datetime, timeout: int) -> datetime | None:
+    """When the device goes back Home without another press; never for timeout 0.
+
+    Pass `last_activity` in UTC: aware local times add in wall time, off by an hour at DST.
+    """
+    return None if timeout == 0 else last_activity + timedelta(seconds=timeout)
