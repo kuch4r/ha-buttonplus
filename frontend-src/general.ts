@@ -45,6 +45,7 @@ const PROBLEMS: Record<string, string> = {
   clock_undrawable: "A clock format has characters the screen cannot draw at this font size.",
   too_many_display_items: "Too many screen items; the extra ones are left out.",
   nav_button_missing: "A navigation button is not on this device.",
+  template_error: "A template fails to render; its widget shows --.",
 };
 
 export const problemText = (problem: Problem): string =>

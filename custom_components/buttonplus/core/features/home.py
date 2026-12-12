@@ -33,7 +33,12 @@ class Home:
 
     def requirements(self, config: HomeSettings) -> Requirements:
         return Requirements(
-            entities=frozenset(w.options["entity"] for w in config.widgets if w.options.get("entity"))
+            entities=frozenset(w.options["entity"] for w in config.widgets if w.options.get("entity")),
+            templates=frozenset(
+                w.options["template"]
+                for w in config.widgets
+                if w.source == "template" and w.options.get("template")
+            ),
         )
 
     def plan(self, config: HomeSettings, layout: Layout) -> PagePlan:

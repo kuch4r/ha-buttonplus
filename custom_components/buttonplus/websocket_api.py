@@ -18,6 +18,7 @@ from homeassistant.util import dt as dt_util
 from .const import CONF_CONNECTORS, CONF_MACID, DOMAIN
 from .core.compiler import validate
 from .core.errors import SettingsError
+from .core.inputs import template_problems
 from .core.preview import page_model
 from .core.settings import DeviceSettings
 from .runtime import DeviceRuntime
@@ -90,6 +91,7 @@ def ws_status(hass: HomeAssistant, connection: websocket_api.ActiveConnection, m
             "revision": runtime.store.draft_generation,
             "applied_revision": runtime.store.applied_generation,
             "problems": _problems(runtime, runtime.store.draft),
+            "warnings": [asdict(p) for p in template_problems(runtime.display.inputs)],
         },
     )
 

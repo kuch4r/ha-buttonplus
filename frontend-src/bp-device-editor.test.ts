@@ -7,7 +7,14 @@ import type { BpDeviceEditor } from "./bp-device-editor";
 import type { BpGeneralTab } from "./bp-general-tab";
 import type { DeviceStatus, HomeAssistant, Settings } from "./types";
 
-const live: DeviceStatus = { state: "live", online: true, revision: 3, applied_revision: 3, problems: [] };
+const live: DeviceStatus = {
+  state: "live",
+  online: true,
+  revision: 3,
+  applied_revision: 3,
+  problems: [],
+  warnings: [],
+};
 
 function fakeHass(handlers: Record<string, (msg: Record<string, unknown>) => unknown> = {}) {
   const calls: Record<string, unknown>[] = [];
@@ -128,6 +135,16 @@ it("lists problems and blocks apply until they are fixed", async () => {
   expect(root.querySelector<HTMLButtonElement>("button.apply")!.disabled).toBe(true);
   await edit({ navigation: { previous: 5, next: 6 } });
   expect(root.querySelector(".problems")).toBeNull();
+  expect(root.querySelector<HTMLButtonElement>("button.apply")!.disabled).toBe(false);
+});
+
+it("shows warnings without blocking apply", async () => {
+  const { hass } = fakeHass({
+    "buttonplus/device/status": () => ({ ...live, warnings: [{ code: "template_error", ref: "{{ x }}" }] }),
+  });
+  const { root, edit } = await mount(hass);
+  expect(root.querySelector(".warnings")?.textContent).toMatch(/template fails/);
+  await edit({ inactivity_timeout: 60 });
   expect(root.querySelector<HTMLButtonElement>("button.apply")!.disabled).toBe(false);
 });
 
