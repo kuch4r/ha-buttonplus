@@ -134,6 +134,17 @@ async def test_failed_fix_keeps_the_issue(hass: HomeAssistant, hass_client, entr
     assert _issue(hass, entry) is not None
 
 
+async def test_fix_does_not_write_another_device_at_the_address(
+    hass: HomeAssistant, hass_client, entry, device
+) -> None:
+    async_fire_mqtt_message(hass, SENSOR, "21.486")
+    await hass.async_block_till_done(wait_background_tasks=True)
+    device.config["info"] = {**device.config["info"], "macid": "btn_other"}
+    result = await _fix(hass, hass_client, entry)
+    assert result == {**result, "type": "abort", "reason": "apply_failed"}
+    assert device.saves == []
+
+
 async def test_restore_backup_detaches(hass: HomeAssistant, entry, device, mqtt_mock) -> None:
     await BackupStore(hass, "btn_918274").async_save_original(REFERENCE)
     runtime = entry.runtime_data
