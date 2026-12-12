@@ -1,10 +1,13 @@
 """The original device config is backed up once per device and never overwritten."""
 
 import logging
+from unittest.mock import patch
 
+import pytest
 from homeassistant.core import HomeAssistant
+from homeassistant.util.file import WriteError
 
-from custom_components.buttonplus.store import BackupStore
+from custom_components.buttonplus.store import BackupError, BackupStore
 from tests.common import load_device_config
 
 MACID = "btn_918274"
@@ -56,3 +59,12 @@ async def test_backup_content_is_never_logged(hass: HomeAssistant, hass_storage,
 async def test_backup_file_is_private(hass: HomeAssistant, hass_storage) -> None:
     store = BackupStore(hass, MACID)
     assert store._store._private is True
+
+
+async def test_failed_write_raises(hass: HomeAssistant, hass_storage) -> None:
+    with (
+        patch("homeassistant.helpers.storage.Store._async_write_data", side_effect=WriteError("disk full")),
+        pytest.raises(BackupError),
+    ):
+        await BackupStore(hass, MACID).async_save_original(_original())
+    assert await BackupStore(hass, MACID).async_load() is None
