@@ -49,6 +49,12 @@ class Publisher:
     def pause(self) -> None:
         self._paused = True
 
+    def stop(self) -> None:
+        """Pause and drop a send loop in progress, e.g. on unload."""
+        self.pause()
+        if self._task:
+            self._task.cancel()
+
     def resume(self) -> None:
         self._paused = False
         self._kick()

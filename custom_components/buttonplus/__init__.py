@@ -16,6 +16,7 @@ from homeassistant.helpers.typing import ConfigType
 from .const import CONF_MACID, DOMAIN
 from .http import BackupView
 from .runtime import DeviceRuntime
+from .runtime.display import DisplayOutput
 from .store import BackupStore, SettingsStore
 
 PLATFORMS = [Platform.BINARY_SENSOR]
@@ -39,6 +40,11 @@ async def async_setup_entry(hass: HomeAssistant, entry: ButtonPlusConfigEntry) -
     await runtime.async_refresh()
     entry.runtime_data = runtime
     entry.async_on_unload(async_track_time_interval(hass, runtime.async_refresh, POLL_INTERVAL))
+    store = SettingsStore(hass, entry.entry_id)
+    await store.async_load()
+    runtime.display = DisplayOutput(hass, entry, runtime, store)
+    await runtime.display.async_start()
+    entry.async_on_unload(runtime.display.async_stop)
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     return True
 

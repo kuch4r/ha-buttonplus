@@ -56,6 +56,12 @@ class DeviceSync:
     def broker_reconnected(self) -> None:
         self._reboot()
 
+    def stop(self) -> None:
+        """Stop syncing and publishing, e.g. on unload."""
+        if self._task:
+            self._task.cancel()
+        self._publisher.stop()
+
     async def async_wait_idle(self) -> None:
         while self._task and not self._task.done():
             with contextlib.suppress(asyncio.CancelledError):

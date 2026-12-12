@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from datetime import datetime
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_HOST
@@ -14,6 +14,9 @@ from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from ..const import CONF_CONNECTORS, CONF_FIRMWARE, CONF_MACID
 from ..core.layout import Layout, LayoutError, parse_layout
 from ..device_client import DeviceClient, DeviceError
+
+if TYPE_CHECKING:
+    from .display import DisplayOutput
 
 
 class DeviceRuntime:
@@ -26,6 +29,7 @@ class DeviceRuntime:
         self.config: dict[str, Any] | None = None
         self.layout: Layout = parse_layout({"connectors": entry.data[CONF_CONNECTORS]})
         self._listeners: list[Callable[[], None]] = []
+        self.display: DisplayOutput | None = None
 
     @property
     def firmware(self) -> str:

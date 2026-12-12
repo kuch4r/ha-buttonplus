@@ -19,9 +19,8 @@ CONNECTIVITY = "binary_sensor.kitchen_connectivity"
 
 
 @pytest.fixture
-def mqtt_ready():
-    with patch("custom_components.buttonplus.mqtt.async_wait_for_mqtt_client", return_value=True):
-        yield
+def mqtt_ready(mqtt_mock):
+    return mqtt_mock
 
 
 @pytest.fixture
