@@ -80,6 +80,15 @@ def test_an_unknown_input_keeps_the_state() -> None:
     assert _pending(DOOR_RULE, _door("on"), "ack", Inputs(), _door("on")) is False
 
 
+def test_an_unavailable_entity_keeps_an_attribute_rule_acknowledged() -> None:
+    rule = NotificationRule(
+        "heat", Condition("equals", "climate.x", attribute="hvac_action", value="heating"), clear="press"
+    )
+    heating = Inputs(states={"climate.x": EntityState("heat", {"hvac_action": "heating"})})
+    gone = Inputs(states={"climate.x": EntityState("unavailable", {})})
+    assert _pending(rule, heating, "ack", gone, heating) is False
+
+
 def test_a_new_update_version_re_triggers_an_installed_one_does_not() -> None:
     assert _pending(UPDATE_RULE, _updates(a="1.0"), "ack", _updates(a="1.0")) is False
     assert _pending(UPDATE_RULE, _updates(a="1.0"), "ack", _updates(a="1.1")) is True

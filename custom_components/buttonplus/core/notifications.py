@@ -68,7 +68,7 @@ def instances(rule: NotificationRule, inputs: Inputs) -> frozenset[str] | None:
             return None
     else:
         state = inputs.state(trigger.entity)
-        if state is None or (not trigger.attribute and state.state in indicators.NO_STATE):
+        if state is None or state.state in indicators.NO_STATE:  # attributes are gone too
             return None
     return frozenset({"on"}) if indicators.is_on(trigger, inputs) else frozenset()
 
