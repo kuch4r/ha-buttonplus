@@ -48,7 +48,7 @@ class DisplayOutput:
         self._timer: CALLBACK_TYPE | None = None
         self._inactivity: CALLBACK_TYPE | None = None
         self.pages = PageTracker()
-        self.presses = PressRouter(hass, entry.entry_id, self.pages, self._set_page, self._wake)
+        self.presses = PressRouter(hass, entry.entry_id, self.pages, self.set_page, self._wake)
         self._inputs = Inputs()
         self._level: int | None = None  # last level with the screen on
         self._awake_until: datetime | None = None
@@ -169,8 +169,13 @@ class DisplayOutput:
             self._inputs = inputs
             self.render()
 
+    @property
+    def page_order(self) -> tuple[int, ...]:
+        """Configured pages in navigation order; none before settings were applied."""
+        return pages(self._store.applied) if self._store.applied else ()
+
     @callback
-    def _set_page(self, page: int) -> None:
+    def set_page(self, page: int) -> None:
         self.pages.page = page
         if page != HOME_PAGE:
             self._restart_inactivity()
@@ -200,7 +205,7 @@ class DisplayOutput:
         if self._store.applied is None:
             return
         order = pages(self._store.applied)
-        self._set_page(self.pages.page if self.pages.page in order else HOME_PAGE)
+        self.set_page(self.pages.page if self.pages.page in order else HOME_PAGE)
 
     @callback
     def _restart_inactivity(self) -> None:
@@ -221,7 +226,7 @@ class DisplayOutput:
     def _return_home(self, _now: datetime) -> None:
         self._inactivity = None
         if self.state.machine.publishing and self.pages.page != HOME_PAGE:
-            self._set_page(HOME_PAGE)
+            self.set_page(HOME_PAGE)
 
 
 def _number(value: str | None) -> float | None:

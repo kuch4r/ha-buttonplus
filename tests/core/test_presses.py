@@ -4,7 +4,7 @@ import pytest
 
 from custom_components.buttonplus.core.actions import Acknowledge, SetPage, Wake
 from custom_components.buttonplus.core.navigation import Nav
-from custom_components.buttonplus.core.presses import PressInput, route
+from custom_components.buttonplus.core.presses import Gestures, PressInput, route
 from custom_components.buttonplus.core.topics import Press
 
 NAV = {"3-0": Nav.PREVIOUS, "4-0": Nav.NEXT}
@@ -37,3 +37,16 @@ def test_other_buttons_have_no_action_yet() -> None:
 def test_only_click_acts(event: Press) -> None:
     """A long press sends click, then repeated longpress: acting on more would repeat it."""
     assert route(_press(event=event, screen_off=True)) == []
+
+
+def test_short_press_is_one_press_event() -> None:
+    gestures = Gestures()
+    events = [gestures.event(p) for p in (Press.CLICK, Press.RELEASE, Press.SHORT)]
+    assert events == [None, None, "press"]
+
+
+def test_long_press_is_one_long_press_event_however_long_it_is_held() -> None:
+    gestures = Gestures()
+    held = (Press.CLICK, Press.LONG, Press.LONG, Press.LONG, Press.RELEASE)
+    assert [gestures.event(p) for p in held] == [None, "long_press", None, None, None]
+    assert [gestures.event(p) for p in held] == [None, "long_press", None, None, None]

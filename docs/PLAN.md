@@ -68,7 +68,8 @@ Companion to `SPEC.md` and `ARCHITECTURE.md`.
 | 1.27 | Inactivity return to Home | Fixed clock; press restarts; 0 disables |
 | 1.28 | `core/brightness.py` (single channel) | Log mapping, hysteresis, sun and time modes |
 | 1.29 | Brightness wiring, night-off and wake-on-press | Lux change publishes; first press after screen-off only wakes |
-| 1.30 | Entities: `event`, page `select`, brightness `number`, connectivity | Per entity |
+| 1.30 | Entities: `event` per button, page `select` (connectivity exists since 1.9) | Per entity |
+| 1.30b | Brightness `number` (needs 1.29) | Per entity |
 | 1.31 | `core/firmware.py` | Captured release list: PSRAM filter, stable filter, version compare, device ahead of list |
 | 1.32 | `update` entity, one shared daily fetch | Required header sent; server error keeps last state |
 

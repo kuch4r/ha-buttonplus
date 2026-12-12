@@ -1,0 +1,83 @@
+"""Per-device entities: one event entity per button and the active page select."""
+
+import pytest
+from homeassistant.const import STATE_UNKNOWN
+from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers import entity_registry as er
+from pytest_homeassistant_custom_component.common import async_fire_mqtt_message
+
+from custom_components.buttonplus.core.apply_state import Event
+from tests.test_display import PAGE_SET, PAGE_STATE, SENSOR, _page_sets, _press, _settle, entry, settings  # noqa: F401
+
+PAGE = "select.kitchen_page"
+
+
+def _buttons(hass: HomeAssistant, entry) -> list[str]:  # noqa: F811
+    entities = er.async_entries_for_config_entry(er.async_get(hass), entry.entry_id)
+    return sorted(e.entity_id for e in entities if e.domain == "event")
+
+
+async def test_one_event_entity_per_button(hass: HomeAssistant, entry) -> None:  # noqa: F811
+    # reference layout [0, 3, 1, 1]: display on connector 2, bars on 3 and 4
+    assert _buttons(hass, entry) == [f"event.kitchen_button_{n}" for n in (3, 4, 5, 6, 7, 8)]
+
+
+async def test_short_press_fires_press_with_the_page(hass: HomeAssistant, entry) -> None:  # noqa: F811
+    for event in ("click", "release", "shortpress"):
+        _press(hass, "5-1", event)
+    await hass.async_block_till_done()
+    state = hass.states.get("event.kitchen_button_5")
+    assert state.attributes["event_type"] == "press"
+    assert state.attributes["page"] == 1
+
+
+async def test_long_press_fires_once(hass: HomeAssistant, entry) -> None:  # noqa: F811
+    _press(hass, "5-1", "click")
+    _press(hass, "5-1", "longpress")
+    await hass.async_block_till_done()
+    first = hass.states.get("event.kitchen_button_5")
+    assert first.attributes["event_type"] == "long_press"
+    _press(hass, "5-1", "longpress")
+    _press(hass, "5-1", "release")
+    await hass.async_block_till_done()
+    assert hass.states.get("event.kitchen_button_5").state == first.state
+
+
+async def test_navigation_presses_are_events_too(hass: HomeAssistant, entry) -> None:  # noqa: F811
+    _press(hass, "4-0", "shortpress")
+    await hass.async_block_till_done()
+    state = hass.states.get("event.kitchen_button_4")
+    assert state.attributes["event_type"] == "press"
+    assert state.attributes["page"] == 0
+
+
+async def test_page_select_follows_the_device(hass: HomeAssistant, entry) -> None:  # noqa: F811
+    assert hass.states.get(PAGE).state == STATE_UNKNOWN
+    async_fire_mqtt_message(hass, PAGE_STATE, "1")
+    await hass.async_block_till_done()
+    state = hass.states.get(PAGE)
+    assert state.state == "home"
+    assert state.attributes["options"] == ["home"]
+
+
+async def test_selecting_a_page_publishes_page_set(hass: HomeAssistant, entry, mqtt_mock) -> None:  # noqa: F811
+    async_fire_mqtt_message(hass, SENSOR, "21.486")
+    await _settle(hass, entry)
+    mqtt_mock.async_publish.reset_mock()
+    await hass.services.async_call(
+        "select", "select_option", {"entity_id": PAGE, "option": "home"}, blocking=True
+    )
+    await hass.async_block_till_done()
+    assert _page_sets(mqtt_mock) == [(PAGE_SET, "1", 0, False)]
+    assert hass.states.get(PAGE).state == "home"
+
+
+async def test_page_cannot_be_selected_while_detached(hass: HomeAssistant, entry) -> None:  # noqa: F811
+    async_fire_mqtt_message(hass, SENSOR, "21.486")
+    await hass.async_block_till_done()
+    entry.runtime_data.display.state.fire(Event.DETACH)
+    with pytest.raises(HomeAssistantError):
+        await hass.services.async_call(
+            "select", "select_option", {"entity_id": PAGE, "option": "home"}, blocking=True
+        )
