@@ -10,6 +10,7 @@ import copy
 from dataclasses import dataclass
 from typing import Any
 
+from . import notifications
 from .broker import owned_brokers
 from .features.base import Feature
 from .features.home import HOME, indicator_ref
@@ -51,7 +52,7 @@ def requirements(settings: DeviceSettings) -> Requirements:
     result = Requirements()
     for page in pages(settings):
         result |= page.feature.requirements(page.config)
-    return result
+    return result | notifications.requirements(settings.general.notifications)
 
 
 def validate(settings: DeviceSettings, layout: Layout) -> list[Problem]:
@@ -71,6 +72,11 @@ def validate(settings: DeviceSettings, layout: Layout) -> list[Problem]:
         Problem("indicator_page_missing", f"{HOME.type}/{indicator_ref(i)}")
         for i in settings.home.indicators
         if i.action.kind == "page" and i.action.page not in order
+    ]
+    problems += [
+        Problem("notification_button_missing", notifications.rule_ref(rule))
+        for rule in settings.general.notifications
+        if any(b not in layout.buttons for b in rule.buttons)
     ]
     return problems
 
@@ -135,8 +141,12 @@ def compile_config(
 
 
 def buttons(settings: DeviceSettings, layout: Layout) -> list[dict[str, Any]]:
-    """Nav buttons on page 0, then Home's indicator buttons; LEDs and dynamic labels are set over MQTT."""
-    return [
+    """Nav buttons on page 0, then Home's indicator buttons; LEDs and dynamic labels are set over MQTT.
+
+    With notification rules, every other button is compiled blank on every page, so a rule
+    has an LED to light wherever the device is.
+    """
+    compiled = [
         _button(button, NAV_PAGE, svg=_chevron(nav))
         for button, nav in nav_buttons(layout, settings.general.navigation).items()
     ] + [
@@ -145,6 +155,20 @@ def buttons(settings: DeviceSettings, layout: Layout) -> list[dict[str, Any]]:
         )
         for i in shown_indicators(settings, layout)
     ]
+    if settings.general.notifications:
+        order = page_order(settings)
+        taken = {
+            (b["position"], page)
+            for b in compiled
+            for page in (order if b["page"] == NAV_PAGE else (b["page"],))
+        }
+        compiled += [
+            _button(button_id(position, page), page)
+            for page in order
+            for position in layout.buttons
+            if (position, page) not in taken
+        ]
+    return compiled
 
 
 def shown_indicators(settings: DeviceSettings, layout: Layout) -> list[Indicator]:

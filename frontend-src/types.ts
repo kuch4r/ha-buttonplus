@@ -70,6 +70,7 @@ export interface General {
   inactivity_timeout: number;
   brightness: Brightness;
   navigation: Navigation;
+  notifications: unknown[]; // edited in the notification rules editor (2.15); round-trips here
 }
 
 /** The draft as `settings/get` returns it; only `general` is edited here, the rest round-trips. */

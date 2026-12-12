@@ -18,7 +18,8 @@
     "navigation": {
       "previous": null,
       "next": null
-    }
+    },
+    "notifications": []
   },
   "home": {
     "widgets": [

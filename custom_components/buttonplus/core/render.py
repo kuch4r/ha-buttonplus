@@ -11,6 +11,7 @@ from datetime import UTC, datetime, timedelta
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Any
 
+from . import notifications
 from .clock import clock_format, template_source
 from .compiler import buttons, shown_indicators, slot_map
 from .compositor import compose, led_payloads, led_slots
@@ -75,19 +76,26 @@ def render(
             result = inputs.template(template_source(widget))
             text = PLACEHOLDER if result is None else result
         desired[topic] = drawable(text, charset(widget.fontsize))[0]
-    desired |= _indicator_output(settings, layout, topics, inputs)
+    desired |= _button_output(settings, layout, topics, inputs)
     return Render(desired, next_wakeup, frozenset(volatile))
 
 
-def _indicator_output(
+def _button_output(
     settings: DeviceSettings, layout: Layout, topics: Topics, inputs: Inputs
 ) -> dict[str, str]:
-    """LEDs of indicator buttons, and their labels: always sent, so a cleared retained label
-    never blanks the one compiled into the device config."""
+    """LEDs and indicator labels. Labels are always sent, so a cleared retained label never
+    blanks the one compiled into the device config. Without notification rules, only
+    indicator LEDs are driven; with them, every LED, so a cleared rule turns its LEDs off."""
     shown = shown_indicators(settings, layout)
-    positions = {(i.button, HOME_PAGE) for i in shown}
-    slots = {key: button for key, button in led_slots(buttons(settings, layout)).items() if key in positions}
-    output = led_payloads(compose(led_layers(shown, inputs), slots), topics)
+    rules = settings.general.notifications
+    slots = led_slots(buttons(settings, layout))
+    if not rules:
+        positions = {(i.button, HOME_PAGE) for i in shown}
+        slots = {key: button for key, button in slots.items() if key in positions}
+    layers = led_layers(shown, inputs) + notifications.led_layers(
+        notifications.active_rule(rules, inputs), layout
+    )
+    output = led_payloads(compose(layers, slots), topics)
     output |= {
         topics.button_label_set(button_id(i.button, HOME_PAGE)): label_text(i, inputs)
         for i in shown

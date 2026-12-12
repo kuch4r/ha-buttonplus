@@ -17,6 +17,8 @@ __all__ = ["Brightness", "SettingsError"]
 WIDGET_SOURCES = ("clock", "entity", "weather", "template")
 _ENTITY_ID = re.compile(r"(?!.+__)(?!_)[\da-z_]+(?<!_)\.(?!_)[\da-z_]+(?<!_)")
 _HEX_COLOR = re.compile(r"#[0-9A-Fa-f]{6}")
+RULE_ONLY = ("update", "notification")  # any update entity has an update; any persistent notification
+CLEARING = ("auto", "press")
 PRESS_ACTIONS = ("none", "toggle", "run", "page")
 RUNNABLE = ("script", "scene")
 CONDITIONS = ("on", "equals", "above", "below", "template")
@@ -85,9 +87,11 @@ class Condition:
     template: str = ""
 
     @classmethod
-    def from_dict(cls, data: dict[str, Any]) -> Condition:
+    def from_dict(cls, data: dict[str, Any], kinds: tuple[str, ...] = CONDITIONS) -> Condition:
         data = _dict(data)
-        kind = _choice(data.get("kind"), CONDITIONS)
+        kind = _choice(data.get("kind"), kinds)
+        if kind in RULE_ONLY:
+            return cls(kind)
         if kind == "template":
             return cls(kind, template=_str(data.get("template")))
         entity, attribute = _str(data.get("entity")), data.get("attribute", "")
@@ -101,6 +105,8 @@ class Condition:
         return cls(kind, entity, attribute, value if kind != "on" else None)
 
     def to_dict(self) -> dict[str, Any]:
+        if self.kind in RULE_ONLY:
+            return {"kind": self.kind}
         if self.kind == "template":
             return {"kind": self.kind, "template": self.template}
         data: dict[str, Any] = {"kind": self.kind, "entity": self.entity, "attribute": self.attribute}
@@ -166,9 +172,7 @@ class Indicator:
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> Indicator:
         data = _dict(data)
-        sides = tuple(_choice(side, LED_SIDES) for side in _list(data.get("sides", list(LED_SIDES))))
-        if not sides or len(set(sides)) != len(sides):
-            raise SettingsError(f"Expected front and/or wall once each, got {sides!r}")
+        sides = _sides(data.get("sides", list(LED_SIDES)))
         texts = {key: data.get(key, "") for key in ("label", "label_entity", "label_attribute")}
         for key, text in texts.items():
             if not isinstance(text, str):
@@ -244,18 +248,71 @@ class Navigation:
 
 
 @dataclass(frozen=True)
+class NotificationRule:
+    """Lights `sides` of `buttons` (none: every button) in `color` while `trigger` holds.
+
+    Rules are listed highest priority first; only the first active one is shown.
+    `clear` is "auto" (when the trigger ends) or "press" (acknowledged by a press).
+    """
+
+    id: str
+    trigger: Condition
+    color: int = 0xFF0000
+    sides: tuple[str, ...] = ("wall",)
+    buttons: tuple[int, ...] = ()
+    clear: str = "auto"
+    text: str = ""
+
+    @classmethod
+    def from_dict(cls, data: dict[str, Any]) -> NotificationRule:
+        data = _dict(data)
+        text = data.get("text", "")
+        if not isinstance(text, str):
+            raise SettingsError(f"Notification text must be text, got {text!r}")
+        buttons = tuple(_int(b, 1, 64) for b in _list(data.get("buttons", [])))
+        if len(set(buttons)) != len(buttons):
+            raise SettingsError(f"Notification buttons are listed twice: {buttons!r}")
+        return cls(
+            id=_str(data.get("id")),
+            trigger=Condition.from_dict(data.get("trigger"), CONDITIONS + RULE_ONLY),
+            color=_color(data.get("color", "#FF0000")),
+            sides=_sides(data.get("sides", ["wall"])),
+            buttons=buttons,
+            clear=_choice(data.get("clear", "auto"), CLEARING),
+            text=text,
+        )
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "id": self.id,
+            "trigger": self.trigger.to_dict(),
+            "color": _hex(self.color),
+            "sides": list(self.sides),
+            "buttons": list(self.buttons),
+            "clear": self.clear,
+            "text": self.text,
+        }
+
+
+@dataclass(frozen=True)
 class General:
     inactivity_timeout: int = 30  # seconds without a press before returning Home; 0 = never
     brightness: Brightness = field(default_factory=Brightness)
     navigation: Navigation = field(default_factory=Navigation)
+    notifications: tuple[NotificationRule, ...] = ()  # highest priority first
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> General:
         data = _dict(data)
+        rules = tuple(NotificationRule.from_dict(r) for r in _list(data.get("notifications", [])))
+        ids = [r.id for r in rules]
+        if len(set(ids)) != len(ids):
+            raise SettingsError(f"Notification rule ids must be unique, got {ids!r}")
         return cls(
             inactivity_timeout=_int(data.get("inactivity_timeout", 30), 0, 3600),
             brightness=Brightness.from_dict(_dict(data.get("brightness", {}))),
             navigation=Navigation.from_dict(data.get("navigation", {})),
+            notifications=rules,
         )
 
     def to_dict(self) -> dict[str, Any]:
@@ -263,6 +320,7 @@ class General:
             "inactivity_timeout": self.inactivity_timeout,
             "brightness": self.brightness.to_dict(),
             "navigation": self.navigation.to_dict(),
+            "notifications": [r.to_dict() for r in self.notifications],
         }
 
 
@@ -304,6 +362,13 @@ def _int(value: Any, low: int, high: int) -> int:
     if isinstance(value, bool) or not isinstance(value, int) or not low <= value <= high:
         raise SettingsError(f"Expected an integer in {low}..{high}, got {value!r}")
     return value
+
+
+def _sides(value: Any) -> tuple[str, ...]:
+    sides = tuple(_choice(side, LED_SIDES) for side in _list(value))
+    if not sides or len(set(sides)) != len(sides):
+        raise SettingsError(f"Expected front and/or wall once each, got {sides!r}")
+    return sides
 
 
 def _entity_id(value: Any) -> str:
