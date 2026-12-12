@@ -100,11 +100,17 @@ class SettingsStore:
         await self._async_write()
         return self.draft_generation
 
-    async def async_mark_applied(self, generation: int) -> None:
-        """Record that draft `generation` is now on the device; refuses anything but the current draft."""
-        if generation != self.draft_generation:
-            raise ValueError(f"Generation {generation} is not the current draft ({self.draft_generation})")
-        self.applied = self.draft
+    async def async_mark_applied(self, generation: int, settings: DeviceSettings) -> None:
+        """Record that `settings`, saved as draft `generation`, are now on the device.
+
+        A newer draft may exist by then; the device still runs what was pushed. Refuses a
+        generation that was never saved or is older than the one already applied.
+        """
+        if generation > self.draft_generation:
+            raise ValueError(f"Generation {generation} was never saved (draft is {self.draft_generation})")
+        if self.applied_generation is not None and generation < self.applied_generation:
+            raise ValueError(f"Generation {generation} is older than applied {self.applied_generation}")
+        self.applied = settings
         self.applied_generation = generation
         await self._async_write()
 

@@ -28,7 +28,7 @@ async def test_draft_and_applied_survive_a_restart(hass: HomeAssistant, hass_sto
     store = SettingsStore(hass, ENTRY_ID)
     await store.async_load()
     assert await store.async_save_draft(_changed()) == 1
-    await store.async_mark_applied(1)
+    await store.async_mark_applied(1, _changed())
     assert await store.async_save_draft(default_settings()) == 2
 
     reloaded = SettingsStore(hass, ENTRY_ID)
@@ -39,14 +39,29 @@ async def test_draft_and_applied_survive_a_restart(hass: HomeAssistant, hass_sto
     assert reloaded.applied_generation == 1
 
 
-async def test_marking_a_stale_generation_applied_is_refused(hass: HomeAssistant, hass_storage) -> None:
+async def test_older_draft_is_applied_as_pushed(hass: HomeAssistant, hass_storage) -> None:
     store = SettingsStore(hass, ENTRY_ID)
     await store.async_load()
     await store.async_save_draft(_changed())
     await store.async_save_draft(default_settings())
+    await store.async_mark_applied(1, _changed())
+    assert store.applied == _changed()
+    assert store.applied_generation == 1
+    assert store.draft == default_settings()
+
+
+@pytest.mark.parametrize("generation", [0, 3])
+async def test_unsaved_or_backwards_generation_is_refused(
+    hass: HomeAssistant, hass_storage, generation: int
+) -> None:
+    store = SettingsStore(hass, ENTRY_ID)
+    await store.async_load()
+    await store.async_save_draft(_changed())
+    await store.async_save_draft(default_settings())
+    await store.async_mark_applied(1, _changed())
     with pytest.raises(ValueError):
-        await store.async_mark_applied(1)
-    assert store.applied is None
+        await store.async_mark_applied(generation, default_settings())
+    assert store.applied_generation == 1
 
 
 async def test_older_minor_version_goes_through_migration(hass: HomeAssistant, hass_storage) -> None:
