@@ -17,12 +17,13 @@ from homeassistant.util import dt as dt_util
 
 from ..const import CONF_DEVICE_ID
 from ..core.apply_state import Machine, State
-from ..core.navigation import nav_buttons, page_after, pages
+from ..core.navigation import HOME_PAGE, nav_buttons, page_after, pages
 from ..core.render import render
 from ..core.topics import Press, Topics, parse_press
 from ..store import SettingsStore
 from . import DeviceRuntime
 from .device_state import DeviceState
+from .page_tracker import PageTracker
 from .publisher import Publisher
 from .sync import DeviceSync
 
@@ -37,10 +38,10 @@ class DisplayOutput:
         self.topics = Topics(entry.data[CONF_DEVICE_ID])
         self.state = DeviceState()
         self.publisher = Publisher(self._async_send)
-        self.sync = DeviceSync(self.state, self.publisher)
+        self.sync = DeviceSync(self.state, self.publisher, on_resync=self._reassert_page)
         self._unsubs: list[Callable[[], None]] = []
         self._timer: CALLBACK_TYPE | None = None
-        self.page: int | None = None
+        self.pages = PageTracker()
 
     async def async_start(self) -> None:
         for topic in self.topics.subscriptions:
@@ -77,10 +78,13 @@ class DisplayOutput:
     @callback
     def _message(self, msg: mqtt.ReceiveMessage) -> None:
         self.sync.device_message()
-        if msg.topic == self.topics.page_state and str(msg.payload).isdigit():
-            self.page = int(msg.payload)
+        if msg.topic == self.topics.page_state:
+            self.pages.state(str(msg.payload))
         button = self.topics.button_of(msg.topic)
-        if button is not None and parse_press(str(msg.payload)) is Press.CLICK:
+        if button is None or (press := parse_press(str(msg.payload))) is None:
+            return
+        self.pages.press(button)
+        if press is Press.CLICK:
             self._navigate(button)
 
     @callback
@@ -89,9 +93,13 @@ class DisplayOutput:
         nav = nav_buttons(self._runtime.layout).get(button)
         if nav is None or self._store.applied is None or not self.state.machine.publishing:
             return
-        self.page = page_after(self.page, nav, pages(self._store.applied))
+        self._set_page(page_after(self.pages.page, nav, pages(self._store.applied)))
+
+    @callback
+    def _set_page(self, page: int) -> None:
+        self.pages.page = page
         self._hass.async_create_task(
-            mqtt.async_publish(self._hass, self.topics.page_set, str(self.page), qos=0, retain=False)
+            mqtt.async_publish(self._hass, self.topics.page_set, str(page), qos=0, retain=False)
         )
 
     @callback
@@ -108,3 +116,11 @@ class DisplayOutput:
     def _state_changed(self, old: Machine, new: Machine) -> None:
         if old.state is State.VERIFYING and new.state is State.SYNCING:
             self.render()  # the verified settings are now the applied ones
+
+    @callback
+    def _reassert_page(self) -> None:
+        """The device may have rebooted or been paged while HA was away."""
+        if self._store.applied is None:
+            return
+        order = pages(self._store.applied)
+        self._set_page(self.pages.page if self.pages.page in order else HOME_PAGE)
