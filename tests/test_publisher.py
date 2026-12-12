@@ -5,17 +5,7 @@ import asyncio
 import pytest
 
 from custom_components.buttonplus.runtime.publisher import DEFAULT_RATE, Publisher
-
-
-class Clock:
-    """Virtual time: `sleep` advances it instantly so throttling is measured, not waited for."""
-
-    def __init__(self) -> None:
-        self.now = 0.0
-
-    async def sleep(self, seconds: float) -> None:
-        self.now += seconds
-        await asyncio.sleep(0)
+from tests.common import Clock
 
 
 @pytest.fixture

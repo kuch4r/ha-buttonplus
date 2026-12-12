@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 from pathlib import Path
 from typing import Any
@@ -12,3 +13,17 @@ FIXTURES = Path(__file__).parent / "fixtures"
 def load_device_config(name: str) -> dict[str, Any]:
     """Return a fresh copy of a captured `GET /config` response."""
     return json.loads((FIXTURES / "device" / f"{name}.json").read_text(encoding="utf-8"))
+
+
+class Clock:
+    """Virtual time: `sleep` advances it instantly so throttling is measured, not waited for."""
+
+    def __init__(self) -> None:
+        self.now = 0.0
+
+    def __call__(self) -> float:
+        return self.now
+
+    async def sleep(self, seconds: float) -> None:
+        self.now += seconds
+        await asyncio.sleep(0)
