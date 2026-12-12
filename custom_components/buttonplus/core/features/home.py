@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import re
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 
 from ..clock import clock_format
 from ..glyphs import charset, drawable
@@ -15,8 +15,11 @@ from ..settings import HomeSettings, Widget
 # %c, %X, %T, %r include seconds; %s is seconds since the epoch.
 _DIRECTIVE = re.compile(r"%(?:%|[-_0^#]*\d*[EO]?([A-Za-z]))")  # flags, width, E/O modifier
 _SUB_MINUTE = frozenset("SfcXTrs")
-# Every weekday, morning and evening, so names and AM/PM are all checked against the font.
-_SAMPLES = tuple(datetime(2026, 1, 5, hour) + timedelta(days=day) for day in range(7) for hour in (9, 21))
+# Every weekday, morning and evening, so names and AM/PM are all checked against the font;
+# with a zone, as rendered, so %Z and %z produce text too.
+_SAMPLES = tuple(
+    datetime(2026, 1, 5, hour, tzinfo=UTC) + timedelta(days=day) for day in range(7) for hour in (9, 21)
+)
 
 
 class Home:

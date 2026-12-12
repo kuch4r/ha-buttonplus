@@ -54,7 +54,7 @@ def test_an_escaped_percent_is_not_a_directive() -> None:
     assert validate(_clock(format="%H:%M %%S"), LAYOUT) == []
 
 
-@pytest.mark.parametrize("fmt", ["weekday", "%a %d", "%d %b"])
+@pytest.mark.parametrize("fmt", ["weekday", "%a %d", "%d %b", "%H:%M %Z", "%H:%M %z"])
 def test_names_cannot_be_drawn_in_the_large_font(fmt: str) -> None:
     assert validate(_clock(fontsize=5, format=fmt), LAYOUT) == [Problem("clock_undrawable", "home/clock")]
     assert validate(_clock(fontsize=4, format=fmt), LAYOUT) == []
