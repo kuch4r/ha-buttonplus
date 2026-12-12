@@ -121,3 +121,19 @@ it("marks overlapping Home widgets", async () => {
   const clashing = [...root.querySelectorAll(".item.clash")].map((i) => i.getAttribute("data-itemid"));
   expect(clashing).toEqual(["0", "1"]);
 });
+
+it("moves and resizes a focused widget with the arrow keys", async () => {
+  const { root, events } = await mountEditable();
+  const item = root.querySelector<HTMLElement>(".item.editable")!;
+  expect(item.tabIndex).toBe(0);
+  const key = (k: string, shiftKey = false) =>
+    item.dispatchEvent(new KeyboardEvent("keydown", { key: k, shiftKey, bubbles: true }));
+  key("ArrowDown");
+  key("ArrowShiftless");
+  key("ArrowLeft", true);
+  key("ArrowUp");
+  expect(events).toEqual([
+    { id: "clock", x: 0, y: 5, width: 100 },
+    { id: "clock", x: 0, y: 0, width: 95 },
+  ]);
+});

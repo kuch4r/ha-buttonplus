@@ -1,8 +1,25 @@
 import { LitElement, css, html, nothing } from "lit";
 import { styleMap } from "lit/directives/style-map.js";
-import { height, move, overflows, overlapping, resize, toPercent, widgetId, type Box } from "./home-geometry";
+import {
+  STEP,
+  height,
+  move,
+  overflows,
+  overlapping,
+  resize,
+  toPercent,
+  widgetId,
+  type Box,
+} from "./home-geometry";
 import { itemStyle, itemText, itemsOn, rows, svgSrc, type Row } from "./preview-geometry";
 import type { PageModel, PreviewButton, PreviewItem } from "./types";
+
+const ARROWS: Record<string, [number, number]> = {
+  ArrowLeft: [-1, 0],
+  ArrowRight: [1, 0],
+  ArrowUp: [0, -1],
+  ArrowDown: [0, 1],
+};
 
 export interface WidgetGeometry {
   id: string;
@@ -96,11 +113,25 @@ export class BpDevicePreview extends LitElement {
     if (!drag) return;
     const { origin, box } = drag;
     if (box.x === origin.x && box.y === origin.y && box.width === origin.width) return;
-    const detail: WidgetGeometry = { id: widgetId(drag.slot)!, x: box.x, y: box.y, width: box.width };
-    this.dispatchEvent(new CustomEvent("widget-changed", { detail, bubbles: true, composed: true }));
+    this._changedTo(drag.slot, box);
   };
 
   private _onCancel = (): void => this._stop();
+
+  /** Arrow keys move a focused widget by one step; with Shift, left/right resize it. */
+  private _key(e: KeyboardEvent, item: PreviewItem): void {
+    const [dx, dy] = ARROWS[e.key] ?? [];
+    if (dx === undefined || dy === undefined) return;
+    e.preventDefault();
+    const box = e.shiftKey ? resize(item, dx * STEP) : move(item, dx * STEP, dy * STEP);
+    if (box.x === item.x && box.y === item.y && box.width === item.width) return;
+    this._changedTo(item.slot, box);
+  }
+
+  private _changedTo(slot: string, box: Box): void {
+    const detail: WidgetGeometry = { id: widgetId(slot)!, x: box.x, y: box.y, width: box.width };
+    this.dispatchEvent(new CustomEvent("widget-changed", { detail, bubbles: true, composed: true }));
+  }
 
   private _stop(): void {
     this._drag = undefined;
@@ -135,7 +166,11 @@ export class BpDevicePreview extends LitElement {
       class=${classes.join(" ")}
       data-itemid=${item.displayitemid}
       style=${styleMap(style)}
+      tabindex=${editable ? "0" : nothing}
+      role=${editable ? "button" : nothing}
+      aria-label=${editable ? `Widget ${widgetId(item.slot)}: arrows move, Shift+left/right resize` : nothing}
       @pointerdown=${editable ? (e: PointerEvent) => this._start(e, item, "move") : nothing}
+      @keydown=${editable ? (e: KeyboardEvent) => this._key(e, item) : nothing}
     >
       ${itemText(item)}
       ${editable
