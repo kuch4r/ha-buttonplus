@@ -5,6 +5,6 @@ set -euo pipefail
 cd "$(dirname "$0")"
 PYTHON="${PYTHON:-$(cd .. && pwd)/.venv/bin/python}"
 compose() { docker compose -f docker-compose.yml "$@"; }
-trap 'status=$?; [ $status -ne 0 ] && compose logs homeassistant fakedevice | tail -n 200; compose down -v; exit $status' EXIT
+trap 'status=$?; [ $status -ne 0 ] && { compose logs homeassistant fakedevice | tail -n 200 || true; }; compose down -v; exit $status' EXIT
 compose up -d
 "$PYTHON" smoke.py
