@@ -17,13 +17,14 @@ from homeassistant.util import dt as dt_util
 
 from ..const import CONF_DEVICE_ID
 from ..core.apply_state import Machine, State
-from ..core.navigation import HOME_PAGE, nav_buttons, page_after, pages
+from ..core.navigation import HOME_PAGE, pages
 from ..core.render import render
-from ..core.topics import Press, Topics, parse_press
+from ..core.topics import Topics, parse_press
 from ..store import SettingsStore
 from . import DeviceRuntime
 from .device_state import DeviceState
 from .page_tracker import PageTracker
+from .press_router import PressRouter
 from .publisher import Publisher
 from .sync import DeviceSync
 
@@ -42,6 +43,7 @@ class DisplayOutput:
         self._unsubs: list[Callable[[], None]] = []
         self._timer: CALLBACK_TYPE | None = None
         self.pages = PageTracker()
+        self.presses = PressRouter(hass, entry.entry_id, self.pages, self._set_page)
 
     async def async_start(self) -> None:
         for topic in self.topics.subscriptions:
@@ -83,17 +85,8 @@ class DisplayOutput:
         button = self.topics.button_of(msg.topic)
         if button is None or (press := parse_press(str(msg.payload))) is None:
             return
-        self.pages.press(button)
-        if press is Press.CLICK:
-            self._navigate(button)
-
-    @callback
-    def _navigate(self, button: str) -> None:
-        """Nav press: HA switches the page, the firmware does not (probe)."""
-        nav = nav_buttons(self._runtime.layout).get(button)
-        if nav is None or self._store.applied is None or not self.state.machine.publishing:
-            return
-        self._set_page(page_after(self.pages.page, nav, pages(self._store.applied)))
+        acting = self.state.machine.publishing
+        self.presses.handle(button, press, self._runtime.layout, self._store.applied if acting else None)
 
     @callback
     def _set_page(self, page: int) -> None:

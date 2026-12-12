@@ -7,6 +7,7 @@ from unittest.mock import patch
 
 import pytest
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.util import dt as dt_util
 from pytest_homeassistant_custom_component.common import (
     MockConfigEntry,
@@ -16,6 +17,8 @@ from pytest_homeassistant_custom_component.common import (
 
 from custom_components.buttonplus.const import CONF_BROKER, CONF_CONNECTORS, CONF_FIRMWARE, DOMAIN
 from custom_components.buttonplus.core.settings import default_settings
+from custom_components.buttonplus.core.topics import Press
+from custom_components.buttonplus.runtime.press_router import press_signal
 from custom_components.buttonplus.runtime.publisher import Publisher
 from tests.common import load_device_config
 
@@ -195,3 +198,16 @@ async def test_other_buttons_do_not_page(hass: HomeAssistant, entry, mqtt_mock) 
     _press(hass, "5-1")
     await hass.async_block_till_done()
     assert _page_sets(mqtt_mock) == []
+
+
+async def test_every_press_is_signalled(hass: HomeAssistant, entry, mqtt_mock) -> None:
+    """Also presses the pipeline consumes (navigation) or that do nothing (release)."""
+    received: list[tuple[str, Press]] = []
+    async_dispatcher_connect(
+        hass, press_signal(entry.entry_id), lambda button, press: received.append((button, press))
+    )
+    await _seen(hass, entry, mqtt_mock)
+    _press(hass, "4-0")
+    _press(hass, "5-1", "release")
+    await hass.async_block_till_done()
+    assert received == [("4-0", Press.CLICK), ("5-1", Press.RELEASE)]
