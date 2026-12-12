@@ -40,7 +40,7 @@ def test_formats(fmt: str | None, shown: str) -> None:
     assert render(settings, LAYOUT, TOPICS, EVENING).desired == {VALUE: shown}
 
 
-@pytest.mark.parametrize("fmt", ["%H:%M:%S", "%T", "%X", "%c", "%r", "%s", "%-S"])
+@pytest.mark.parametrize("fmt", ["%H:%M:%S", "%T", "%X", "%c", "%r", "%s", "%-S", "%02S", "%OS", "%_3S"])
 def test_seconds_are_reported(fmt: str) -> None:
     assert Problem("clock_seconds", "home/clock") in validate(_clock(format=fmt), LAYOUT)
 
