@@ -162,13 +162,28 @@ def _daytime(now: datetime, b: Brightness) -> tuple[bool, datetime]:
     clocks go back.
     """
     changes = sorted(
-        (datetime.combine(now.date() + timedelta(days=offset), at, now.tzinfo).astimezone(UTC), day)
+        (_instant(datetime.combine(now.date() + timedelta(days=offset), at, now.tzinfo)), day)
         for offset in (-1, 0, 1)
         for at, day in ((b.day_start, True), (b.night_start, False))
     )
     utc = now.astimezone(UTC)
     day = next(day for at, day in reversed(changes) if at <= utc)
     return day, next(at for at, _ in changes if at > utc).astimezone(now.tzinfo)
+
+
+def _instant(local: datetime) -> datetime:
+    """The UTC instant of a wall time: the first one if it repeats, the clock change if skipped."""
+    first, second = (local.replace(fold=fold).astimezone(UTC) for fold in (0, 1))
+    if first <= second:
+        return first
+    naive = local.replace(tzinfo=None)
+    while first - second > timedelta(seconds=1):  # the change lies between the two readings
+        middle = second + (first - second) / 2
+        if middle.astimezone(local.tzinfo).replace(tzinfo=None) < naive:
+            second = middle
+        else:
+            first = middle
+    return first.replace(microsecond=0)
 
 
 def settle(current: int | None, target: int, b: Brightness) -> int:

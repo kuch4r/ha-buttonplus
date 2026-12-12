@@ -159,3 +159,11 @@ def test_next_change_is_never_in_the_past_when_clocks_go_back() -> None:
     result = level(b, Inputs(lux=50), now)
     assert result.value == 0
     assert result.next_wakeup > now
+
+
+@pytest.mark.parametrize(("hour", "minute", "dark"), [(2, 5, True), (3, 0, False)])
+def test_a_skipped_night_start_begins_at_the_clock_change(hour: int, minute: int, dark: bool) -> None:
+    """Dublin, 29 Mar 2026: 01:00 GMT jumps to 02:00 IST, so a 01:30 night start never shows."""
+    b = Brightness(night_off=True, day_start=time(2, 15), night_start=time(1, 30))
+    now = datetime(2026, 3, 29, hour, minute, tzinfo=ZoneInfo("Europe/Dublin"))
+    assert screen_off(b, now) is dark
