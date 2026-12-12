@@ -1,0 +1,56 @@
+{
+  "core": {
+    "deviceid": "btn_kitchen",
+    "location": "Kitchen",
+    "autobackup": true,
+    "brightness": 50,
+    "color": 16767093,
+    "wallledscolor": 0,
+    "statusbar": 2,
+    "topics": []
+  },
+  "buttons": [],
+  "displayitems": [
+    {
+      "displayitemid": "0",
+      "x": 0,
+      "y": 0,
+      "page": 1,
+      "boxtype": 0,
+      "fontsize": 5,
+      "align": 1,
+      "width": 100,
+      "label": "",
+      "unit": "",
+      "round": null,
+      "topics": []
+    }
+  ],
+  "brokers": [
+    {
+      "brokerid": "buttonplus_ha",
+      "url": "mqtt://192.0.2.62/",
+      "port": 1883,
+      "wsport": 1884,
+      "username": "buttonplus",
+      "password": "REDACTED",
+      "defaultschema": true,
+      "defaultschemalocalstate": true,
+      "hassdiscovery": false
+    }
+  ],
+  "sensors": [
+    {
+      "sensorid": "sens1",
+      "type": 1,
+      "interval": 10,
+      "topics": []
+    },
+    {
+      "sensorid": "sens2",
+      "type": 7,
+      "interval": 10,
+      "topics": []
+    }
+  ]
+}

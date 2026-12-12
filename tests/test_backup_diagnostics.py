@@ -9,14 +9,15 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry
 from pytest_homeassistant_custom_component.components.diagnostics import get_diagnostics_for_config_entry
 
 from custom_components.buttonplus.const import CONF_BROKER, CONF_CONNECTORS, CONF_FIRMWARE, DOMAIN
-from custom_components.buttonplus.store import BackupStore
+from custom_components.buttonplus.core.settings import default_settings
+from custom_components.buttonplus.store import BackupStore, SettingsStore
 from tests.common import load_device_config
 
 MACID = "btn_918274"
 
 
 @pytest.fixture
-async def entry(hass: HomeAssistant) -> MockConfigEntry:
+async def entry(hass: HomeAssistant, mqtt_mock) -> MockConfigEntry:
     config = load_device_config("reference_3.1.9-V2")
     config["brokers"][0]["password"] = "broker-secret"
     entry = MockConfigEntry(
@@ -38,10 +39,7 @@ async def entry(hass: HomeAssistant) -> MockConfigEntry:
         },
     )
     entry.add_to_hass(hass)
-    with (
-        patch("custom_components.buttonplus.mqtt.async_wait_for_mqtt_client", return_value=True),
-        patch("custom_components.buttonplus.runtime.DeviceClient.get_config", return_value=config),
-    ):
+    with patch("custom_components.buttonplus.runtime.DeviceClient.get_config", return_value=config):
         await hass.config_entries.async_setup(entry.entry_id)
         await hass.async_block_till_done()
     return entry
@@ -94,3 +92,12 @@ async def test_removing_entry_deletes_backup(hass: HomeAssistant, entry) -> None
     await hass.config_entries.async_remove(entry.entry_id)
     await hass.async_block_till_done()
     assert await store.async_load() is None
+
+
+async def test_removing_entry_deletes_settings(hass: HomeAssistant, entry, hass_storage) -> None:
+    store = SettingsStore(hass, entry.entry_id)
+    await store.async_load()
+    await store.async_save_draft(default_settings())
+    await hass.config_entries.async_remove(entry.entry_id)
+    await hass.async_block_till_done()
+    assert f"buttonplus.settings.{entry.entry_id}" not in hass_storage

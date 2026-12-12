@@ -6,7 +6,7 @@ import asyncio
 from typing import Any
 
 import voluptuous as vol
-from homeassistant.config_entries import ConfigFlow, ConfigFlowResult
+from homeassistant.config_entries import ConfigEntryState, ConfigFlow, ConfigFlowResult
 from homeassistant.const import CONF_HOST, CONF_NAME, CONF_PASSWORD, CONF_PORT, CONF_USERNAME
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
@@ -99,6 +99,8 @@ class ButtonPlusConfigFlow(ConfigFlow, domain=DOMAIN):
                 choices[host] = f"{_default_name(config)} ({host}, {info.get('firmware', '')})"
             elif entry.data.get(CONF_HOST) != host:
                 self.hass.config_entries.async_update_entry(entry, data={**entry.data, CONF_HOST: host})
+                if entry.state is ConfigEntryState.LOADED:
+                    self.hass.config_entries.async_schedule_reload(entry.entry_id)
         if not choices:
             return self.async_abort(reason="no_devices_found")
         return self.async_show_form(
