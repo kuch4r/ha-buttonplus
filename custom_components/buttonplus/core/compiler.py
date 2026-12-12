@@ -12,14 +12,15 @@ from typing import Any
 
 from .broker import owned_brokers
 from .layout import Layout
+from .navigation import HOME_PAGE, NAV_PAGE, Nav, nav_buttons
 from .settings import DeviceSettings, Widget
 
 OWNED_SECTIONS = ("buttons", "displayitems")  # brokers: one owned entry, see owned_brokers
-HOME_PAGE = 1  # device pages start at 1; page 0 items show on every page
 # 1.12.3 fixed reboots with more than about 20 display items; 3.x limits are not measured yet.
 MAX_DISPLAY_ITEMS = 20
 # Only align 1 (centre) is in a real config so far; 0/2 for left/right is an assumption.
 _ALIGN = {"left": 0, "center": 1, "right": 2}
+_CHEVRON = {Nav.PREVIOUS: "M19,4 11,12 19,20", Nav.NEXT: "M11,4 19,12 11,20"}
 
 
 @dataclass(frozen=True)
@@ -61,7 +62,26 @@ def compile_config(
 
 
 def _buttons(settings: DeviceSettings, layout: Layout) -> list[dict[str, Any]]:
-    return []
+    return [_nav_button(button, nav) for button, nav in nav_buttons(layout).items()]
+
+
+def _nav_button(button: str, nav: Nav) -> dict[str, Any]:
+    svg = (
+        '<svg width="60" height="60" viewBox="0 0 30 24">'
+        f'<polyline points="{_CHEVRON[nav]}" fill="none" stroke="#fff" stroke-width="3"/></svg>'
+    )
+    return {
+        "buttonid": button,
+        "position": int(button.split("-")[0]),
+        "page": NAV_PAGE,
+        "label": "",
+        "toplabel": "",
+        "svg": svg,
+        "longdelay": 40,
+        "longrepeat": 15,
+        "topics": [],
+        "leds": [{"frontwall": side, "onrgb": 0, "topics": []} for side in ("front", "wall")],
+    }
 
 
 def _home_items(settings: DeviceSettings, layout: Layout) -> list[tuple[str, Widget]]:

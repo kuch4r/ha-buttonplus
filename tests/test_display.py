@@ -100,3 +100,35 @@ async def test_nothing_is_published_without_applied_settings(
     async_fire_mqtt_message(hass, SENSOR, "21.486")
     await hass.async_block_till_done(wait_background_tasks=True)
     assert _clock_publishes(mqtt_mock) == []
+
+
+PAGE_SET = "buttonplus/btn_kitchen/page/set"
+
+
+def _press(hass: HomeAssistant, button: str, event: str = "click") -> None:
+    topic = f"buttonplus/btn_kitchen/button/{button}/pushbutton"
+    async_fire_mqtt_message(hass, topic, f'{{"event_type": "{event}"}}')
+
+
+def _page_sets(mqtt_mock) -> list:
+    return [c.args for c in mqtt_mock.async_publish.call_args_list if c.args[0] == PAGE_SET]
+
+
+@pytest.mark.parametrize("button", ["3-0", "4-0"])
+async def test_nav_press_sets_the_page(hass: HomeAssistant, entry, mqtt_mock, button) -> None:
+    _press(hass, button)
+    await hass.async_block_till_done()
+    assert _page_sets(mqtt_mock) == [(PAGE_SET, "1", 0, False)]
+
+
+@pytest.mark.parametrize("event", ["release", "shortpress", "longpress"])
+async def test_only_click_pages(hass: HomeAssistant, entry, mqtt_mock, event) -> None:
+    _press(hass, "4-0", event)
+    await hass.async_block_till_done()
+    assert _page_sets(mqtt_mock) == []
+
+
+async def test_other_buttons_do_not_page(hass: HomeAssistant, entry, mqtt_mock) -> None:
+    _press(hass, "5-1")
+    await hass.async_block_till_done()
+    assert _page_sets(mqtt_mock) == []

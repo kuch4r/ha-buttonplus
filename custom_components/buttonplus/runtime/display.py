@@ -17,8 +17,9 @@ from homeassistant.util import dt as dt_util
 
 from ..const import CONF_DEVICE_ID
 from ..core.apply_state import Machine, State
+from ..core.navigation import nav_buttons, page_after, pages
 from ..core.render import render
-from ..core.topics import Topics
+from ..core.topics import Press, Topics, parse_press
 from ..store import SettingsStore
 from . import DeviceRuntime
 from .device_state import DeviceState
@@ -39,6 +40,7 @@ class DisplayOutput:
         self.sync = DeviceSync(self.state, self.publisher)
         self._unsubs: list[Callable[[], None]] = []
         self._timer: CALLBACK_TYPE | None = None
+        self.page: int | None = None
 
     async def async_start(self) -> None:
         for topic in self.topics.subscriptions:
@@ -73,8 +75,24 @@ class DisplayOutput:
         await mqtt.async_publish(self._hass, topic, payload, qos=0, retain=retain)
 
     @callback
-    def _message(self, _msg: mqtt.ReceiveMessage) -> None:
+    def _message(self, msg: mqtt.ReceiveMessage) -> None:
         self.sync.device_message()
+        if msg.topic == self.topics.page_state and str(msg.payload).isdigit():
+            self.page = int(msg.payload)
+        button = self.topics.button_of(msg.topic)
+        if button is not None and parse_press(str(msg.payload)) is Press.CLICK:
+            self._navigate(button)
+
+    @callback
+    def _navigate(self, button: str) -> None:
+        """Nav press: HA switches the page, the firmware does not (probe)."""
+        nav = nav_buttons(self._runtime.layout).get(button)
+        if nav is None or self._store.applied is None or not self.state.machine.publishing:
+            return
+        self.page = page_after(self.page, nav, pages(self._store.applied))
+        self._hass.async_create_task(
+            mqtt.async_publish(self._hass, self.topics.page_set, str(self.page), qos=0, retain=False)
+        )
 
     @callback
     def _broker_changed(self, connected: bool) -> None:
