@@ -76,3 +76,15 @@ async def test_already_configured_updates_host(hass: HomeAssistant) -> None:
     assert result["type"] is FlowResultType.ABORT
     assert result["reason"] == "already_configured"
     assert entry.data["host"] == HOST
+
+
+async def test_null_core_section_still_shows_name_form(hass: HomeAssistant) -> None:
+    config = load_device_config("reference_3.1.9-V2")
+    config["core"] = None
+    result = await _start(hass, return_value=config)
+    assert result["step_id"] == "name"
+    assert _name_default(result) == "btn_kitchen"
+
+
+def _name_default(result) -> str:
+    return {str(key): key.default() for key in result["data_schema"].schema}["name"]

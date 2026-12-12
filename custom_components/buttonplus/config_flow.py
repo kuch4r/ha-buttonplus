@@ -71,7 +71,7 @@ class ButtonPlusConfigFlow(ConfigFlow, domain=DOMAIN):
                 data={CONF_HOST: self._host, CONF_MACID: info["macid"], CONF_DEVICE_ID: info.get("id", "")},
             )
         assert self._layout is not None
-        default_name = self._config.get("core", {}).get("location") or info.get("id") or "Button+"
+        default_name = (self._config.get("core") or {}).get("location") or info.get("id") or "Button+"
         return self.async_show_form(
             step_id="name",
             data_schema=vol.Schema({vol.Required(CONF_NAME, default=default_name): str}),
