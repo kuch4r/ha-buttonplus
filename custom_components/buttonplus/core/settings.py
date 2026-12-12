@@ -1,0 +1,142 @@
+"""User settings of one device as plain data. No Home Assistant imports."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from typing import Any
+
+WIDGET_SOURCES = ("clock", "entity", "weather", "template")
+ALIGNMENTS = ("left", "center", "right")
+
+
+class SettingsError(ValueError):
+    """Settings data is malformed."""
+
+
+@dataclass(frozen=True)
+class Widget:
+    """One item on the free-layout Home page; position and width in percent of the screen."""
+
+    id: str
+    source: str
+    x: int
+    y: int
+    width: int
+    fontsize: int
+    align: str
+    options: dict[str, Any] = field(default_factory=dict)
+
+    @classmethod
+    def from_dict(cls, data: dict[str, Any]) -> Widget:
+        try:
+            widget = cls(
+                id=_str(data["id"]),
+                source=_choice(data["source"], WIDGET_SOURCES),
+                x=_int(data["x"], 0, 100),
+                y=_int(data["y"], 0, 100),
+                width=_int(data["width"], 1, 100),
+                fontsize=_int(data["fontsize"], 1, 10),
+                align=_choice(data["align"], ALIGNMENTS),
+                options=_dict(data.get("options", {})),
+            )
+        except (KeyError, TypeError) as err:
+            raise SettingsError(f"Malformed widget: {err!r}") from err
+        return widget
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "id": self.id,
+            "source": self.source,
+            "x": self.x,
+            "y": self.y,
+            "width": self.width,
+            "fontsize": self.fontsize,
+            "align": self.align,
+            "options": dict(self.options),
+        }
+
+
+@dataclass(frozen=True)
+class HomeSettings:
+    widgets: tuple[Widget, ...] = ()
+
+    @classmethod
+    def from_dict(cls, data: dict[str, Any]) -> HomeSettings:
+        widgets = tuple(Widget.from_dict(w) for w in _list(_dict(data).get("widgets", [])))
+        if len({w.id for w in widgets}) != len(widgets):
+            raise SettingsError("Widget ids must be unique")
+        return cls(widgets=widgets)
+
+    def to_dict(self) -> dict[str, Any]:
+        return {"widgets": [w.to_dict() for w in self.widgets]}
+
+
+@dataclass(frozen=True)
+class General:
+    inactivity_timeout: int = 30  # seconds without a press before returning Home; 0 = never
+
+    @classmethod
+    def from_dict(cls, data: dict[str, Any]) -> General:
+        data = _dict(data)
+        return cls(inactivity_timeout=_int(data.get("inactivity_timeout", 30), 0, 3600))
+
+    def to_dict(self) -> dict[str, Any]:
+        return {"inactivity_timeout": self.inactivity_timeout}
+
+
+@dataclass(frozen=True)
+class DeviceSettings:
+    general: General
+    home: HomeSettings
+
+    @classmethod
+    def from_dict(cls, data: dict[str, Any]) -> DeviceSettings:
+        data = _dict(data)
+        if "home" not in data:
+            raise SettingsError("Settings have no Home page")
+        return cls(
+            general=General.from_dict(data.get("general", {})), home=HomeSettings.from_dict(data["home"])
+        )
+
+    def to_dict(self) -> dict[str, Any]:
+        return {"general": self.general.to_dict(), "home": self.home.to_dict()}
+
+
+def default_settings() -> DeviceSettings:
+    """A new device: Home with a clock across the top, nothing else."""
+    return DeviceSettings(
+        general=General(),
+        home=HomeSettings(
+            widgets=(Widget(id="clock", source="clock", x=0, y=0, width=100, fontsize=5, align="center"),)
+        ),
+    )
+
+
+def _str(value: Any) -> str:
+    if not isinstance(value, str) or not value:
+        raise SettingsError(f"Expected a non-empty string, got {value!r}")
+    return value
+
+
+def _int(value: Any, low: int, high: int) -> int:
+    if isinstance(value, bool) or not isinstance(value, int) or not low <= value <= high:
+        raise SettingsError(f"Expected an integer in {low}..{high}, got {value!r}")
+    return value
+
+
+def _choice(value: Any, choices: tuple[str, ...]) -> str:
+    if value not in choices:
+        raise SettingsError(f"Expected one of {choices}, got {value!r}")
+    return value
+
+
+def _dict(value: Any) -> dict[str, Any]:
+    if not isinstance(value, dict):
+        raise SettingsError(f"Expected an object, got {type(value).__name__}")
+    return value
+
+
+def _list(value: Any) -> list[Any]:
+    if not isinstance(value, list):
+        raise SettingsError(f"Expected a list, got {type(value).__name__}")
+    return value

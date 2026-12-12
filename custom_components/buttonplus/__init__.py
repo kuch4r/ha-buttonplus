@@ -16,7 +16,7 @@ from homeassistant.helpers.typing import ConfigType
 from .const import CONF_MACID, DOMAIN
 from .http import BackupView
 from .runtime import DeviceRuntime
-from .store import BackupStore
+from .store import BackupStore, SettingsStore
 
 PLATFORMS = [Platform.BINARY_SENSOR]
 POLL_INTERVAL = timedelta(minutes=1)
@@ -49,5 +49,6 @@ async def async_unload_entry(hass: HomeAssistant, entry: ButtonPlusConfigEntry) 
 
 
 async def async_remove_entry(hass: HomeAssistant, entry: ButtonPlusConfigEntry) -> None:
-    """Removing the device from HA also deletes its backup."""
+    """Removing the device from HA also deletes its backup and settings."""
     await BackupStore(hass, entry.data[CONF_MACID]).async_remove()
+    await SettingsStore(hass, entry.entry_id).async_remove()

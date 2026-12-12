@@ -1,0 +1,70 @@
+"""Settings persist per entry as a draft and the last applied generation."""
+
+import pytest
+from homeassistant.core import HomeAssistant
+
+from custom_components.buttonplus.core.settings import default_settings
+from custom_components.buttonplus.store import SETTINGS_VERSION, SettingsStore
+
+ENTRY_ID = "entry1"
+
+
+def _changed():
+    data = default_settings().to_dict()
+    data["general"]["inactivity_timeout"] = 60
+    return type(default_settings()).from_dict(data)
+
+
+async def test_new_entry_has_default_draft_and_nothing_applied(hass: HomeAssistant, hass_storage) -> None:
+    store = SettingsStore(hass, ENTRY_ID)
+    await store.async_load()
+    assert store.draft == default_settings()
+    assert store.draft_generation == 0
+    assert store.applied is None
+    assert store.applied_generation is None
+
+
+async def test_draft_and_applied_survive_a_restart(hass: HomeAssistant, hass_storage) -> None:
+    store = SettingsStore(hass, ENTRY_ID)
+    await store.async_load()
+    assert await store.async_save_draft(_changed()) == 1
+    await store.async_mark_applied(1)
+    assert await store.async_save_draft(default_settings()) == 2
+
+    reloaded = SettingsStore(hass, ENTRY_ID)
+    await reloaded.async_load()
+    assert reloaded.draft == default_settings()
+    assert reloaded.draft_generation == 2
+    assert reloaded.applied == _changed()
+    assert reloaded.applied_generation == 1
+
+
+async def test_marking_a_stale_generation_applied_is_refused(hass: HomeAssistant, hass_storage) -> None:
+    store = SettingsStore(hass, ENTRY_ID)
+    await store.async_load()
+    await store.async_save_draft(_changed())
+    await store.async_save_draft(default_settings())
+    with pytest.raises(ValueError):
+        await store.async_mark_applied(1)
+    assert store.applied is None
+
+
+async def test_older_minor_version_goes_through_migration(hass: HomeAssistant, hass_storage) -> None:
+    hass_storage[f"buttonplus.settings.{ENTRY_ID}"] = {
+        "version": SETTINGS_VERSION,
+        "minor_version": 0,
+        "key": f"buttonplus.settings.{ENTRY_ID}",
+        "data": {"draft": default_settings().to_dict(), "draft_generation": 3},
+    }
+    store = SettingsStore(hass, ENTRY_ID)
+    await store.async_load()
+    assert store.draft_generation == 3
+    assert store.applied is None
+
+
+async def test_remove_deletes_the_settings(hass: HomeAssistant, hass_storage) -> None:
+    store = SettingsStore(hass, ENTRY_ID)
+    await store.async_load()
+    await store.async_save_draft(_changed())
+    await store.async_remove()
+    assert f"buttonplus.settings.{ENTRY_ID}" not in hass_storage
