@@ -1,5 +1,8 @@
 """Settings persist per entry as a draft and the last applied generation."""
 
+import asyncio
+from unittest.mock import patch
+
 import pytest
 from homeassistant.core import HomeAssistant
 
@@ -83,3 +86,17 @@ async def test_remove_deletes_the_settings(hass: HomeAssistant, hass_storage) ->
     await store.async_save_draft(_changed())
     await store.async_remove()
     assert f"buttonplus.settings.{ENTRY_ID}" not in hass_storage
+
+
+async def test_concurrent_saves_each_get_their_own_generation(hass: HomeAssistant, hass_storage) -> None:
+    store = SettingsStore(hass, ENTRY_ID)
+    await store.async_load()
+
+    async def write() -> None:
+        await asyncio.sleep(0)  # a real write yields to the event loop
+
+    with patch.object(store, "_async_write", side_effect=write):
+        first, second = await asyncio.gather(
+            store.async_save_draft(_changed()), store.async_save_draft(default_settings())
+        )
+    assert (first, second) == (1, 2)

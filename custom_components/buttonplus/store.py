@@ -97,8 +97,9 @@ class SettingsStore:
         """Store a new draft and return its generation."""
         self.draft = settings
         self.draft_generation += 1
+        generation = self.draft_generation  # another save may run while this one writes
         await self._async_write()
-        return self.draft_generation
+        return generation
 
     async def async_mark_applied(self, generation: int, settings: DeviceSettings) -> None:
         """Record that `settings`, saved as draft `generation`, are now on the device.
