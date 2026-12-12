@@ -1,11 +1,22 @@
 """Requirements say which HA states a device needs; Inputs carry exactly those states."""
 
-from custom_components.buttonplus.core.compiler import requirements
+from dataclasses import replace
+
+from custom_components.buttonplus.core.brightness import Brightness
+from custom_components.buttonplus.core.compiler import referenced_entities, requirements
 from custom_components.buttonplus.core.features.home import HOME
 from custom_components.buttonplus.core.inputs import EntityState, Inputs, template_problems
 from custom_components.buttonplus.core.plan import Problem
 from custom_components.buttonplus.core.requirements import Requirements
-from custom_components.buttonplus.core.settings import DeviceSettings, HomeSettings, Widget, default_settings
+from custom_components.buttonplus.core.settings import (
+    Condition,
+    DeviceSettings,
+    HomeSettings,
+    Indicator,
+    PressAction,
+    Widget,
+    default_settings,
+)
 
 
 def _widget(wid: str, source: str, **options) -> Widget:
@@ -72,3 +83,21 @@ def test_template_errors_become_problems() -> None:
     assert inputs.template("{{ x | int }}") is None
     assert template_problems(inputs) == [Problem("template_error", "{{ x | int }}")]
     assert template_problems(Inputs()) == []
+
+
+def test_referenced_entities_add_action_targets_and_the_lux_sensor() -> None:
+    base = default_settings()
+    indicators = (
+        Indicator(3, Condition("on", "light.hall"), action=PressAction("run", "script.morning")),
+        Indicator(5, Condition("on", "switch.fan"), action=PressAction("toggle")),
+    )
+    lux = Brightness(mode="lux", sensor="sensor.lux")
+    settings = DeviceSettings(
+        general=replace(base.general, brightness=lux),
+        home=HomeSettings(widgets=(_widget("t", "entity", entity="sensor.t"),), indicators=indicators),
+    )
+    expected = {"sensor.t", "light.hall", "script.morning", "switch.fan", "sensor.lux"}
+    assert referenced_entities(settings) == expected
+    timed = replace(settings, general=replace(base.general, brightness=replace(lux, mode="time")))
+    assert "sensor.lux" not in referenced_entities(timed)
+    assert referenced_entities(default_settings()) == frozenset()

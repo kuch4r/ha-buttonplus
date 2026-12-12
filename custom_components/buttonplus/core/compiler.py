@@ -55,6 +55,14 @@ def requirements(settings: DeviceSettings) -> Requirements:
     return result | notifications.requirements(settings.general.notifications)
 
 
+def referenced_entities(settings: DeviceSettings) -> frozenset[str]:
+    """Every entity the settings name: shown or tested, toggled or run, and the lux brightness sensor."""
+    brightness = settings.general.brightness
+    sensor = {brightness.sensor} if brightness.mode == "lux" and brightness.sensor else set()
+    actions = {i.action.entity for i in settings.home.indicators if i.action.entity}
+    return requirements(settings).entities | actions | sensor
+
+
 def validate(settings: DeviceSettings, layout: Layout) -> list[Problem]:
     """Problems with `settings` on this layout. Items over the limit or without a display are not compiled."""
     problems = problems_for(pages(settings), layout)

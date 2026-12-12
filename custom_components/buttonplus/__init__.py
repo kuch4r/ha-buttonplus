@@ -10,6 +10,7 @@ from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ConfigEntryNotReady
 from homeassistant.helpers import config_validation as cv
+from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.helpers.event import async_track_time_interval
 from homeassistant.helpers.typing import ConfigType
@@ -20,7 +21,7 @@ from .panel import async_add_panel, async_remove_panel_if_last
 from .runtime import DeviceRuntime
 from .runtime.applier import Applier
 from .runtime.display import DisplayOutput
-from .runtime.repair import DriftWatcher
+from .runtime.repair import DriftWatcher, MissingEntityWatcher, missing_issue_id
 from .store import BackupStore, NoticeStore, SettingsStore
 from .websocket_api import async_register as async_register_websocket
 from .websocket_api import unloaded_signal
@@ -56,6 +57,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ButtonPlusConfigEntry) -
     drift = DriftWatcher(hass, entry, store, state)
     entry.async_on_unload(drift.unsub)
     entry.async_on_unload(runtime.async_add_config_listener(drift.check))
+    entry.async_on_unload(MissingEntityWatcher(hass, entry, store, state).stop)
     await runtime.async_refresh()
     await runtime.display.async_start()
     entry.async_on_unload(runtime.display.async_stop)
@@ -79,3 +81,4 @@ async def async_remove_entry(hass: HomeAssistant, entry: ButtonPlusConfigEntry) 
     await BackupStore(hass, entry.data[CONF_MACID]).async_remove()
     await SettingsStore(hass, entry.entry_id).async_remove()
     await NoticeStore(hass, entry.entry_id).async_remove()
+    ir.async_delete_issue(hass, DOMAIN, missing_issue_id(entry))

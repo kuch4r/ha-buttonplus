@@ -72,6 +72,10 @@
           "not_loaded": "The device is not set up in Home Assistant right now."
         }
       }
+    },
+    "missing_entities": {
+      "title": "{name}: entities not found",
+      "description": "The applied Button+ settings use entities Home Assistant no longer has, probably removed or renamed: {entities}. Until you replace them in the Button+ panel and apply, the device shows `--` for them and their actions do nothing."
     }
   },
   "entity": {
