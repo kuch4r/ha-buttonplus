@@ -10,6 +10,7 @@ from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ConfigEntryNotReady
 from homeassistant.helpers import config_validation as cv
+from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.helpers.event import async_track_time_interval
 from homeassistant.helpers.typing import ConfigType
 
@@ -21,6 +22,7 @@ from .runtime.display import DisplayOutput
 from .runtime.repair import DriftWatcher
 from .store import BackupStore, SettingsStore
 from .websocket_api import async_register as async_register_websocket
+from .websocket_api import unloaded_signal
 
 PLATFORMS = [Platform.BINARY_SENSOR, Platform.EVENT, Platform.NUMBER, Platform.SELECT, Platform.UPDATE]
 POLL_INTERVAL = timedelta(minutes=1)
@@ -63,6 +65,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ButtonPlusConfigEntry) -
 
 async def async_unload_entry(hass: HomeAssistant, entry: ButtonPlusConfigEntry) -> bool:
     """Unload a Button+ config entry."""
+    async_dispatcher_send(hass, unloaded_signal(entry.entry_id))
     return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
 
 

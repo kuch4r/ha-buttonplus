@@ -204,3 +204,18 @@ async def test_preview_pushes_a_page_model_when_the_draft_or_time_changes(
     async_fire_time_changed(hass)
     event = (await client.receive_json())["event"]
     assert [(i["width"], i["value"]) for i in event["items"]] == [(50, "07:06")]
+
+
+async def test_preview_ends_when_the_device_reloads(
+    hass: HomeAssistant,
+    entry,  # noqa: F811
+    hass_ws_client,
+) -> None:
+    client = await hass_ws_client(hass)
+    assert (await _call(client, "preview/subscribe", entry_id=entry.entry_id))["success"]
+    await client.receive_json()
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+    msg = await client.receive_json()
+    assert not msg["success"]
+    assert msg["error"]["code"] == "unloaded"

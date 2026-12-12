@@ -11,6 +11,7 @@ from homeassistant.components import websocket_api
 from homeassistant.config_entries import ConfigEntry, ConfigEntryState
 from homeassistant.const import CONF_HOST
 from homeassistant.core import CALLBACK_TYPE, HomeAssistant, callback
+from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.event import async_track_point_in_time
 from homeassistant.util import dt as dt_util
 
@@ -148,6 +149,11 @@ async def ws_apply(hass: HomeAssistant, connection: websocket_api.ActiveConnecti
     connection.send_result(msg["id"], {"revision": revision})
 
 
+def unloaded_signal(entry_id: str) -> str:
+    """Dispatcher signal sent when an entry unloads, ending its open previews."""
+    return f"{DOMAIN}_unloaded_{entry_id}"
+
+
 @websocket_api.require_admin
 @websocket_api.websocket_command({vol.Required("type"): "buttonplus/preview/subscribe", **_ENTRY})
 @callback
@@ -173,8 +179,17 @@ def ws_preview(hass: HomeAssistant, connection: websocket_api.ActiveConnection, 
     @callback
     def unsubscribe() -> None:
         remove_listener()
+        remove_unload()
         if timer:
             timer()
+
+    @callback
+    def unloaded() -> None:
+        """A reload brings a new store; the panel subscribes again to follow it."""
+        connection.subscriptions.pop(msg["id"])()
+        connection.send_error(msg["id"], "unloaded", "The device was unloaded")
+
+    remove_unload = async_dispatcher_connect(hass, unloaded_signal(msg["entry_id"]), unloaded)
 
     connection.subscriptions[msg["id"]] = unsubscribe
     connection.send_result(msg["id"])
