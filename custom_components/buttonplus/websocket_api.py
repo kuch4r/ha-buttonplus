@@ -144,7 +144,15 @@ async def ws_apply(hass: HomeAssistant, connection: websocket_api.ActiveConnecti
     try:
         await runtime.applier.async_apply()
     except ApplyError as err:
-        connection.send_error(msg["id"], "apply_failed", str(err))
+        # The draft is saved; its revision lets the panel retry without a stale_revision.
+        connection.send_error(
+            msg["id"],
+            "apply_failed",
+            str(err),
+            translation_key="apply_failed",
+            translation_domain=DOMAIN,
+            translation_placeholders={"error": str(err), "revision": revision},
+        )
         return
     connection.send_result(msg["id"], {"revision": revision})
 

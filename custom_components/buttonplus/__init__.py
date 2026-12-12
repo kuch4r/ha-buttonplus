@@ -16,6 +16,7 @@ from homeassistant.helpers.typing import ConfigType
 
 from .const import CONF_BROKER, CONF_MACID, DOMAIN
 from .http import BackupView
+from .panel import async_add_panel, async_remove_panel_if_last
 from .runtime import DeviceRuntime
 from .runtime.applier import Applier
 from .runtime.display import DisplayOutput
@@ -60,13 +61,17 @@ async def async_setup_entry(hass: HomeAssistant, entry: ButtonPlusConfigEntry) -
     entry.async_on_unload(runtime.display.async_stop)
     entry.async_on_unload(async_track_time_interval(hass, runtime.async_refresh, POLL_INTERVAL))
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+    await async_add_panel(hass)
     return True
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: ButtonPlusConfigEntry) -> bool:
     """Unload a Button+ config entry."""
     async_dispatcher_send(hass, unloaded_signal(entry.entry_id))
-    return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
+    if not await hass.config_entries.async_unload_platforms(entry, PLATFORMS):
+        return False
+    async_remove_panel_if_last(hass, entry)
+    return True
 
 
 async def async_remove_entry(hass: HomeAssistant, entry: ButtonPlusConfigEntry) -> None:

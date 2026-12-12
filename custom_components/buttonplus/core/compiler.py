@@ -12,8 +12,8 @@ from typing import Any
 
 from .broker import owned_brokers
 from .layout import Layout
-from .navigation import HOME_PAGE, NAV_PAGE, Nav, nav_buttons
-from .settings import DeviceSettings, Widget
+from .navigation import HOME_PAGE, NAV_PAGE, Nav, nav_buttons, nav_buttons_present
+from .settings import DeviceSettings, Navigation, Widget
 
 OWNED_SECTIONS = ("buttons", "displayitems")  # brokers: one owned entry, see owned_brokers
 # 1.12.3 fixed reboots with more than about 20 display items; 3.x limits are not measured yet.
@@ -39,6 +39,9 @@ def validate(settings: DeviceSettings, layout: Layout) -> list[Problem]:
     problems = [Problem("widget_overflow", f"home/{w.id}") for w in widgets if w.x + w.width > 100]
     if len(widgets) > MAX_DISPLAY_ITEMS:
         problems.append(Problem("too_many_display_items", "home"))
+    navigation = settings.general.navigation
+    if navigation != Navigation() and not nav_buttons_present(layout, navigation):
+        problems.append(Problem("nav_button_missing", "general/navigation"))
     return problems
 
 
@@ -62,7 +65,9 @@ def compile_config(
 
 
 def buttons(settings: DeviceSettings, layout: Layout) -> list[dict[str, Any]]:
-    return [_nav_button(button, nav) for button, nav in nav_buttons(layout).items()]
+    return [
+        _nav_button(button, nav) for button, nav in nav_buttons(layout, settings.general.navigation).items()
+    ]
 
 
 def _nav_button(button: str, nav: Nav) -> dict[str, Any]:

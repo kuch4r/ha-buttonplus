@@ -171,6 +171,7 @@ async def test_a_failed_apply_keeps_the_saved_draft(
         )
     assert msg["error"]["code"] == "apply_failed"
     assert entry.runtime_data.store.draft_generation == 2
+    assert msg["error"]["translation_placeholders"]["revision"] == 2
 
 
 async def test_preview_pushes_a_page_model_when_the_draft_or_time_changes(

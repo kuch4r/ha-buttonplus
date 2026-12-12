@@ -1,0 +1,91 @@
+export interface HomeAssistant {
+  callWS<T>(msg: Record<string, unknown>): Promise<T>;
+  connection: {
+    subscribeMessage<T>(callback: (event: T) => void, msg: Record<string, unknown>): Promise<() => void>;
+  };
+}
+
+export interface Device {
+  entry_id: string;
+  title: string;
+  macid: string;
+  host: string;
+  firmware: string | null;
+  online: boolean;
+  connectors: unknown[];
+}
+
+export interface PreviewItem {
+  displayitemid: string;
+  page: number;
+  x: number;
+  y: number;
+  width: number;
+  fontsize: number;
+  align: "left" | "center" | "right";
+  label: string;
+  unit: string;
+  value: string;
+}
+
+export interface PreviewButton {
+  buttonid: string;
+  position: number;
+  page: number;
+  label: string;
+  toplabel: string;
+  svg: string;
+}
+
+export interface PageModel {
+  connectors: number[];
+  items: PreviewItem[];
+  buttons: PreviewButton[];
+}
+
+export type BrightnessMode = "lux" | "sun" | "time";
+
+export interface Brightness {
+  mode: BrightnessMode;
+  minimum: number;
+  maximum: number;
+  sensor: string | null;
+  dark_lux: number;
+  bright_lux: number;
+  low_elevation: number;
+  high_elevation: number;
+  day_start: string;
+  night_start: string;
+  hysteresis: number;
+  night_off: boolean;
+}
+
+export interface Navigation {
+  previous: number | null;
+  next: number | null;
+}
+
+export interface General {
+  inactivity_timeout: number;
+  brightness: Brightness;
+  navigation: Navigation;
+}
+
+/** The draft as `settings/get` returns it; only `general` is edited here, the rest round-trips. */
+export interface Settings {
+  general: General;
+  [section: string]: unknown;
+}
+
+export interface Problem {
+  code: string;
+  ref: string;
+}
+
+export interface DeviceStatus {
+  state: string;
+  online: boolean;
+  revision: number;
+  applied_revision: number | null;
+  problems: Problem[];
+}

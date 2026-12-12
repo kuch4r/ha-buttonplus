@@ -335,3 +335,24 @@ async def test_first_press_at_night_only_wakes(hass: HomeAssistant, entry, mqtt_
 @pytest.mark.parametrize("raw", ["nan", "inf", "-inf", "x", None])
 def test_unusable_readings_are_no_reading(raw) -> None:
     assert _number(raw) is None
+
+
+async def test_configured_nav_buttons_page_instead_of_the_display_buttons(
+    hass: HomeAssistant, entry, mqtt_mock, hass_storage
+) -> None:
+    await hass.config_entries.async_unload(entry.entry_id)
+    data = hass_storage[f"buttonplus.settings.{entry.entry_id}"]["data"]
+    data["applied"]["general"]["navigation"] = {"previous": 5, "next": 6}
+    with patch(
+        "custom_components.buttonplus.runtime.DeviceClient.get_config",
+        return_value=load_device_config("reference_3.1.9-V2"),
+    ):
+        await hass.config_entries.async_setup(entry.entry_id)
+        await hass.async_block_till_done()
+    await _seen(hass, entry, mqtt_mock)
+    _press(hass, "3-0")
+    await hass.async_block_till_done()
+    assert _page_sets(mqtt_mock) == []
+    _press(hass, "6-0")
+    await hass.async_block_till_done()
+    assert _page_sets(mqtt_mock) == [(PAGE_SET, "1", 0, False)]

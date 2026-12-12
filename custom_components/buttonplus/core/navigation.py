@@ -2,7 +2,7 @@
 
 The firmware does not switch pages itself (probe): a nav button press reaches HA, which
 publishes the target page to `page/set`. Nav buttons are the two buttons next to the
-screen, compiled on page 0 so they are there on every page.
+screen unless the settings name others, compiled on page 0 so they are there on every page.
 """
 
 from __future__ import annotations
@@ -11,7 +11,7 @@ from datetime import datetime, timedelta
 from enum import IntEnum
 
 from .layout import Layout
-from .settings import DeviceSettings
+from .settings import DeviceSettings, Navigation
 from .topics import button_id
 
 HOME_PAGE = 1  # device pages start at 1
@@ -23,12 +23,25 @@ class Nav(IntEnum):
     NEXT = 1
 
 
-def nav_buttons(layout: Layout) -> dict[str, Nav]:
-    """buttonid -> direction: left display button pages back, right one forward."""
-    if len(layout.display_buttons) < 2:
+def nav_buttons(layout: Layout, navigation: Navigation | None = None) -> dict[str, Nav]:
+    """buttonid -> direction: the configured buttons, else left display button back, right one forward.
+
+    Configured buttons the layout lacks (a module unplugged) fall back to the display buttons.
+    """
+    if navigation is not None and nav_buttons_present(layout, navigation):
+        assert navigation.previous is not None and navigation.next is not None
+        previous, following = navigation.previous, navigation.next
+    elif len(layout.display_buttons) >= 2:
+        previous, following = layout.display_buttons[:2]
+    else:
         return {}
-    previous, following = layout.display_buttons[:2]
     return {button_id(previous, NAV_PAGE): Nav.PREVIOUS, button_id(following, NAV_PAGE): Nav.NEXT}
+
+
+def nav_buttons_present(layout: Layout, navigation: Navigation) -> bool:
+    """Whether the configured nav buttons exist; False when none are configured."""
+    configured = (navigation.previous, navigation.next)
+    return None not in configured and all(b in layout.buttons for b in configured)
 
 
 def pages(settings: DeviceSettings) -> tuple[int, ...]:

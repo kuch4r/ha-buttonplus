@@ -75,9 +75,32 @@ class HomeSettings:
 
 
 @dataclass(frozen=True)
+class Navigation:
+    """Button positions that page back and forward; both None = the two buttons beside the screen."""
+
+    previous: int | None = None
+    next: int | None = None
+
+    @classmethod
+    def from_dict(cls, data: dict[str, Any]) -> Navigation:
+        data = _dict(data)
+        previous, following = data.get("previous"), data.get("next")
+        if previous is None and following is None:
+            return cls()
+        nav = cls(previous=_int(previous, 1, 64), next=_int(following, 1, 64))
+        if nav.previous == nav.next:
+            raise SettingsError("Previous and next must be different buttons")
+        return nav
+
+    def to_dict(self) -> dict[str, Any]:
+        return {"previous": self.previous, "next": self.next}
+
+
+@dataclass(frozen=True)
 class General:
     inactivity_timeout: int = 30  # seconds without a press before returning Home; 0 = never
     brightness: Brightness = field(default_factory=Brightness)
+    navigation: Navigation = field(default_factory=Navigation)
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> General:
@@ -85,10 +108,15 @@ class General:
         return cls(
             inactivity_timeout=_int(data.get("inactivity_timeout", 30), 0, 3600),
             brightness=Brightness.from_dict(_dict(data.get("brightness", {}))),
+            navigation=Navigation.from_dict(data.get("navigation", {})),
         )
 
     def to_dict(self) -> dict[str, Any]:
-        return {"inactivity_timeout": self.inactivity_timeout, "brightness": self.brightness.to_dict()}
+        return {
+            "inactivity_timeout": self.inactivity_timeout,
+            "brightness": self.brightness.to_dict(),
+            "navigation": self.navigation.to_dict(),
+        }
 
 
 @dataclass(frozen=True)
