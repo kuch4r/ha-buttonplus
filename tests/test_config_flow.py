@@ -1,0 +1,78 @@
+"""Manual onboarding: host -> detected device -> name -> entry keyed by macid."""
+
+from unittest.mock import patch
+
+import pytest
+from homeassistant.config_entries import SOURCE_USER
+from homeassistant.core import HomeAssistant
+from homeassistant.data_entry_flow import FlowResultType
+from pytest_homeassistant_custom_component.common import MockConfigEntry
+
+from custom_components.buttonplus.const import CONF_DEVICE_ID, CONF_MACID, DOMAIN
+from custom_components.buttonplus.device_client import CannotConnect, InvalidResponse, NotButtonPlus
+from tests.common import load_device_config
+
+HOST = "192.0.2.10"
+GET_CONFIG = "custom_components.buttonplus.config_flow.DeviceClient.get_config"
+
+
+async def _start(hass: HomeAssistant, host: str = HOST, **patch_kwargs):
+    result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": SOURCE_USER})
+    assert result["type"] is FlowResultType.FORM
+    assert result["step_id"] == "user"
+    with patch(GET_CONFIG, **patch_kwargs):
+        return await hass.config_entries.flow.async_configure(result["flow_id"], {"host": host})
+
+
+async def test_manual_host_creates_entry(hass: HomeAssistant) -> None:
+    result = await _start(hass, return_value=load_device_config("reference_3.1.9-V2"))
+    assert result["type"] is FlowResultType.FORM
+    assert result["step_id"] == "name"
+    assert (
+        result["description_placeholders"]["layout"] == "Connector 2: display, 3: button bar, 4: button bar"
+    )
+    assert result["description_placeholders"]["firmware"] == "3.1.9-V2"
+
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], {"name": "Kitchen"})
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert result["title"] == "Kitchen"
+    assert result["data"] == {"host": HOST, CONF_MACID: "btn_918274", CONF_DEVICE_ID: "btn_kitchen"}
+    assert result["result"].unique_id == "btn_918274"
+
+
+async def test_name_defaults_to_device_location(hass: HomeAssistant) -> None:
+    result = await _start(hass, return_value=load_device_config("reference_3.1.9-V2"))
+    defaults = {str(key): key.default() for key in result["data_schema"].schema}
+    assert defaults["name"] == "Kitchen"
+
+
+@pytest.mark.parametrize(
+    ("exc", "error"),
+    [
+        (CannotConnect("x"), "cannot_connect"),
+        (NotButtonPlus("x"), "not_buttonplus"),
+        (InvalidResponse("x"), "invalid_response"),
+    ],
+)
+async def test_device_errors_reshow_form(hass: HomeAssistant, exc, error) -> None:
+    result = await _start(hass, side_effect=exc)
+    assert result["type"] is FlowResultType.FORM
+    assert result["step_id"] == "user"
+    assert result["errors"] == {"base": error}
+
+
+async def test_unknown_module_is_refused(hass: HomeAssistant) -> None:
+    config = load_device_config("reference_3.1.9-V2")
+    config["info"]["connectors"][3]["type"] = 9
+    result = await _start(hass, return_value=config)
+    assert result["errors"] == {"base": "unknown_module"}
+    assert result["description_placeholders"] == {"connector": "4", "type_code": "9"}
+
+
+async def test_already_configured_updates_host(hass: HomeAssistant) -> None:
+    entry = MockConfigEntry(domain=DOMAIN, unique_id="btn_918274", data={"host": "192.0.2.99"})
+    entry.add_to_hass(hass)
+    result = await _start(hass, return_value=load_device_config("reference_3.1.9-V2"))
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "already_configured"
+    assert entry.data["host"] == HOST

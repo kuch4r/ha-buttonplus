@@ -2,11 +2,28 @@
   "config": {
     "step": {
       "user": {
-        "title": "Add a Button+ device"
+        "title": "Add a Button+ device",
+        "description": "Enter the IP address or host name of the Button+ device.",
+        "data": {
+          "host": "Host"
+        }
+      },
+      "name": {
+        "title": "Button+ {device_id}",
+        "description": "Firmware {firmware}. Detected modules: {layout}.",
+        "data": {
+          "name": "Name"
+        }
       }
     },
+    "error": {
+      "cannot_connect": "The device did not answer. Check the address and that it is on the same network.",
+      "not_buttonplus": "This address answered, but it is not a Button+ device.",
+      "invalid_response": "The device answered with something unexpected.",
+      "unknown_module": "Connector {connector} reports module type {type_code}, which is not supported yet. Please open an issue with the device's config export (http://<device>/config)."
+    },
     "abort": {
-      "not_implemented": "Adding a Button+ device is not available yet."
+      "already_configured": "This device is already set up. Its address has been updated."
     }
   }
 }
