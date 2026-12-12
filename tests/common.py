@@ -15,6 +15,12 @@ def load_device_config(name: str) -> dict[str, Any]:
     return json.loads((FIXTURES / "device" / f"{name}.json").read_text(encoding="utf-8"))
 
 
+def load_capture(scenario: str, firmware: str = "3.1.9-V2") -> list[dict[str, Any]]:
+    """MQTT messages the probe recorded on the real device: `t` (s), `topic`, `payload`, `retain`."""
+    path = FIXTURES / "device" / "captures" / firmware / f"{scenario}.jsonl"
+    return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line]
+
+
 class Clock:
     """Virtual time: `sleep` advances it instantly so throttling is measured, not waited for."""
 

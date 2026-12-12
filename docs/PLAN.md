@@ -62,8 +62,8 @@ Companion to `SPEC.md` and `ARCHITECTURE.md`.
 
 | # | Step | Test first |
 |---|---|---|
-| 1.24 | Compiler: navigation buttons (device-side paging) | Golden file |
-| 1.25 | `runtime/page_tracker.py` | Page from state topic; corrected by page-specific press |
+| 1.24 | Navigation: nav press -> `page/set` (HA-driven paging, probe-confirmed) | Next/previous wrap; page 0 buttons stay reserved |
+| 1.25 | `runtime/page_tracker.py` | Page from what HA set, confirmed by `page/state`; re-asserted after resync |
 | 1.26 | `core/presses.py` pipeline skeleton + `press_router.py` | Order wake > ack > navigation > feature; event entity always fires |
 | 1.27 | Inactivity return to Home | Fixed clock; press restarts; 0 disables |
 | 1.28 | `core/brightness.py` (single channel) | Log mapping, hysteresis, sun and time modes |
