@@ -211,7 +211,7 @@ class DisplayOutput:
     def _acknowledge(self, rule_id: str) -> None:
         """A press cleared the shown rule; it stays hidden until its trigger fires anew."""
         self._set_notices(acknowledge(self.notices, rule_id))
-        self.render()
+        self._inputs_changed()  # so an open preview shows it cleared too
 
     @callback
     def _wake(self) -> None:

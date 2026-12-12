@@ -78,6 +78,12 @@ def validate(settings: DeviceSettings, layout: Layout) -> list[Problem]:
         for rule in settings.general.notifications
         if any(b not in layout.buttons for b in rule.buttons)
     ]
+    lines = [w for w in settings.home.widgets if w.source == "notification"]
+    problems += [
+        Problem("notification_text_undrawable", notifications.rule_ref(rule))
+        for rule in settings.general.notifications
+        if any(drawable(rule.text, charset(w.fontsize))[1] for w in lines)
+    ]
     return problems
 
 

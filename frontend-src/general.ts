@@ -50,6 +50,7 @@ const PROBLEMS: Record<string, string> = {
   indicator_page_missing: "An indicator jumps to a page that does not exist.",
   indicator_toggle_entity_missing: "An indicator toggles nothing: its condition is a template, so pick an entity to toggle.",
   notification_button_missing: "A notification rule lights a button that is not on this device.",
+  notification_text_undrawable: "A notification text has characters the notification line's font cannot draw.",
   indicator_on_navigation: "An indicator is on a navigation button.",
   template_error: "A template fails to render; its widget shows --.",
 };

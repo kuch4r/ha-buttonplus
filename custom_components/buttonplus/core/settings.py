@@ -14,7 +14,7 @@ from .topics import LED_SIDES
 
 __all__ = ["Brightness", "SettingsError"]
 
-WIDGET_SOURCES = ("clock", "entity", "weather", "template")
+WIDGET_SOURCES = ("clock", "entity", "weather", "template", "notification")
 _ENTITY_ID = re.compile(r"(?!.+__)(?!_)[\da-z_]+(?<!_)\.(?!_)[\da-z_]+(?<!_)")
 _HEX_COLOR = re.compile(r"#[0-9A-Fa-f]{6}")
 RULE_ONLY = ("update", "notification")  # any update entity has an update; any persistent notification

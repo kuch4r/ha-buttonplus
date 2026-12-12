@@ -184,6 +184,7 @@ def ws_preview(hass: HomeAssistant, connection: websocket_api.ActiveConnection, 
             runtime.layout,
             dt_util.now(),
             runtime.display.inputs if runtime.display else None,
+            runtime.display.notices if runtime.display else None,
         )
         connection.send_message(websocket_api.event_message(msg["id"], model))
         if wakeup is not None:
