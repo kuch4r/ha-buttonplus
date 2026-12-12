@@ -239,3 +239,14 @@ async def test_home_stays_home(hass: HomeAssistant, entry, mqtt_mock, freezer) -
     _press(hass, "5-1", "release")
     await _tick(hass, freezer, 31)
     assert _page_sets(mqtt_mock) == []
+
+
+async def test_inactivity_counts_real_seconds_across_a_dst_change(
+    hass: HomeAssistant, entry, mqtt_mock, freezer
+) -> None:
+    await hass.config.async_set_time_zone("Europe/Dublin")
+    freezer.move_to(datetime(2026, 10, 25, 0, 59, 50, tzinfo=dt_util.UTC))  # 01:59:50 IST
+    await _seen(hass, entry, mqtt_mock)
+    _press(hass, "5-2", "release")
+    await _tick(hass, freezer, 31)  # clocks went back from 02:00 to 01:00 meanwhile
+    assert _page_sets(mqtt_mock) == [(PAGE_SET, "1", 0, False)]

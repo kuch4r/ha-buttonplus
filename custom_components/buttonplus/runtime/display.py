@@ -128,7 +128,7 @@ class DisplayOutput:
         self._cancel_inactivity()
         if self._store.applied is None:
             return
-        due = return_home_at(dt_util.now(), self._store.applied.general.inactivity_timeout)
+        due = return_home_at(dt_util.utcnow(), self._store.applied.general.inactivity_timeout)
         if due is not None:
             self._inactivity = async_track_point_in_time(self._hass, self._return_home, due)
 
