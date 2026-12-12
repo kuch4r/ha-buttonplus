@@ -181,3 +181,9 @@ def test_a_manual_level_overrides_night_off() -> None:
     until = manual_until(NIGHT_OFF, NIGHT)
     assert level(NIGHT_OFF, Inputs(lux=50), NIGHT, manual=40, manual_until=until) == Level(40, until)
     assert not screen_off(NIGHT_OFF, NIGHT, manual_until=until)
+
+
+def test_times_are_kept_to_the_minute() -> None:
+    assert Brightness.from_dict({"day_start": "07:00:30"}).day_start == time(7)
+    with pytest.raises(SettingsError):
+        Brightness.from_dict({"day_start": "07:00:30", "night_start": "07:00:10"})
