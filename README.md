@@ -13,7 +13,7 @@ Home Assistant integration that configures [Button+](https://button.plus) displa
 ```bash
 python3.14 -m venv .venv && .venv/bin/pip install -r requirements_dev.txt
 .venv/bin/ruff check . && .venv/bin/pytest
-npm ci && npm run typecheck && npm run build   # panel bundle -> custom_components/buttonplus/frontend/
+npm ci && npm run typecheck && npm test && npm run build   # panel bundle -> custom_components/buttonplus/frontend/
 ```
 
 The panel bundle is not committed; the release workflow builds it into `buttonplus.zip`, which HACS installs.

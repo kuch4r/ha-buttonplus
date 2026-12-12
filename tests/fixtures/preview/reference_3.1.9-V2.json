@@ -1,0 +1,40 @@
+{
+  "connectors": [
+    0,
+    3,
+    1,
+    1
+  ],
+  "items": [
+    {
+      "displayitemid": "0",
+      "page": 1,
+      "x": 0,
+      "y": 0,
+      "width": 100,
+      "fontsize": 5,
+      "label": "",
+      "unit": "",
+      "align": "center",
+      "value": "07:05"
+    }
+  ],
+  "buttons": [
+    {
+      "buttonid": "3-0",
+      "position": 3,
+      "page": 0,
+      "label": "",
+      "toplabel": "",
+      "svg": "<svg width=\"60\" height=\"60\" viewBox=\"0 0 30 24\"><polyline points=\"19,4 11,12 19,20\" fill=\"none\" stroke=\"#fff\" stroke-width=\"3\"/></svg>"
+    },
+    {
+      "buttonid": "4-0",
+      "position": 4,
+      "page": 0,
+      "label": "",
+      "toplabel": "",
+      "svg": "<svg width=\"60\" height=\"60\" viewBox=\"0 0 30 24\"><polyline points=\"11,4 19,12 11,20\" fill=\"none\" stroke=\"#fff\" stroke-width=\"3\"/></svg>"
+    }
+  ]
+}

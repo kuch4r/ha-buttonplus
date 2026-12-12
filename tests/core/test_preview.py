@@ -1,10 +1,13 @@
 """Preview page model: the compiled items and buttons, with the values HA would publish."""
 
+import json
 from datetime import UTC, datetime
+from pathlib import Path
 
 from custom_components.buttonplus.core.layout import parse_layout
 from custom_components.buttonplus.core.preview import page_model
 from custom_components.buttonplus.core.settings import default_settings
+from tests.common import load_device_config
 
 NOW = datetime(2026, 12, 12, 7, 5, 42, tzinfo=UTC)
 REFERENCE = parse_layout({"connectors": [{"connector": i, "type": t} for i, t in enumerate([0, 3, 1, 1], 1)]})
@@ -41,3 +44,11 @@ def test_a_layout_without_display_has_no_items() -> None:
     model, _wakeup = page_model(default_settings(), BARS_ONLY, NOW)
     assert model["items"] == []
     assert model["buttons"] == []
+
+
+def test_frontend_fixture_matches_the_reference_model() -> None:
+    """The panel's preview tests render this captured layout; keep it in step with the core."""
+    fixture = Path(__file__).parents[1] / "fixtures" / "preview" / "reference_3.1.9-V2.json"
+    layout = parse_layout(load_device_config("reference_3.1.9-V2")["info"])
+    model, _ = page_model(default_settings(), layout, NOW)
+    assert json.loads(fixture.read_text(encoding="utf-8")) == model

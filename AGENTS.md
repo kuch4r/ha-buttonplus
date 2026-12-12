@@ -11,7 +11,8 @@ Home Assistant custom integration `buttonplus` for Button+ displays. Product con
 ## Verify
 ```bash
 .venv/bin/ruff check . && .venv/bin/pytest          # Python 3.14 venv, HA 2026.10 test harness
-npm run typecheck && npm run build                   # panel (frontend-src/, TypeScript + Lit, no decorators)
+npm run typecheck && npm test && npm run build       # panel (frontend-src/, TypeScript + Lit, no decorators)
 ```
 - The built bundle is not committed; releases ship it in `buttonplus.zip`.
 - `strings.json` must be copied to `translations/en.json` after edits.
+- Panel tests (vitest) render `tests/fixtures/preview/*.json`, page models built by the core; `tests/core/test_preview.py` fails when they go stale.

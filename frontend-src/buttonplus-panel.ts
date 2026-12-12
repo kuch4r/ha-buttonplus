@@ -1,6 +1,7 @@
 import { LitElement, css, html } from "lit";
-import { errorMessage, listDevices } from "./api";
-import type { Device, HomeAssistant } from "./types";
+import "./bp-device-preview";
+import { errorMessage, listDevices, subscribePreview } from "./api";
+import type { Device, HomeAssistant, PageModel } from "./types";
 
 export class ButtonPlusPanel extends LitElement {
   static properties = {
@@ -8,13 +9,24 @@ export class ButtonPlusPanel extends LitElement {
     narrow: { type: Boolean },
     _devices: { state: true },
     _error: { state: true },
+    _selected: { state: true },
+    _model: { state: true },
   };
 
   declare hass: HomeAssistant;
   declare narrow: boolean;
   declare _devices?: Device[];
   declare _error?: string;
+  declare _selected?: string;
+  declare _model?: PageModel;
   private _requested = false;
+  private _unsubscribe?: Promise<() => void>;
+
+  disconnectedCallback(): void {
+    super.disconnectedCallback();
+    this._stopPreview();
+    this._requested = false;
+  }
 
   protected updated(): void {
     if (this.hass && !this._requested) {
@@ -26,9 +38,27 @@ export class ButtonPlusPanel extends LitElement {
   private async _load(): Promise<void> {
     try {
       this._devices = await listDevices(this.hass);
+      if (this._devices.length) this._select(this._devices[0].entry_id);
     } catch (err) {
       this._error = errorMessage(err);
     }
+  }
+
+  private _select(entryId: string): void {
+    this._stopPreview();
+    this._selected = entryId;
+    this._model = undefined;
+    this._unsubscribe = subscribePreview(this.hass, entryId, (model) => {
+      if (this._selected === entryId) this._model = model;
+    });
+    this._unsubscribe.catch((err) => {
+      if (this._selected === entryId) this._error = errorMessage(err);
+    });
+  }
+
+  private _stopPreview(): void {
+    this._unsubscribe?.then((unsub) => unsub()).catch(() => undefined);
+    this._unsubscribe = undefined;
   }
 
   render() {
@@ -46,14 +76,18 @@ export class ButtonPlusPanel extends LitElement {
               ? html`<p>No Button+ devices are set up.</p>`
               : html`<ul>
                   ${this._devices.map(
-                    (d) => html`<li>
+                    (d) => html`<li
+                      class=${d.entry_id === this._selected ? "selected" : ""}
+                      @click=${() => this._select(d.entry_id)}
+                    >
                       <strong>${d.title}</strong>
                       <span>${d.host}</span>
                       <span>${d.firmware ?? "firmware unknown"}</span>
                       <span class=${d.online ? "online" : "offline"}>${d.online ? "online" : "offline"}</span>
                     </li>`,
                   )}
-                </ul>`}
+                </ul>
+                <bp-device-preview .model=${this._model}></bp-device-preview>`}
       </main>
     `;
   }
@@ -78,10 +112,19 @@ export class ButtonPlusPanel extends LitElement {
     main {
       padding: 16px;
     }
+    ul {
+      padding: 0;
+      list-style: none;
+    }
     li {
       display: flex;
       gap: 16px;
-      padding: 8px 0;
+      padding: 8px;
+      cursor: pointer;
+      border-radius: 4px;
+    }
+    li.selected {
+      background: var(--secondary-background-color);
     }
     .online {
       color: var(--success-color);
