@@ -46,6 +46,7 @@ const PROBLEMS: Record<string, string> = {
   too_many_display_items: "Too many screen items; the extra ones are left out.",
   nav_button_missing: "A navigation button is not on this device.",
   indicator_button_missing: "An indicator's button is not on this device.",
+  indicator_label_undrawable: "An indicator's button label has characters the button cannot draw.",
   indicator_on_navigation: "An indicator is on a navigation button.",
   template_error: "A template fails to render; its widget shows --.",
 };

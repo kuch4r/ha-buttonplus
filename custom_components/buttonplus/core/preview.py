@@ -14,7 +14,7 @@ from .inputs import Inputs
 from .layout import Layout
 from .render import render
 from .settings import DeviceSettings
-from .topics import Topics
+from .topics import LED_SIDES, Topics
 
 _ALIGN_NAME = {code: name for name, code in _ALIGN.items()}
 _ITEM_FIELDS = ("displayitemid", "page", "x", "y", "width", "fontsize", "label", "unit")
@@ -41,6 +41,20 @@ def page_model(
             }
             for item in display_items(settings, layout)
         ],
-        "buttons": [{key: button[key] for key in _BUTTON_FIELDS} for button in buttons(settings, layout)],
+        "buttons": [_button(button, values) for button in buttons(settings, layout)],
     }
     return model, rendered.next_wakeup
+
+
+def _button(button: dict[str, Any], values: dict[str, str]) -> dict[str, Any]:
+    """With the label and LED colours HA sends; `leds` only for LEDs HA drives."""
+    model = {key: button[key] for key in _BUTTON_FIELDS}
+    model["label"] = values.get(_TOPICS.button_label_set(button["buttonid"]), button["label"])
+    leds = {
+        side: values[topic]
+        for side in LED_SIDES
+        if (topic := _TOPICS.led_rgb_set(button["buttonid"], side)) in values
+    }
+    if leds:
+        model["leds"] = leds
+    return model

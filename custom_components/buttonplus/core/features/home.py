@@ -36,6 +36,11 @@ class Home:
                 for i in config.indicators
                 if i.button not in layout.buttons
             ]
+            + [
+                Problem("indicator_label_undrawable", indicator_ref(i))
+                for i in config.indicators
+                if not i.label_entity and drawable(i.label)[1]  # an entity label replaces the text
+            ]
         )
 
     def requirements(self, config: HomeSettings) -> Requirements:
