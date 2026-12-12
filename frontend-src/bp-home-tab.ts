@@ -1,4 +1,5 @@
 import { LitElement, css, html, nothing } from "lit";
+import { keyed } from "lit/directives/keyed.js";
 import { num, str } from "./form";
 import {
   SOURCES,
@@ -249,7 +250,7 @@ export class BpHomeTab extends LitElement {
           </select></label
         >
       </fieldset>
-      ${selected ? this._inspector(selected) : nothing}
+      ${selected ? keyed(selected.id, this._inspector(selected)) : nothing}
       <datalist id="entities">${this.entities.map((e) => html`<option value=${e}></option>`)}</datalist>
       <datalist id="weather-entities">
         ${this.entities.filter((e) => e.startsWith("weather.")).map((e) => html`<option value=${e}></option>`)}

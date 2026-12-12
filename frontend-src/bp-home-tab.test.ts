@@ -96,6 +96,16 @@ it("keeps a geometry field as typed when an unrelated update rerenders it", asyn
   expect(field("x")!.value).toBe("2");
 });
 
+it("drops an unfinished edit when another widget is selected", async () => {
+  const { el, field } = await mount("temp");
+  const typed = field("width")!;
+  typed.value = "70";
+  el.selected = "clock";
+  await el.updateComplete;
+  expect(typed.isConnected).toBe(false);
+  expect(field("width")!.value).toBe(String(settings.home!.widgets[0].width));
+});
+
 it("edits entity options; emptied options are removed", async () => {
   const { field, change, temp } = await mount("temp");
   expect(field("entity")!.getAttribute("list")).toBe("entities");

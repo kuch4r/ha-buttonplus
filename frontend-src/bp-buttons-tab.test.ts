@@ -132,6 +132,18 @@ it("keeps a field as typed when an unrelated update rerenders it", async () => {
   expect(field("label")!.value).toBe("Hea");
 });
 
+it("drops an unfinished edit when another button is selected", async () => {
+  const { el, field } = await mount(5);
+  el.settings = { ...settings, home: { widgets: [], indicators: [heating, { ...heating, button: 6 }] } };
+  await el.updateComplete;
+  const typed = field("entity")!;
+  typed.value = "climate.kit";
+  el.selected = 6;
+  await el.updateComplete;
+  expect(typed.isConnected).toBe(false);
+  expect(field("entity")!.value).toBe(heating.condition.entity);
+});
+
 it("edits colours, LED sides and the label", async () => {
   const { field, change, shown } = await mount(5);
   await change("color", "#00ff00");

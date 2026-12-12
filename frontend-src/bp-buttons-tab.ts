@@ -1,4 +1,5 @@
 import { LitElement, css, html, nothing } from "lit";
+import { keyed } from "lit/directives/keyed.js";
 import { live } from "lit/directives/live.js";
 import { num, str } from "./form";
 import {
@@ -307,7 +308,7 @@ export class BpButtonsTab extends LitElement {
           )}
         </ul>
       </fieldset>
-      ${selected !== undefined ? this._inspector(selected) : nothing}
+      ${selected !== undefined ? keyed(selected, this._inspector(selected)) : nothing}
       <datalist id="entities">${this.entities.map((e) => html`<option value=${e}></option>`)}</datalist>
       <datalist id="runnable">
         ${this.entities
