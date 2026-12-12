@@ -76,14 +76,17 @@ export class ButtonPlusPanel extends LitElement {
               ? html`<p>No Button+ devices are set up.</p>`
               : html`<ul>
                   ${this._devices.map(
-                    (d) => html`<li
-                      class=${d.entry_id === this._selected ? "selected" : ""}
-                      @click=${() => this._select(d.entry_id)}
-                    >
+                    (d) => html`<li>
+                      <button
+                        class=${d.entry_id === this._selected ? "selected" : ""}
+                        aria-pressed=${d.entry_id === this._selected ? "true" : "false"}
+                        @click=${() => this._select(d.entry_id)}
+                      >
                       <strong>${d.title}</strong>
                       <span>${d.host}</span>
                       <span>${d.firmware ?? "firmware unknown"}</span>
                       <span class=${d.online ? "online" : "offline"}>${d.online ? "online" : "offline"}</span>
+                      </button>
                     </li>`,
                   )}
                 </ul>
@@ -116,14 +119,20 @@ export class ButtonPlusPanel extends LitElement {
       padding: 0;
       list-style: none;
     }
-    li {
+    li button {
       display: flex;
       gap: 16px;
+      width: 100%;
       padding: 8px;
-      cursor: pointer;
+      border: none;
       border-radius: 4px;
+      background: none;
+      color: inherit;
+      font: inherit;
+      text-align: left;
+      cursor: pointer;
     }
-    li.selected {
+    li button.selected {
       background: var(--secondary-background-color);
     }
     .online {
