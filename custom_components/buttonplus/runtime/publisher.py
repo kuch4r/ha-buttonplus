@@ -12,7 +12,7 @@ import logging
 from collections.abc import Awaitable, Callable, Mapping
 from collections.abc import Set as AbstractSet
 
-from ..core.output import diff
+from ..core.output import CLEAR, diff
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -34,7 +34,7 @@ class Publisher:
         self._sleep = sleep
         self._desired: dict[str, str] = {}
         self._volatile: frozenset[str] = frozenset()
-        self._sent: dict[str, str] = {}
+        self._sent: dict[str, str | None] = {}
         self._paused = True
         self._task: asyncio.Task[None] | None = None
         self._idle = asyncio.Event()
@@ -64,8 +64,9 @@ class Publisher:
         self._kick()
 
     def resync(self) -> None:
-        """Forget what was sent, so the whole desired output is published again."""
-        self._sent = {}  # a send in flight records into the old map
+        """Publish the whole desired output again, and clear every topic sent before that is no
+        longer desired."""
+        self._sent = dict.fromkeys(self._sent)  # a send in flight records into the old map
         self._kick()
 
     async def async_wait_idle(self) -> None:
@@ -88,7 +89,10 @@ class Publisher:
                 except Exception:  # any send error: keep `sent` accurate, retry on the next change
                     _LOGGER.warning("Publishing to %s failed; will retry on the next change", publish.topic)
                     return
-                sent[publish.topic] = publish.payload
+                if publish.payload == CLEAR and publish.topic not in self._desired:
+                    sent.pop(publish.topic, None)
+                else:
+                    sent[publish.topic] = publish.payload
                 await self._sleep(self._interval)
         finally:
             self._idle.set()
