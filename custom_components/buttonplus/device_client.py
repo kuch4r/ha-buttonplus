@@ -72,7 +72,7 @@ class DeviceClient:
         body = {key: value for key, value in config.items() if key != "info"}
         try:
             async with self._session.post(
-                f"http://{self.host}/configsave", json=body, timeout=TIMEOUT
+                f"http://{self.host}/configsave", json=body, timeout=TIMEOUT, allow_redirects=False
             ) as resp:
                 status = resp.status
         except (TimeoutError, ClientError) as err:
