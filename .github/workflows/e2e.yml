@@ -1,0 +1,26 @@
+name: E2E
+
+# HA + Mosquitto + fake device in Docker (e2e/). Nightly, by hand before a release,
+# and on PRs that change the smoke itself.
+on:
+  schedule:
+    - cron: "17 3 * * *"
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - "e2e/**"
+      - ".github/workflows/e2e.yml"
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+      - run: pip install aiohttp paho-mqtt
+      - run: e2e/run.sh
+        env:
+          PYTHON: python
