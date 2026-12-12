@@ -10,7 +10,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.util import dt as dt_util
 from pytest_homeassistant_custom_component.common import MockConfigEntry, async_fire_time_changed
 
-from custom_components.buttonplus.const import CONF_CONNECTORS, CONF_FIRMWARE, DOMAIN
+from custom_components.buttonplus.const import CONF_BROKER, CONF_CONNECTORS, CONF_FIRMWARE, DOMAIN
 from custom_components.buttonplus.device_client import CannotConnect
 from tests.common import load_device_config
 
@@ -36,6 +36,7 @@ def entry(hass: HomeAssistant) -> MockConfigEntry:
             "device_id": "btn_kitchen",
             CONF_CONNECTORS: config["info"]["connectors"],
             CONF_FIRMWARE: "3.1.8-V2",
+            CONF_BROKER: {"host": "192.0.2.62", "port": 1883, "username": "u", "password": "p"},
         },
     )
     entry.add_to_hass(hass)

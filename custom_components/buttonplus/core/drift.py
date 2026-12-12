@@ -9,6 +9,9 @@ from __future__ import annotations
 from typing import Any
 
 from .broker import OWNED_BROKER_ID
+from .compiler import compile_config
+from .layout import Layout
+from .settings import DeviceSettings
 
 _ITEM_IDS = {"buttons": "buttonid", "displayitems": "displayitemid"}
 
@@ -23,6 +26,13 @@ def owned_drift(expected: dict[str, Any], actual: dict[str, Any]) -> list[str]:
         drift += _items(section, id_key, expected.get(section) or [], actual[section])
     drift += _brokers(expected.get("brokers") or [], actual.get("brokers"))
     return drift
+
+
+def config_drift(
+    settings: DeviceSettings, layout: Layout, device_config: dict[str, Any], broker: dict[str, Any]
+) -> list[str]:
+    """Owned fields where the device no longer has `settings`, compiled onto its own config."""
+    return owned_drift(compile_config(settings, layout, device_config, broker), device_config)
 
 
 def _by_id(items: list[Any], id_key: str) -> dict[str, Any]:

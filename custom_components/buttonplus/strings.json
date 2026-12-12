@@ -56,5 +56,22 @@
     "progress": {
       "scan": "Asking every address of the local network whether it is a Button+ device. This takes up to a minute."
     }
+  },
+  "issues": {
+    "drift": {
+      "title": "{name}: config changed outside Home Assistant",
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "Push the settings to {name} again",
+            "description": "The device no longer has the settings Home Assistant applied. Push them again? Changes made in the device's own web interface to the parts Home Assistant manages (buttons, display items and its broker) are overwritten."
+          }
+        },
+        "abort": {
+          "apply_failed": "The device did not take the settings. Check that it is online and try again.",
+          "not_loaded": "The device is not set up in Home Assistant right now."
+        }
+      }
+    }
   }
 }

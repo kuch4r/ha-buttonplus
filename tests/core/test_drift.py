@@ -6,7 +6,7 @@ import pytest
 
 from custom_components.buttonplus.core.broker import OWNED_BROKER_ID
 from custom_components.buttonplus.core.compiler import compile_config
-from custom_components.buttonplus.core.drift import owned_drift
+from custom_components.buttonplus.core.drift import config_drift, owned_drift
 from custom_components.buttonplus.core.layout import parse_layout
 from custom_components.buttonplus.core.settings import default_settings
 from tests.common import load_device_config
@@ -77,3 +77,11 @@ def test_other_broker_fields_do_not_count() -> None:
     actual = {"info": REFERENCE["info"], **copy.deepcopy(expected)}
     actual["brokers"][1]["url"] = "mqtt://192.0.2.10/"
     assert owned_drift(expected, actual) == []
+
+
+def test_config_drift_is_empty_when_the_device_has_the_settings() -> None:
+    assert config_drift(default_settings(), parse_layout(REFERENCE["info"]), _read_back(), BROKER) == []
+
+
+def test_config_drift_names_what_the_device_lost() -> None:
+    assert config_drift(default_settings(), parse_layout(REFERENCE["info"]), REFERENCE, BROKER) != []

@@ -16,6 +16,7 @@ from homeassistant.helpers.event import async_track_point_in_time
 from homeassistant.util import dt as dt_util
 
 from ..const import CONF_DEVICE_ID
+from ..core.apply_state import Machine, State
 from ..core.render import render
 from ..core.topics import Topics
 from ..store import SettingsStore
@@ -44,6 +45,7 @@ class DisplayOutput:
             self._unsubs.append(await mqtt.async_subscribe(self._hass, topic, self._message))
         self._unsubs.append(self._runtime.async_add_listener(self._online_changed))
         self._unsubs.append(mqtt.async_subscribe_connection_status(self._hass, self._broker_changed))
+        self._unsubs.append(self.state.add_listener(self._state_changed))
         self.render()
 
     @callback
@@ -57,7 +59,9 @@ class DisplayOutput:
 
     @callback
     def render(self, _now: datetime | None = None) -> None:
-        self._timer = None
+        if self._timer:
+            self._timer()
+            self._timer = None
         if self._store.applied is None:
             return
         result = render(self._store.applied, self._runtime.layout, self.topics, dt_util.now())
@@ -81,3 +85,8 @@ class DisplayOutput:
     def _online_changed(self) -> None:
         if not self._runtime.online:
             self.sync.device_lost()
+
+    @callback
+    def _state_changed(self, old: Machine, new: Machine) -> None:
+        if old.state is State.VERIFYING and new.state is State.SYNCING:
+            self.render()  # the verified settings are now the applied ones
