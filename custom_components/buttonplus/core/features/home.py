@@ -41,6 +41,11 @@ class Home:
                 for i in config.indicators
                 if not i.label_entity and drawable(i.label)[1]  # an entity label replaces the text
             ]
+            + [
+                Problem("indicator_toggle_entity_missing", indicator_ref(i))
+                for i in config.indicators
+                if i.action.kind == "toggle" and not (i.action.entity or i.condition.entity)
+            ]
         )
 
     def requirements(self, config: HomeSettings) -> Requirements:

@@ -16,6 +16,7 @@ from .features.home import HOME, indicator_ref
 from .glyphs import charset, drawable
 from .layout import Layout
 from .navigation import HOME_PAGE, NAV_PAGE, Nav, nav_buttons, nav_buttons_present, nav_positions
+from .navigation import pages as page_order
 from .plan import ItemPlan, Problem
 from .requirements import Requirements
 from .settings import DeviceSettings, Indicator, Navigation
@@ -64,6 +65,12 @@ def validate(settings: DeviceSettings, layout: Layout) -> list[Problem]:
         Problem("indicator_on_navigation", f"{HOME.type}/{indicator_ref(i)}")
         for i in settings.home.indicators
         if i.button in used_by_nav
+    ]
+    order = page_order(settings)
+    problems += [
+        Problem("indicator_page_missing", f"{HOME.type}/{indicator_ref(i)}")
+        for i in settings.home.indicators
+        if i.action.kind == "page" and i.action.page not in order
     ]
     return problems
 
