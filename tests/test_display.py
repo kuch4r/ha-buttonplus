@@ -1,0 +1,101 @@
+"""End to end: the applied Home clock is published once the device is seen, then once per minute."""
+
+from datetime import datetime
+from unittest.mock import patch
+
+import pytest
+from homeassistant.core import HomeAssistant
+from homeassistant.util import dt as dt_util
+from pytest_homeassistant_custom_component.common import (
+    MockConfigEntry,
+    async_fire_mqtt_message,
+    async_fire_time_changed,
+)
+
+from custom_components.buttonplus.const import CONF_CONNECTORS, CONF_FIRMWARE, DOMAIN
+from custom_components.buttonplus.core.settings import default_settings
+from tests.common import load_device_config
+
+CLOCK = "buttonplus/btn_kitchen/displayitem/0/value/set"
+SENSOR = "buttonplus/btn_kitchen/sensor/sens1"
+START = datetime(2026, 12, 12, 7, 5, 42)
+
+
+@pytest.fixture
+async def entry(hass: HomeAssistant, hass_storage, mqtt_mock, freezer):
+    await hass.config.async_set_time_zone("UTC")
+    freezer.move_to(START.replace(tzinfo=dt_util.UTC))
+    config = load_device_config("reference_3.1.9-V2")
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        title="Kitchen",
+        unique_id="btn_918274",
+        data={
+            "host": "192.0.2.10",
+            "macid": "btn_918274",
+            "device_id": "btn_kitchen",
+            CONF_CONNECTORS: config["info"]["connectors"],
+            CONF_FIRMWARE: "3.1.9-V2",
+        },
+    )
+    entry.add_to_hass(hass)
+    settings = default_settings().to_dict()
+    hass_storage[f"buttonplus.settings.{entry.entry_id}"] = {
+        "version": 1,
+        "minor_version": 1,
+        "key": f"buttonplus.settings.{entry.entry_id}",
+        "data": {"draft": settings, "draft_generation": 1, "applied": settings, "applied_generation": 1},
+    }
+    with patch("custom_components.buttonplus.runtime.DeviceClient.get_config", return_value=config):
+        await hass.config_entries.async_setup(entry.entry_id)
+        await hass.async_block_till_done()
+        yield entry
+        await hass.config_entries.async_unload(entry.entry_id)
+
+
+def _clock_publishes(mqtt_mock) -> list:
+    return [c.args for c in mqtt_mock.async_publish.call_args_list if c.args[0] == CLOCK]
+
+
+async def _tick(hass: HomeAssistant, freezer, seconds: float) -> None:
+    freezer.tick(seconds)
+    async_fire_time_changed(hass)
+    await hass.async_block_till_done(wait_background_tasks=True)
+
+
+async def test_nothing_is_published_before_the_device_is_seen(hass: HomeAssistant, entry, mqtt_mock) -> None:
+    assert _clock_publishes(mqtt_mock) == []
+
+
+async def test_clock_is_published_when_the_device_is_seen(hass: HomeAssistant, entry, mqtt_mock) -> None:
+    async_fire_mqtt_message(hass, SENSOR, "21.486")
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert _clock_publishes(mqtt_mock) == [(CLOCK, "07:05", 0, True)]
+
+
+async def test_clock_is_published_once_per_minute(hass: HomeAssistant, entry, mqtt_mock, freezer) -> None:
+    async_fire_mqtt_message(hass, SENSOR, "21.486")
+    await hass.async_block_till_done(wait_background_tasks=True)
+    for _ in range(12):  # two minutes in 10 s steps, the device's sensors keep it alive
+        await _tick(hass, freezer, 10)
+        async_fire_mqtt_message(hass, SENSOR, "21.486")
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert [args[1] for args in _clock_publishes(mqtt_mock)] == ["07:05", "07:06", "07:07"]
+
+
+async def test_nothing_is_published_without_applied_settings(
+    hass: HomeAssistant, entry, mqtt_mock, hass_storage
+) -> None:
+    await hass.config_entries.async_unload(entry.entry_id)
+    hass_storage[f"buttonplus.settings.{entry.entry_id}"]["data"]["applied"] = None
+    hass_storage[f"buttonplus.settings.{entry.entry_id}"]["data"]["applied_generation"] = None
+    mqtt_mock.async_publish.reset_mock()
+    with patch(
+        "custom_components.buttonplus.runtime.DeviceClient.get_config",
+        return_value=load_device_config("reference_3.1.9-V2"),
+    ):
+        await hass.config_entries.async_setup(entry.entry_id)
+        await hass.async_block_till_done()
+    async_fire_mqtt_message(hass, SENSOR, "21.486")
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert _clock_publishes(mqtt_mock) == []

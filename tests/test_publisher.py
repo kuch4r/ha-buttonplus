@@ -131,3 +131,12 @@ async def test_resync_during_a_send_sends_that_topic_again(
     publisher.resume()
     await publisher.async_wait_idle()
     assert _topics(sent) == [("t/a", "1"), ("t/a", "1")]
+
+
+async def test_stop_ends_a_burst_in_progress(publisher: Publisher, sent: list, after_send: list) -> None:
+    publisher.update({"t/a": "1", "t/b": "2", "t/c": "3"})
+    publisher.resume()
+    after_send.append(publisher.stop)
+    await publisher.async_wait_idle()
+    assert _topics(sent) == [("t/a", "1")]
+    assert publisher.paused

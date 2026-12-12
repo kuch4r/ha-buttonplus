@@ -118,3 +118,11 @@ async def test_reboot_during_the_initial_sync_restarts_it(sync, device, desired,
     await _deliver(sync, device.reboot())
     assert device.shown == desired
     assert state.machine == Machine(State.LIVE)
+
+
+async def test_stop_ends_the_sync_and_its_publishing(sync, device, state) -> None:
+    sync.device_message()
+    sync.stop()
+    await sync.async_wait_idle()
+    assert device.received == []
+    assert state.machine.state is State.SYNCING

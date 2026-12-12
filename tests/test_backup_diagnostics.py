@@ -17,7 +17,7 @@ MACID = "btn_918274"
 
 
 @pytest.fixture
-async def entry(hass: HomeAssistant) -> MockConfigEntry:
+async def entry(hass: HomeAssistant, mqtt_mock) -> MockConfigEntry:
     config = load_device_config("reference_3.1.9-V2")
     config["brokers"][0]["password"] = "broker-secret"
     entry = MockConfigEntry(
@@ -39,10 +39,7 @@ async def entry(hass: HomeAssistant) -> MockConfigEntry:
         },
     )
     entry.add_to_hass(hass)
-    with (
-        patch("custom_components.buttonplus.mqtt.async_wait_for_mqtt_client", return_value=True),
-        patch("custom_components.buttonplus.runtime.DeviceClient.get_config", return_value=config),
-    ):
+    with patch("custom_components.buttonplus.runtime.DeviceClient.get_config", return_value=config):
         await hass.config_entries.async_setup(entry.entry_id)
         await hass.async_block_till_done()
     return entry
