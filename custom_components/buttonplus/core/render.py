@@ -8,7 +8,7 @@ clock), so the runtime schedules exactly one timer. Widgets that need HA inputs
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 
 from .compiler import slot_map
 from .layout import Layout
@@ -33,5 +33,11 @@ def render(settings: DeviceSettings, layout: Layout, topics: Topics, now: dateti
         if item is None or widget.source != "clock":
             continue
         desired[topics.item_value_set(item)] = now.strftime(widget.options.get("format", CLOCK_FORMAT))
-        next_wakeup = now.replace(second=0, microsecond=0) + timedelta(minutes=1)
+        next_wakeup = _next_minute(now)
     return Render(desired, next_wakeup)
+
+
+def _next_minute(now: datetime) -> datetime:
+    """In UTC, so a local hour repeated at a DST change is neither skipped nor in the past."""
+    utc = now.astimezone(UTC).replace(second=0, microsecond=0)
+    return utc + timedelta(minutes=1)
