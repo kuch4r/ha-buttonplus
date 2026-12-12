@@ -10,7 +10,7 @@ from homeassistant.config_entries import ConfigFlow, ConfigFlowResult
 from homeassistant.const import CONF_HOST, CONF_NAME, CONF_PASSWORD, CONF_PORT, CONF_USERNAME
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
-from .const import CONF_BROKER, CONF_DEVICE_ID, CONF_MACID, DOMAIN
+from .const import CONF_BROKER, CONF_CONNECTORS, CONF_DEVICE_ID, CONF_FIRMWARE, CONF_MACID, DOMAIN
 from .core.broker import broker_host, device_broker, unreachable_from_device
 from .core.layout import Layout, LayoutError, ModuleType, UnknownModuleError, parse_layout
 from .device_client import CannotConnect, DeviceClient, InvalidResponse, NotButtonPlus
@@ -167,6 +167,8 @@ class ButtonPlusConfigFlow(ConfigFlow, domain=DOMAIN):
                         CONF_HOST: self._host,
                         CONF_MACID: info["macid"],
                         CONF_DEVICE_ID: info.get("id", ""),
+                        CONF_CONNECTORS: info["connectors"],
+                        CONF_FIRMWARE: info.get("firmware", ""),
                         CONF_BROKER: broker,
                     },
                 )

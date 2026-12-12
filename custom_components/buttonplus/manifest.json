@@ -6,6 +6,7 @@
   ],
   "config_flow": true,
   "dependencies": [
+    "mqtt",
     "network"
   ],
   "documentation": "https://github.com/kuch4r/ha-buttonplus",

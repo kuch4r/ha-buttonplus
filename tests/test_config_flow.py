@@ -9,7 +9,14 @@ from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType, InvalidData
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
-from custom_components.buttonplus.const import CONF_BROKER, CONF_DEVICE_ID, CONF_MACID, DOMAIN
+from custom_components.buttonplus.const import (
+    CONF_BROKER,
+    CONF_CONNECTORS,
+    CONF_DEVICE_ID,
+    CONF_FIRMWARE,
+    CONF_MACID,
+    DOMAIN,
+)
 from custom_components.buttonplus.device_client import CannotConnect, InvalidResponse, NotButtonPlus
 from tests.common import load_device_config
 
@@ -47,6 +54,8 @@ async def test_manual_host_creates_entry(hass: HomeAssistant) -> None:
         "host": HOST,
         CONF_MACID: "btn_918274",
         CONF_DEVICE_ID: "btn_kitchen",
+        CONF_CONNECTORS: load_device_config("reference_3.1.9-V2")["info"]["connectors"],
+        CONF_FIRMWARE: "3.1.9-V2",
         CONF_BROKER: BROKER,
     }
     assert result["result"].unique_id == "btn_918274"
@@ -119,6 +128,14 @@ async def test_broker_prefilled_from_device(hass: HomeAssistant) -> None:
     assert _defaults(result) == {"host": "192.0.2.62", "port": 1883, "username": "REDACTED"}
 
 
+@pytest.fixture
+def mqtt_not_started():
+    """Only the MQTT entry's data matters here; do not let the mqtt integration connect."""
+    with patch("homeassistant.components.mqtt.async_setup_entry", return_value=True):
+        yield
+
+
+@pytest.mark.usefixtures("mqtt_not_started")
 async def test_broker_prefilled_from_ha_mqtt_when_device_has_none(hass: HomeAssistant) -> None:
     MockConfigEntry(
         domain="mqtt", data={"broker": "192.0.2.70", "port": 1884, "username": "ha", "password": "x"}
@@ -129,6 +146,7 @@ async def test_broker_prefilled_from_ha_mqtt_when_device_has_none(hass: HomeAssi
     assert _defaults(result) == {"host": "192.0.2.70", "port": 1884, "username": "ha"}
 
 
+@pytest.mark.usefixtures("mqtt_not_started")
 async def test_ha_internal_broker_name_is_not_prefilled(hass: HomeAssistant) -> None:
     MockConfigEntry(domain="mqtt", data={"broker": "core-mosquitto", "port": 1883}).add_to_hass(hass)
     config = load_device_config("reference_3.1.9-V2")
