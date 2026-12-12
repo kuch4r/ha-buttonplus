@@ -211,3 +211,31 @@ async def test_every_press_is_signalled(hass: HomeAssistant, entry, mqtt_mock) -
     _press(hass, "5-1", "release")
     await hass.async_block_till_done()
     assert received == [("4-0", Press.CLICK), ("5-1", Press.RELEASE)]
+
+
+async def test_inactivity_returns_home(hass: HomeAssistant, entry, mqtt_mock, freezer) -> None:
+    await _seen(hass, entry, mqtt_mock)
+    _press(hass, "5-2", "release")  # proves page 2 is showing
+    await hass.async_block_till_done()
+    await _tick(hass, freezer, 29)
+    assert _page_sets(mqtt_mock) == []
+    await _tick(hass, freezer, 2)
+    assert _page_sets(mqtt_mock) == [(PAGE_SET, "1", 0, False)]
+
+
+async def test_a_press_restarts_the_inactivity_timer(hass: HomeAssistant, entry, mqtt_mock, freezer) -> None:
+    await _seen(hass, entry, mqtt_mock)
+    _press(hass, "5-2", "release")
+    await _tick(hass, freezer, 20)
+    _press(hass, "5-2", "release")
+    await _tick(hass, freezer, 20)
+    assert _page_sets(mqtt_mock) == []
+    await _tick(hass, freezer, 11)
+    assert _page_sets(mqtt_mock) == [(PAGE_SET, "1", 0, False)]
+
+
+async def test_home_stays_home(hass: HomeAssistant, entry, mqtt_mock, freezer) -> None:
+    await _seen(hass, entry, mqtt_mock)
+    _press(hass, "5-1", "release")
+    await _tick(hass, freezer, 31)
+    assert _page_sets(mqtt_mock) == []
