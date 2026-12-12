@@ -54,7 +54,8 @@ export function ledStyle(button: PreviewButton | undefined): Record<string, stri
  * Draws the device as the page model describes it: modules top to bottom, screen items, button faces.
  * With `editable`, Home widgets can be dragged and resized from their right edge; on release a
  * `widget-changed` event carries the snapped geometry. A click without movement, Enter or Space
- * sends `widget-selected` with the widget's id; `selected` outlines that widget.
+ * sends `widget-selected` with the widget's id; `selected` outlines that widget. Likewise a button
+ * sends `button-selected` with its position, and `selectedButton` outlines it.
  */
 export class BpDevicePreview extends LitElement {
   static properties = {
@@ -62,6 +63,7 @@ export class BpDevicePreview extends LitElement {
     page: { type: Number },
     editable: { type: Boolean },
     selected: { attribute: false },
+    selectedButton: { attribute: false },
     _drag: { state: true },
   };
 
@@ -69,6 +71,7 @@ export class BpDevicePreview extends LitElement {
   declare page: number;
   declare editable: boolean;
   declare selected?: string;
+  declare selectedButton?: number;
   declare _drag?: Drag;
 
   constructor() {
@@ -125,6 +128,18 @@ export class BpDevicePreview extends LitElement {
   private _select(slot: string): void {
     const detail = { id: widgetId(slot)! };
     this.dispatchEvent(new CustomEvent("widget-selected", { detail, bubbles: true, composed: true }));
+  }
+
+  private _selectButton(position: number): void {
+    const detail = { position };
+    this.dispatchEvent(new CustomEvent("button-selected", { detail, bubbles: true, composed: true }));
+  }
+
+  private _buttonKey(e: KeyboardEvent, position: number): void {
+    if ((e.key === "Enter" || e.key === " ") && !e.altKey && !e.ctrlKey && !e.metaKey) {
+      e.preventDefault();
+      this._selectButton(position);
+    }
   }
 
   private _onCancel = (): void => this._stop();
@@ -198,9 +213,21 @@ export class BpDevicePreview extends LitElement {
     </div>`;
   }
 
-  private _button(button: PreviewButton | undefined, side: "left" | "right") {
+  /** `position` is the slot's place on the layout, so a button with nothing on it can be picked too. */
+  private _button(button: PreviewButton | undefined, side: "left" | "right", position: number) {
     const leds = ledStyle(button);
-    return html`<div class="button ${side}" data-buttonid=${button?.buttonid ?? nothing} style=${styleMap(leds)}>
+    const selectable = this.editable;
+    const selected = selectable && this.selectedButton === position;
+    return html`<div
+      class="button ${side}${selectable ? " selectable" : ""}${selected ? " selected" : ""}"
+      data-buttonid=${button?.buttonid ?? nothing}
+      style=${styleMap(leds)}
+      tabindex=${selectable ? "0" : nothing}
+      role=${selectable ? "button" : nothing}
+      aria-label=${selectable ? `Button ${position}` : nothing}
+      @click=${selectable ? () => this._selectButton(position) : nothing}
+      @keydown=${selectable ? (e: KeyboardEvent) => this._buttonKey(e, position) : nothing}
+    >
       ${button?.toplabel ? html`<span class="toplabel">${button.toplabel}</span>` : nothing}
       ${button?.svg ? html`<img alt="" src=${svgSrc(button.svg)} />` : nothing}
       ${button?.label ? html`<span class="label">${button.label}</span>` : nothing}
@@ -216,7 +243,11 @@ export class BpDevicePreview extends LitElement {
           ? html`<div class="unknown">Unknown module</div>`
           : nothing;
     return html`<div class="row ${row.module}" data-connector=${row.connector}>
-      ${this._button(row.left, "left")}${middle}${this._button(row.right, "right")}
+      ${this._button(row.left, "left", 2 * row.connector - 1)}${middle}${this._button(
+        row.right,
+        "right",
+        2 * row.connector,
+      )}
     </div>`;
   }
 
@@ -255,6 +286,12 @@ export class BpDevicePreview extends LitElement {
       color: #fff;
       font-size: 12px;
       overflow: hidden;
+    }
+    .button.selectable {
+      cursor: pointer;
+    }
+    .button.selected {
+      outline: 2px solid var(--primary-color, #03a9f4);
     }
     .display .button {
       flex: 0 0 48px;

@@ -23,7 +23,7 @@ const settings: Settings = {
         options: { entity: "sensor.t", unit: "°C", round: 1 },
       },
     ],
-    indicators: [{ button: 5 }],
+    indicators: [{ button: 5 }] as never[],
   },
 };
 
@@ -86,6 +86,24 @@ it("edits the selected widget's geometry as numbers", async () => {
   expect(temp().width).toBe(45);
   change("align", "right");
   expect(temp().align).toBe("right");
+});
+
+it("keeps a geometry field as typed when an unrelated update rerenders it", async () => {
+  const { el, field } = await mount("temp");
+  field("x")!.value = "2";
+  el.entities = [...el.entities, "light.new"];
+  await el.updateComplete;
+  expect(field("x")!.value).toBe("2");
+});
+
+it("drops an unfinished edit when another widget is selected", async () => {
+  const { el, field } = await mount("temp");
+  const typed = field("width")!;
+  typed.value = "70";
+  el.selected = "clock";
+  await el.updateComplete;
+  expect(typed.isConnected).toBe(false);
+  expect(field("width")!.value).toBe(String(settings.home!.widgets[0].width));
 });
 
 it("edits entity options; emptied options are removed", async () => {

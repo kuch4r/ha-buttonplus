@@ -152,3 +152,20 @@ it("selects a widget on a click without movement, or with Enter", async () => {
   await el.updateComplete;
   expect(root.querySelector(".item.editable")!.classList.contains("selected")).toBe(true);
 });
+
+it("selects any button of the layout, also one with nothing on it, when editable", async () => {
+  const { el, root } = await mountEditable();
+  const picked: number[] = [];
+  el.addEventListener("button-selected", (e) => picked.push((e as CustomEvent<{ position: number }>).detail.position));
+  const buttons = [...root.querySelectorAll<HTMLElement>(".button.selectable")];
+  expect(buttons).toHaveLength(6);
+  buttons[0].click();
+  buttons[5].dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+  expect(picked).toEqual([3, 8]);
+  el.selectedButton = 8;
+  await el.updateComplete;
+  expect(root.querySelector(".button.selected")).toBe(root.querySelectorAll(".button")[5]);
+  el.editable = false;
+  await el.updateComplete;
+  expect(root.querySelector(".button.selectable, .button.selected")).toBeNull();
+});

@@ -1,6 +1,7 @@
 import { LitElement, css, html, nothing } from "lit";
 import "./bp-device-preview";
 import type { WidgetGeometry } from "./bp-device-preview";
+import "./bp-buttons-tab";
 import "./bp-general-tab";
 import "./bp-home-tab";
 import {
@@ -15,6 +16,7 @@ import {
 } from "./api";
 import { buttonPositions, problemText, statusSummary } from "./general";
 import { withDraftGeometry } from "./home-geometry";
+import { navPositions } from "./indicators";
 import type { DeviceStatus, HomeAssistant, PageModel, Problem, Settings } from "./types";
 
 /** One device: status banner, General settings with Apply, and the live preview. */
@@ -32,6 +34,7 @@ export class BpDeviceEditor extends LitElement {
     _dirty: { state: true },
     _applying: { state: true },
     _selected: { state: true },
+    _button: { state: true },
   };
 
   declare hass: HomeAssistant;
@@ -46,6 +49,7 @@ export class BpDeviceEditor extends LitElement {
   declare _dirty: boolean;
   declare _applying: boolean;
   declare _selected?: string;
+  declare _button?: number;
   private _revision = 0;
   private _validation = 0;
   private _unsubscribe?: Promise<() => void>;
@@ -110,6 +114,10 @@ export class BpDeviceEditor extends LitElement {
 
   private _select(e: CustomEvent<{ id: string }>): void {
     this._selected = e.detail.id;
+  }
+
+  private _selectButton(e: CustomEvent<{ position: number }>): void {
+    this._button = e.detail.position;
   }
 
   private async _update(settings: Settings): Promise<void> {
@@ -183,13 +191,15 @@ export class BpDeviceEditor extends LitElement {
 
   render() {
     const blocked = this._applying || !!this._invalid || this._problems.length > 0;
+    const connectors = this._model?.connectors ?? [];
+    const entities = Object.keys(this.hass.states ?? {});
     return html`
       ${this._banner()}
       <div class="layout">
         <section>
           <bp-general-tab
             .settings=${this._settings}
-            .buttons=${this._model ? buttonPositions(this._model.connectors) : []}
+            .buttons=${buttonPositions(connectors)}
             ?disabled=${this._applying}
             @settings-changed=${this._changed}
           ></bp-general-tab>
@@ -197,11 +207,23 @@ export class BpDeviceEditor extends LitElement {
             ? html`<bp-home-tab
                 .settings=${this._settings}
                 .selected=${this._selected}
-                .entities=${Object.keys(this.hass.states ?? {})}
+                .entities=${entities}
                 ?disabled=${this._applying}
                 @settings-changed=${this._changed}
                 @widget-selected=${this._select}
               ></bp-home-tab>`
+            : nothing}
+          ${this._settings?.home
+            ? html`<bp-buttons-tab
+                .settings=${this._settings}
+                .buttons=${buttonPositions(connectors)}
+                .navigation=${navPositions(connectors, this._settings.general.navigation)}
+                .selected=${this._button}
+                .entities=${entities}
+                ?disabled=${this._applying}
+                @settings-changed=${this._changed}
+                @button-selected=${this._selectButton}
+              ></bp-buttons-tab>`
             : nothing}
           <button class="apply" ?disabled=${!this._settings || blocked} @click=${this._apply}>
             ${this._applying ? "Applying…" : this._dirty ? "Apply" : "Apply again"}
@@ -211,8 +233,10 @@ export class BpDeviceEditor extends LitElement {
           .model=${this._previewModel()}
           ?editable=${!!this._settings?.home && !this._applying}
           .selected=${this._selected}
+          .selectedButton=${this._button}
           @widget-changed=${this._widgetChanged}
           @widget-selected=${this._select}
+          @button-selected=${this._selectButton}
         ></bp-device-preview>
       </div>
     `;

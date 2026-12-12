@@ -4,6 +4,7 @@ import reference from "../tests/fixtures/preview/reference_3.1.9-V2.json";
 import defaults from "../tests/fixtures/settings/default.json";
 import "./bp-device-editor";
 import type { BpDeviceEditor } from "./bp-device-editor";
+import type { BpButtonsTab } from "./bp-buttons-tab";
 import type { BpDevicePreview } from "./bp-device-preview";
 import type { BpGeneralTab } from "./bp-general-tab";
 import type { BpHomeTab } from "./bp-home-tab";
@@ -207,4 +208,21 @@ it("edits a widget picked in the preview in the Home inspector", async () => {
   await settle(el);
   const validated = calls.filter((c) => c.type === "buttonplus/settings/validate").at(-1)!;
   expect((validated.settings as Settings).home!.widgets[0]).toMatchObject({ id: "clock", fontsize: 4 });
+});
+
+it("adds an indicator to a button picked in the preview", async () => {
+  const { hass, calls } = fakeHass();
+  const { el, root } = await mount(hass);
+  const preview = root.querySelector("bp-device-preview") as BpDevicePreview;
+  const buttons = root.querySelector("bp-buttons-tab") as BpButtonsTab;
+  expect(buttons.buttons).toEqual([3, 4, 5, 6, 7, 8]);
+  expect(buttons.navigation).toEqual([3, 4]);
+  preview.dispatchEvent(new CustomEvent("button-selected", { detail: { position: 5 }, bubbles: true, composed: true }));
+  await settle(el);
+  expect(buttons.selected).toBe(5);
+  expect(preview.selectedButton).toBe(5);
+  buttons.shadowRoot!.querySelector<HTMLButtonElement>("button.add")!.click();
+  await settle(el);
+  const validated = calls.filter((c) => c.type === "buttonplus/settings/validate").at(-1)!;
+  expect((validated.settings as Settings).home!.indicators).toMatchObject([{ button: 5, condition: { kind: "on" } }]);
 });
