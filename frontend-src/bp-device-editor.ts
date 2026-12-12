@@ -2,6 +2,7 @@ import { LitElement, css, html, nothing } from "lit";
 import "./bp-device-preview";
 import type { WidgetGeometry } from "./bp-device-preview";
 import "./bp-general-tab";
+import "./bp-home-tab";
 import {
   applySettings,
   errorCode,
@@ -30,6 +31,7 @@ export class BpDeviceEditor extends LitElement {
     _stale: { state: true },
     _dirty: { state: true },
     _applying: { state: true },
+    _selected: { state: true },
   };
 
   declare hass: HomeAssistant;
@@ -43,6 +45,7 @@ export class BpDeviceEditor extends LitElement {
   declare _stale: boolean;
   declare _dirty: boolean;
   declare _applying: boolean;
+  declare _selected?: string;
   private _revision = 0;
   private _validation = 0;
   private _unsubscribe?: Promise<() => void>;
@@ -103,6 +106,10 @@ export class BpDeviceEditor extends LitElement {
     const { id, x, y, width } = e.detail;
     const widgets = settings.home.widgets.map((w) => (w.id === id ? { ...w, x, y, width } : w));
     return this._update({ ...settings, home: { ...settings.home, widgets } });
+  }
+
+  private _select(e: CustomEvent<{ id: string }>): void {
+    this._selected = e.detail.id;
   }
 
   private async _update(settings: Settings): Promise<void> {
@@ -186,6 +193,16 @@ export class BpDeviceEditor extends LitElement {
             ?disabled=${this._applying}
             @settings-changed=${this._changed}
           ></bp-general-tab>
+          ${this._settings?.home
+            ? html`<bp-home-tab
+                .settings=${this._settings}
+                .selected=${this._selected}
+                .entities=${Object.keys(this.hass.states ?? {})}
+                ?disabled=${this._applying}
+                @settings-changed=${this._changed}
+                @widget-selected=${this._select}
+              ></bp-home-tab>`
+            : nothing}
           <button class="apply" ?disabled=${!this._settings || blocked} @click=${this._apply}>
             ${this._applying ? "Applying…" : this._dirty ? "Apply" : "Apply again"}
           </button>
@@ -193,7 +210,9 @@ export class BpDeviceEditor extends LitElement {
         <bp-device-preview
           .model=${this._previewModel()}
           ?editable=${!!this._settings?.home && !this._applying}
+          .selected=${this._selected}
           @widget-changed=${this._widgetChanged}
+          @widget-selected=${this._select}
         ></bp-device-preview>
       </div>
     `;

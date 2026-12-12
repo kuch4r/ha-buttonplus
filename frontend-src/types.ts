@@ -1,6 +1,7 @@
 import type { HomeWidget } from "./home-geometry";
 
 export interface HomeAssistant {
+  states?: Record<string, unknown>;
   callWS<T>(msg: Record<string, unknown>): Promise<T>;
   connection: {
     subscribeMessage<T>(callback: (event: T) => void, msg: Record<string, unknown>): Promise<() => void>;

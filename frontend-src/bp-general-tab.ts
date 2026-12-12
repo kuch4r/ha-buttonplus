@@ -1,4 +1,5 @@
 import { LitElement, css, html } from "lit";
+import { num, str } from "./form";
 import { navigationWith, withBrightness, withGeneral } from "./general";
 import type { Brightness, BrightnessMode, Navigation, Settings } from "./types";
 
@@ -7,13 +8,6 @@ const MODES: [BrightnessMode, string][] = [
   ["sun", "Sun elevation"],
   ["time", "Fixed times"],
 ];
-
-/** Empty or not a number stays NaN, which the backend refuses with a message. */
-const num = (e: Event): number => {
-  const value = (e.target as HTMLInputElement).value;
-  return value === "" ? NaN : Number(value);
-};
-const str = (e: Event): string => (e.target as HTMLInputElement).value;
 
 /** General settings form. Emits `settings-changed` with the whole new settings object. */
 export class BpGeneralTab extends LitElement {

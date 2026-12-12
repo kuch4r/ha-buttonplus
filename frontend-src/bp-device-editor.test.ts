@@ -6,6 +6,7 @@ import "./bp-device-editor";
 import type { BpDeviceEditor } from "./bp-device-editor";
 import type { BpDevicePreview } from "./bp-device-preview";
 import type { BpGeneralTab } from "./bp-general-tab";
+import type { BpHomeTab } from "./bp-home-tab";
 import type { DeviceStatus, HomeAssistant, Settings } from "./types";
 
 const live: DeviceStatus = {
@@ -188,4 +189,22 @@ it("follows another panel's saved widget move while this draft is untouched", as
   await settle(el);
   const preview = root.querySelector("bp-device-preview") as BpDevicePreview;
   expect(preview.model!.items[0]).toMatchObject({ y: 30 });
+});
+
+it("edits a widget picked in the preview in the Home inspector", async () => {
+  const { hass, calls } = fakeHass();
+  const { el, root } = await mount(hass);
+  const preview = root.querySelector("bp-device-preview") as BpDevicePreview;
+  const home = root.querySelector("bp-home-tab") as BpHomeTab;
+  expect(home.selected).toBeUndefined();
+  preview.dispatchEvent(new CustomEvent("widget-selected", { detail: { id: "clock" }, bubbles: true, composed: true }));
+  await settle(el);
+  expect(home.selected).toBe("clock");
+  expect(preview.selected).toBe("clock");
+  const fontsize = home.shadowRoot!.querySelector<HTMLInputElement>('[name="fontsize"]')!;
+  fontsize.value = "4";
+  fontsize.dispatchEvent(new Event("change"));
+  await settle(el);
+  const validated = calls.filter((c) => c.type === "buttonplus/settings/validate").at(-1)!;
+  expect((validated.settings as Settings).home!.widgets[0]).toMatchObject({ id: "clock", fontsize: 4 });
 });

@@ -138,3 +138,17 @@ it("moves and resizes a focused widget with the arrow keys", async () => {
     { id: "clock", x: 0, y: 0, width: 95 },
   ]);
 });
+
+it("selects a widget on a click without movement, or with Enter", async () => {
+  const { el, root, drag } = await mountEditable();
+  const selected: string[] = [];
+  el.addEventListener("widget-selected", (e) => selected.push((e as CustomEvent<{ id: string }>).detail.id));
+  const item = root.querySelector(".item.editable")!;
+  await drag(item, [100, 10], [101, 11]);
+  item.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+  expect(selected).toEqual(["clock", "clock"]);
+  expect(item.classList.contains("selected")).toBe(false);
+  el.selected = "clock";
+  await el.updateComplete;
+  expect(root.querySelector(".item.editable")!.classList.contains("selected")).toBe(true);
+});

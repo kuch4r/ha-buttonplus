@@ -53,19 +53,22 @@ export function ledStyle(button: PreviewButton | undefined): Record<string, stri
 /**
  * Draws the device as the page model describes it: modules top to bottom, screen items, button faces.
  * With `editable`, Home widgets can be dragged and resized from their right edge; on release a
- * `widget-changed` event carries the snapped geometry.
+ * `widget-changed` event carries the snapped geometry. A click without movement, Enter or Space
+ * sends `widget-selected` with the widget's id; `selected` outlines that widget.
  */
 export class BpDevicePreview extends LitElement {
   static properties = {
     model: { attribute: false },
     page: { type: Number },
     editable: { type: Boolean },
+    selected: { attribute: false },
     _drag: { state: true },
   };
 
   declare model?: PageModel;
   declare page: number;
   declare editable: boolean;
+  declare selected?: string;
   declare _drag?: Drag;
 
   constructor() {
@@ -112,14 +115,27 @@ export class BpDevicePreview extends LitElement {
     this._stop();
     if (!drag) return;
     const { origin, box } = drag;
-    if (box.x === origin.x && box.y === origin.y && box.width === origin.width) return;
+    if (box.x === origin.x && box.y === origin.y && box.width === origin.width) {
+      this._select(drag.slot);
+      return;
+    }
     this._changedTo(drag.slot, box);
   };
+
+  private _select(slot: string): void {
+    const detail = { id: widgetId(slot)! };
+    this.dispatchEvent(new CustomEvent("widget-selected", { detail, bubbles: true, composed: true }));
+  }
 
   private _onCancel = (): void => this._stop();
 
   /** Arrow keys move a focused widget by one step; with Shift, left/right resize it. */
   private _key(e: KeyboardEvent, item: PreviewItem): void {
+    if ((e.key === "Enter" || e.key === " ") && !e.altKey && !e.ctrlKey && !e.metaKey) {
+      e.preventDefault();
+      this._select(item.slot);
+      return;
+    }
     const [dx, dy] = ARROWS[e.key] ?? [];
     if (dx === undefined || dy === undefined || e.altKey || e.ctrlKey || e.metaKey) return;
     e.preventDefault();
@@ -161,6 +177,7 @@ export class BpDevicePreview extends LitElement {
       editable ? "editable" : "",
       clashes.has(item.slot) || (editable && overflows(item)) ? "clash" : "",
       this._drag?.slot === item.slot ? "dragging" : "",
+      editable && this.selected === widgetId(item.slot) ? "selected" : "",
     ].filter(Boolean);
     return html`<div
       class=${classes.join(" ")}
@@ -168,7 +185,9 @@ export class BpDevicePreview extends LitElement {
       style=${styleMap(style)}
       tabindex=${editable ? "0" : nothing}
       role=${editable ? "button" : nothing}
-      aria-label=${editable ? `Widget ${widgetId(item.slot)}: arrows move, Shift+left/right resize` : nothing}
+      aria-label=${editable
+        ? `Widget ${widgetId(item.slot)}: Enter selects, arrows move, Shift+left/right resize`
+        : nothing}
       @pointerdown=${editable ? (e: PointerEvent) => this._start(e, item, "move") : nothing}
       @keydown=${editable ? (e: KeyboardEvent) => this._key(e, item) : nothing}
     >
@@ -269,6 +288,9 @@ export class BpDevicePreview extends LitElement {
       outline-offset: -1px;
       touch-action: none;
       user-select: none;
+    }
+    .item.selected {
+      outline: 2px solid var(--primary-color, #03a9f4);
     }
     .item.dragging {
       outline-style: solid;
