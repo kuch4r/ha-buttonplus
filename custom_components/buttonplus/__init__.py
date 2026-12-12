@@ -44,7 +44,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: ButtonPlusConfigEntry) -
     await store.async_load()
     runtime.display = DisplayOutput(hass, entry, runtime, store)
     state = runtime.display.state
-    runtime.applier = Applier(runtime.client, store, entry.data[CONF_BROKER], state=state)
+    runtime.applier = Applier(
+        runtime.client, store, entry.data[CONF_BROKER], state=state, macid=entry.data[CONF_MACID]
+    )
     drift = DriftWatcher(hass, entry, store, state)
     entry.async_on_unload(drift.unsub)
     entry.async_on_unload(runtime.async_add_config_listener(drift.check))
