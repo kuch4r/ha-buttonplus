@@ -1,6 +1,7 @@
 """Rendering is pure: settings + layout + `now` -> desired topics and the next time to render."""
 
 from datetime import UTC, datetime, timedelta
+from zoneinfo import ZoneInfo
 
 from custom_components.buttonplus.core.layout import parse_layout
 from custom_components.buttonplus.core.render import render
@@ -71,3 +72,19 @@ def test_no_display_no_output() -> None:
     result = render(default_settings(), no_display, TOPICS, NOW)
     assert result.desired == {}
     assert result.next_wakeup is None
+
+
+DUBLIN = ZoneInfo("Europe/Dublin")  # 2026-10-25: 02:00 IST falls back to 01:00 GMT
+
+
+def test_next_render_follows_the_repeated_hour_at_fall_back() -> None:
+    first_0159 = datetime(2026, 10, 25, 1, 59, 30, tzinfo=DUBLIN)
+    result = render(default_settings(), LAYOUT, TOPICS, first_0159)
+    assert result.next_wakeup == datetime(2026, 10, 25, 1, 0, tzinfo=UTC)
+
+
+def test_next_render_is_in_the_future_during_the_repeated_hour() -> None:
+    second_0130 = datetime(2026, 10, 25, 1, 30, 30, tzinfo=DUBLIN, fold=1)
+    result = render(default_settings(), LAYOUT, TOPICS, second_0130)
+    assert result.next_wakeup == datetime(2026, 10, 25, 1, 31, tzinfo=UTC)
+    assert result.desired == {TOPICS.item_value_set("0"): "01:30"}
