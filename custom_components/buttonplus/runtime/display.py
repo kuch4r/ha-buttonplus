@@ -87,6 +87,8 @@ class DisplayOutput:
         if self._store.applied is None:
             return
         now = dt_util.now()
+        if self._manual and now >= self._manual[1]:
+            self._manual = None
         result = render(self._store.applied, self._runtime.layout, self.topics, now)
         desired = dict(result.desired)
         bright = level(
@@ -104,7 +106,7 @@ class DisplayOutput:
                 listener()
         if bright.value is not None:
             desired[self.topics.brightness_set] = str(bright.value)
-            if bright.value:
+            if bright.value and self._manual is None:  # a held level must not bias the automatic one
                 self._level = bright.value
         self.publisher.update(desired, result.volatile)
         wakeups = [w for w in (result.next_wakeup, bright.next_wakeup) if w is not None]

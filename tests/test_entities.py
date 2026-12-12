@@ -7,7 +7,7 @@ from homeassistant.const import STATE_UNKNOWN
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import entity_registry as er
-from pytest_homeassistant_custom_component.common import async_fire_mqtt_message
+from pytest_homeassistant_custom_component.common import async_fire_mqtt_message, async_fire_time_changed
 
 from custom_components.buttonplus.core.apply_state import Event
 from tests.common import load_device_config
@@ -143,3 +143,20 @@ async def test_brightness_cannot_be_set_while_detached(hass: HomeAssistant, entr
         await hass.services.async_call(
             "number", "set_value", {"entity_id": NUMBER, "value": 30}, blocking=True
         )
+
+
+async def test_automatic_brightness_resumes_after_the_hold(
+    hass: HomeAssistant,
+    entry,  # noqa: F811
+    mqtt_mock,
+    freezer,
+) -> None:
+    await _seen(hass, entry, mqtt_mock)
+    async_fire_mqtt_message(hass, LIGHT, "50")
+    await _settle(hass, entry)
+    await hass.services.async_call("number", "set_value", {"entity_id": NUMBER, "value": 52}, blocking=True)
+    await _settle(hass, entry)
+    freezer.move_to("2026-12-12 22:00:01+00:00")  # the next night start ends the hold
+    async_fire_time_changed(hass)
+    await _settle(hass, entry)
+    assert hass.states.get(NUMBER).state == "55"
