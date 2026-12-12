@@ -20,7 +20,7 @@ OWNED_SECTIONS = ("buttons", "displayitems")  # brokers: one owned entry, see ow
 MAX_DISPLAY_ITEMS = 20
 # Only align 1 (centre) is in a real config so far; 0/2 for left/right is an assumption.
 _ALIGN = {"left": 0, "center": 1, "right": 2}
-_CHEVRON = {Nav.PREVIOUS: "M19,4 11,12 19,20", Nav.NEXT: "M11,4 19,12 11,20"}
+_CHEVRON = {Nav.PREVIOUS: "19,4 11,12 19,20", Nav.NEXT: "11,4 19,12 11,20"}
 
 
 @dataclass(frozen=True)
