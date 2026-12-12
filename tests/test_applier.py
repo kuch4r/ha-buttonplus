@@ -83,6 +83,16 @@ async def test_unreachable_device_fails_without_pushing(applier, device, store) 
     assert store.applied is None
 
 
+async def test_another_device_at_the_address_is_not_written(device, store) -> None:
+    async with ClientSession() as session:
+        client = DeviceClient(session, device.host)
+        applier = Applier(client, store, BROKER, machine=LIVE, macid="btn_other", verify_timeout=0.5)
+        with pytest.raises(ApplyError):
+            await applier.async_apply()
+    assert device.saves == []
+    assert store.applied is None
+
+
 async def test_offline_device_is_not_applied(applier, device, store) -> None:
     applier.machine = Machine(State.OFFLINE)
     with pytest.raises(ApplyError):

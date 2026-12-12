@@ -37,12 +37,14 @@ class Applier:
         broker: dict[str, Any],
         *,
         machine: Machine,
+        macid: str | None = None,
         verify_timeout: float = VERIFY_TIMEOUT,
         poll_interval: float = POLL_INTERVAL,
     ) -> None:
         self._client = client
         self._store = store
         self._broker = broker
+        self._macid = macid
         self.machine = machine
         self._verify_timeout = verify_timeout
         self._poll_interval = poll_interval
@@ -58,6 +60,8 @@ class Applier:
             settings, generation = self._store.draft, self._store.draft_generation
             try:
                 device_config = await self._client.get_config()
+                if self._macid is not None and device_config["info"].get("macid") != self._macid:
+                    raise DeviceError(f"Another device answers at this address, not {self._macid}")
                 layout = parse_layout(device_config["info"])
                 compiled = compile_config(settings, layout, device_config, self._broker)
                 await self._client.save_config(compiled)
