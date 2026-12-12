@@ -28,11 +28,14 @@ class DeviceSync:
         *,
         silence: float = SILENCE,
         clock: Callable[[], float] = time.monotonic,
+        on_resync: Callable[[], None] = lambda: None,
     ) -> None:
+        """`on_resync` runs whenever a full publish starts, i.e. the device may have lost state."""
         self._state = state
         self._publisher = publisher
         self._silence = silence
         self._clock = clock
+        self._on_resync = on_resync
         self._last_seen: float | None = None
         self._task: asyncio.Task[None] | None = None
         state.add_listener(self._on_change)
@@ -84,6 +87,7 @@ class DeviceSync:
         if self._task and not self._task.done():
             self._task.cancel()
         self._publisher.resync()
+        self._on_resync()
         self._task = asyncio.get_running_loop().create_task(self._finish_sync())
 
     async def _finish_sync(self) -> None:

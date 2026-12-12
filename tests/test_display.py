@@ -125,6 +125,7 @@ async def test_nothing_is_published_without_applied_settings(
 
 
 PAGE_SET = "buttonplus/btn_kitchen/page/set"
+PAGE_STATE = "buttonplus/btn_kitchen/page/state"
 
 
 def _press(hass: HomeAssistant, button: str, event: str = "click") -> None:
@@ -136,8 +137,46 @@ def _page_sets(mqtt_mock) -> list:
     return [c.args for c in mqtt_mock.async_publish.call_args_list if c.args[0] == PAGE_SET]
 
 
+async def _seen(hass: HomeAssistant, entry, mqtt_mock) -> None:
+    """The device is seen and its resync is done; publishes so far are forgotten."""
+    async_fire_mqtt_message(hass, SENSOR, "21.486")
+    await hass.async_block_till_done(wait_background_tasks=True)
+    await entry.runtime_data.display.sync.async_wait_idle()
+    mqtt_mock.async_publish.reset_mock()
+
+
+async def test_device_seen_reasserts_home(hass: HomeAssistant, entry, mqtt_mock) -> None:
+    async_fire_mqtt_message(hass, SENSOR, "21.486")
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert _page_sets(mqtt_mock) == [(PAGE_SET, "1", 0, False)]
+
+
+async def test_reboot_reasserts_the_tracked_page_if_still_configured(
+    hass: HomeAssistant, entry, mqtt_mock
+) -> None:
+    await _seen(hass, entry, mqtt_mock)
+    async_fire_mqtt_message(hass, PAGE_STATE, "7")  # not a configured page
+    entry.runtime_data.display.sync.broker_reconnected()
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert _page_sets(mqtt_mock) == [(PAGE_SET, "1", 0, False)]
+
+
+async def test_page_state_is_tracked(hass: HomeAssistant, entry, mqtt_mock) -> None:
+    async_fire_mqtt_message(hass, PAGE_STATE, "2")
+    await hass.async_block_till_done()
+    assert entry.runtime_data.display.pages.page == 2
+
+
+async def test_page_specific_press_corrects_the_page(hass: HomeAssistant, entry, mqtt_mock) -> None:
+    await _seen(hass, entry, mqtt_mock)
+    _press(hass, "5-2", "release")
+    await hass.async_block_till_done()
+    assert entry.runtime_data.display.pages.page == 2
+
+
 @pytest.mark.parametrize("button", ["3-0", "4-0"])
 async def test_nav_press_sets_the_page(hass: HomeAssistant, entry, mqtt_mock, button) -> None:
+    await _seen(hass, entry, mqtt_mock)
     _press(hass, button)
     await hass.async_block_till_done()
     assert _page_sets(mqtt_mock) == [(PAGE_SET, "1", 0, False)]
@@ -145,12 +184,14 @@ async def test_nav_press_sets_the_page(hass: HomeAssistant, entry, mqtt_mock, bu
 
 @pytest.mark.parametrize("event", ["release", "shortpress", "longpress"])
 async def test_only_click_pages(hass: HomeAssistant, entry, mqtt_mock, event) -> None:
+    await _seen(hass, entry, mqtt_mock)
     _press(hass, "4-0", event)
     await hass.async_block_till_done()
     assert _page_sets(mqtt_mock) == []
 
 
 async def test_other_buttons_do_not_page(hass: HomeAssistant, entry, mqtt_mock) -> None:
+    await _seen(hass, entry, mqtt_mock)
     _press(hass, "5-1")
     await hass.async_block_till_done()
     assert _page_sets(mqtt_mock) == []

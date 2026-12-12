@@ -126,3 +126,15 @@ async def test_stop_ends_the_sync_and_its_publishing(sync, device, state) -> Non
     await sync.async_wait_idle()
     assert device.received == []
     assert state.machine.state is State.SYNCING
+
+
+async def test_every_full_publish_reports_a_resync(clock, device, desired, state) -> None:
+    """Also a reboot during a sync that is already running; the device lost the page too."""
+    resyncs: list[None] = []
+    publisher = Publisher(device.receive, sleep=clock.sleep)
+    publisher.update(desired)
+    sync = DeviceSync(state, publisher, clock=clock, on_resync=lambda: resyncs.append(None))
+    sync.device_message()
+    clock.now += SILENCE + 1
+    await _deliver(sync, device.reboot())
+    assert len(resyncs) == 2
