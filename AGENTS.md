@@ -1,0 +1,15 @@
+# Agent notes
+
+Home Assistant custom integration `buttonplus` for Button+ displays. Product contract: `docs/SPEC.md`; design: `docs/ARCHITECTURE.md`; work order: `docs/PLAN.md` (one small test-first PR per step).
+
+## Layout
+- `custom_components/buttonplus/core/`: pure logic, no Home Assistant imports. Time is passed in as `now`.
+- Everything else in `custom_components/buttonplus/` is thin HA glue.
+- `tests/core/`: plain pytest for the core. `tests/` top level: HA integration tests.
+- `tests/fixtures/device/`: real device captures with credentials replaced. Never commit real secrets.
+
+## Verify
+```bash
+.venv/bin/ruff check . && .venv/bin/pytest          # Python 3.14 venv, HA 2026.10 test harness
+```
+- `strings.json` must be copied to `translations/en.json` after edits.

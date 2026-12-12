@@ -1,0 +1,12 @@
+{
+  "domain": "buttonplus",
+  "name": "Button+",
+  "codeowners": ["@kuch4r"],
+  "config_flow": true,
+  "documentation": "https://github.com/kuch4r/ha-buttonplus",
+  "integration_type": "device",
+  "iot_class": "local_push",
+  "issue_tracker": "https://github.com/kuch4r/ha-buttonplus/issues",
+  "requirements": [],
+  "version": "0.0.1"
+}

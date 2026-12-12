@@ -1,0 +1,12 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Add a Button+ device"
+      }
+    },
+    "abort": {
+      "not_implemented": "Adding a Button+ device is not available yet."
+    }
+  }
+}
