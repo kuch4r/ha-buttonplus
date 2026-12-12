@@ -45,7 +45,7 @@ it("explains known problems", () => {
 });
 
 describe("statusSummary", () => {
-  const live: DeviceStatus = { state: "live", online: true, revision: 2, applied_revision: 2, problems: [] };
+  const live: DeviceStatus = { state: "live", online: true, revision: 2, applied_revision: 2, problems: [], warnings: [] };
 
   it.each<[Partial<DeviceStatus>, string, RegExp]>([
     [{}, "ok", /up to date/],

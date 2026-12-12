@@ -105,3 +105,21 @@ def test_any_non_negative_rounding_saved_earlier_still_loads() -> None:
 def test_empty_label_unit_and_no_rounding_are_allowed() -> None:
     data = _widget("w").to_dict() | {"options": {"label": "", "unit": "", "round": None}}
     assert Widget.from_dict(data).options == {"label": "", "unit": "", "round": None}
+
+
+def test_template_widgets_require_their_template() -> None:
+    from custom_components.buttonplus.core.compiler import requirements
+
+    settings = _home(
+        _widget("t", source="template", options={"template": " {{ 1 }}\n"}),
+        _widget("e", source="entity", y=0, options={"entity": "sensor.x"}),
+        _widget("w", source="weather", y=20, options={"entity": "weather.home"}),
+    )
+    result = requirements(settings)
+    assert result.templates == {"{{ 1 }}"}
+    assert result.entities == {"sensor.x", "weather.home"}
+
+
+def test_a_template_must_be_text() -> None:
+    with pytest.raises(SettingsError, match="template"):
+        Widget.from_dict({**_widget("t", source="template").to_dict(), "options": {"template": 1}})

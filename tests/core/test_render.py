@@ -176,3 +176,55 @@ def test_unit_and_label_are_static_on_the_display_item() -> None:
     item = display_items(settings, LAYOUT)[0]
     assert (item["label"], item["unit"]) == ("Outside", "°C")
     assert _value(settings, inputs) == "21.486"
+
+
+def _source(source: str, fontsize: int = 3, **options) -> DeviceSettings:
+    return _with_widgets({**_widget("w", source, **options), "fontsize": fontsize})
+
+
+@pytest.mark.parametrize(
+    ("condition", "shown"),
+    [("partlycloudy", "Partly cloudy"), ("clear-night", "Clear"), ("new-condition", "new-condition")],
+)
+def test_weather_condition_in_words(condition: str, shown: str) -> None:
+    inputs = Inputs(states={"weather.home": EntityState(condition, {"temperature": 4})})
+    assert _value(_source("weather", entity="weather.home"), inputs) == shown
+
+
+@pytest.mark.parametrize("states", [{}, {"weather.home": EntityState("unavailable", {})}])
+def test_weather_without_a_condition_shows_the_placeholder(states: dict) -> None:
+    assert _value(_source("weather", entity="weather.home"), Inputs(states=states)) == PLACEHOLDER
+
+
+TEMPLATE = "{{ states('sensor.a') }} / {{ states('sensor.b') }}"
+
+
+def test_template_result_is_the_value() -> None:
+    inputs = Inputs(templates={TEMPLATE: "3 / 4"})
+    assert _value(_source("template", template=TEMPLATE), inputs) == "3 / 4"
+
+
+def test_an_empty_template_result_stays_empty() -> None:
+    assert _value(_source("template", template=TEMPLATE), Inputs(templates={TEMPLATE: ""})) == ""
+
+
+def test_a_failing_template_shows_the_placeholder_and_the_rest_renders() -> None:
+    settings = _with_widgets(_widget("t", "template", template=TEMPLATE), {**_widget("c", "clock"), "y": 50})
+    inputs = Inputs(template_errors={TEMPLATE: "boom"})
+    assert render(settings, LAYOUT, TOPICS, NOW, inputs).desired == {
+        TOPICS.item_value_set("0"): PLACEHOLDER,
+        TOPICS.item_value_set("1"): "07:05",
+    }
+
+
+def test_values_are_transliterated_for_the_font() -> None:
+    inputs = Inputs(templates={TEMPLATE: "Łódź \u2013 21"})
+    assert _value(_source("template", template=TEMPLATE), inputs) == "Lodz - 21"
+    assert (
+        _value(_source("template", fontsize=5, template=TEMPLATE), inputs) == " - 21"
+    )  # the large font has no letters
+
+
+def test_a_template_with_surrounding_whitespace_finds_its_result() -> None:
+    inputs = Inputs(templates={TEMPLATE: "3 / 4"})
+    assert _value(_source("template", template=f"  {TEMPLATE}\n"), inputs) == "3 / 4"

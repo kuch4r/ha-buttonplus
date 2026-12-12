@@ -11,14 +11,32 @@ from datetime import UTC, datetime, timedelta
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Any
 
+from .clock import clock_format, template_source
 from .compiler import slot_map
+from .glyphs import charset, drawable
 from .inputs import Inputs
 from .layout import Layout
 from .settings import DeviceSettings, Widget
 from .topics import Topics
 
-CLOCK_FORMAT = "%H:%M"
 PLACEHOLDER = "--"
+WEATHER_CONDITIONS = {
+    "clear-night": "Clear",
+    "cloudy": "Cloudy",
+    "exceptional": "Exceptional",
+    "fog": "Fog",
+    "hail": "Hail",
+    "lightning": "Lightning",
+    "lightning-rainy": "Storm",
+    "partlycloudy": "Partly cloudy",
+    "pouring": "Pouring",
+    "rainy": "Rainy",
+    "snowy": "Snowy",
+    "snowy-rainy": "Sleet",
+    "sunny": "Sunny",
+    "windy": "Windy",
+    "windy-variant": "Windy",
+}
 _NO_STATE = ("unavailable", "unknown")
 
 
@@ -41,12 +59,19 @@ def render(
         item = slots.get(f"home/{widget.id}")
         if item is None:
             continue
+        topic = topics.item_value_set(item)
         if widget.source == "clock":
-            desired[topics.item_value_set(item)] = now.strftime(widget.options.get("format", CLOCK_FORMAT))
-            volatile.add(topics.item_value_set(item))
+            text = now.strftime(clock_format(widget))
+            volatile.add(topic)
             next_wakeup = _next_minute(now)
         elif widget.source == "entity":
-            desired[topics.item_value_set(item)] = entity_value(widget, inputs)
+            text = entity_value(widget, inputs)
+        elif widget.source == "weather":
+            text = weather_value(widget, inputs)
+        else:
+            result = inputs.template(template_source(widget))
+            text = PLACEHOLDER if result is None else result
+        desired[topic] = drawable(text, charset(widget.fontsize))[0]
     return Render(desired, next_wakeup, frozenset(volatile))
 
 
@@ -69,6 +94,14 @@ def entity_value(widget: Widget, inputs: Inputs) -> str:
     if value is None:
         return PLACEHOLDER
     return _rounded(value, widget.options.get("round"))
+
+
+def weather_value(widget: Widget, inputs: Inputs) -> str:
+    """The condition in words; an unknown condition is shown as HA reports it."""
+    state = inputs.state(widget.options.get("entity", ""))
+    if state is None or state.state in _NO_STATE:
+        return PLACEHOLDER
+    return WEATHER_CONDITIONS.get(state.state, state.state)
 
 
 def _rounded(value: Any, places: int | None) -> str:

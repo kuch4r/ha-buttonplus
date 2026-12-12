@@ -78,6 +78,7 @@ async def test_device_status(hass: HomeAssistant, entry, hass_ws_client) -> None
         "online": True,
         "revision": 1,
         "applied_revision": 1,
+        "warnings": [],
         "problems": [],
     }
 
@@ -235,3 +236,27 @@ async def test_preview_follows_entity_changes(
     hass.states.async_set("sensor.outdoor", "4.46")
     await hass.async_block_till_done()
     assert [i["value"] for i in (await client.receive_json())["event"]["items"]] == ["4.5"]
+
+
+TEMPLATE = "{{ states('sensor.t') | float }}"
+TEMPLATE_SETTINGS = {
+    **ENTITY_SETTINGS,
+    "home": {
+        "widgets": [
+            {**ENTITY_SETTINGS["home"]["widgets"][0], "source": "template", "options": {"template": TEMPLATE}}
+        ]
+    },
+}
+
+
+@pytest.mark.parametrize("settings", [TEMPLATE_SETTINGS])
+async def test_a_failing_template_is_a_status_warning(
+    hass: HomeAssistant,
+    entry,  # noqa: F811
+    hass_ws_client,
+) -> None:
+    hass.states.async_set("sensor.t", "oops")
+    await hass.async_block_till_done()
+    msg = await _call(await hass_ws_client(hass), "device/status", entry_id=entry.entry_id)
+    assert msg["result"]["warnings"] == [{"code": "template_error", "ref": TEMPLATE}]
+    assert msg["result"]["problems"] == []

@@ -141,6 +141,11 @@ export class BpDeviceEditor extends LitElement {
           </div>`
         : nothing}
       ${this._invalid ? html`<div class="banner error invalid">${this._invalid}</div>` : nothing}
+      ${this._status?.warnings?.length
+        ? html`<ul class="warnings">
+            ${this._status.warnings.map((p) => html`<li>${problemText(p)}</li>`)}
+          </ul>`
+        : nothing}
       ${this._problems.length
         ? html`<ul class="problems">
             ${this._problems.map((p) => html`<li>${problemText(p)}</li>`)}
@@ -188,6 +193,9 @@ export class BpDeviceEditor extends LitElement {
     }
     .problems {
       color: var(--error-color, #db4437);
+    }
+    .warnings {
+      color: var(--warning-color, #ffa600);
     }
     .layout {
       display: flex;

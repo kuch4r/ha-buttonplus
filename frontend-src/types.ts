@@ -88,4 +88,5 @@ export interface DeviceStatus {
   revision: number;
   applied_revision: number | null;
   problems: Problem[];
+  warnings: Problem[]; // from the device as it runs, e.g. a failing template; they do not block Apply
 }
