@@ -149,3 +149,13 @@ def test_night_off_works_with_equal_limits() -> None:
 def test_a_wake_lights_the_screen_before_any_reading() -> None:
     woken = level(NIGHT_OFF, Inputs(), NIGHT, awake_until=NIGHT + timedelta(seconds=30))
     assert woken.value == NIGHT_OFF.maximum
+
+
+def test_next_change_is_never_in_the_past_when_clocks_go_back() -> None:
+    """Dublin, 25 Oct 2026: 01:00-02:00 happens twice; night began at the first 01:30."""
+    dublin = ZoneInfo("Europe/Dublin")
+    b = Brightness(night_off=True, day_start=time(7), night_start=time(1, 30))
+    now = datetime(2026, 10, 25, 1, 15, fold=1, tzinfo=dublin)  # second pass, 01:15 GMT
+    result = level(b, Inputs(lux=50), now)
+    assert result.value == 0
+    assert result.next_wakeup > now

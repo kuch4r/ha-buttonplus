@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass
-from datetime import datetime, time, timedelta
+from datetime import UTC, datetime, time, timedelta
 from typing import Any
 
 from .errors import SettingsError
@@ -156,14 +156,19 @@ def time_level(now: datetime, b: Brightness) -> tuple[int, datetime]:
 
 
 def _daytime(now: datetime, b: Brightness) -> tuple[bool, datetime]:
-    """Whether it is day, and when that next changes."""
+    """Whether it is day, and when that next changes.
+
+    Compared in UTC: aware times sharing a zone compare by wall time, which repeats when
+    clocks go back.
+    """
     changes = sorted(
-        (datetime.combine(now.date() + timedelta(days=offset), at, now.tzinfo), day)
+        (datetime.combine(now.date() + timedelta(days=offset), at, now.tzinfo).astimezone(UTC), day)
         for offset in (-1, 0, 1)
         for at, day in ((b.day_start, True), (b.night_start, False))
     )
-    day = next(day for at, day in reversed(changes) if at <= now)
-    return day, next(at for at, _ in changes if at > now)
+    utc = now.astimezone(UTC)
+    day = next(day for at, day in reversed(changes) if at <= utc)
+    return day, next(at for at, _ in changes if at > utc).astimezone(now.tzinfo)
 
 
 def settle(current: int | None, target: int, b: Brightness) -> int:
