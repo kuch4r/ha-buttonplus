@@ -35,6 +35,10 @@ class FirmwareUpdate(ButtonPlusEntity, UpdateEntity):
             self._runtime.async_add_config_listener(lambda _config: self.async_write_ha_state())
         )
 
+    async def async_update(self) -> None:
+        """`homeassistant.update_entity` checks the release list on demand."""
+        await self._list.async_request_refresh()
+
     @property
     def available(self) -> bool:
         """Not tied to the device being online, and a failed fetch keeps the last list."""
