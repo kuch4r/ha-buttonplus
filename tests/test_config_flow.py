@@ -266,9 +266,10 @@ async def test_scan_lists_found_devices_and_continues_with_the_picked_one(hass: 
 async def test_scan_hides_configured_devices_and_updates_their_host(hass: HomeAssistant) -> None:
     entry = MockConfigEntry(domain=DOMAIN, unique_id="btn_918274", data={"host": "192.0.2.99"})
     entry.add_to_hass(hass)
-    result = await _scan(
-        hass, {HOST: load_device_config("reference_3.1.9-V2"), "192.0.2.11": _other_device()}
-    )
+    with patch(GET_CONFIG, side_effect=CannotConnect):
+        result = await _scan(
+            hass, {HOST: load_device_config("reference_3.1.9-V2"), "192.0.2.11": _other_device()}
+        )
     assert list(result["data_schema"].schema["host"].container) == ["192.0.2.11"]
     assert entry.data["host"] == HOST
 
@@ -278,9 +279,22 @@ async def test_scan_reloads_a_loaded_entry_whose_host_changed(hass: HomeAssistan
         domain=DOMAIN, unique_id="btn_918274", data={"host": "192.0.2.99"}, state=ConfigEntryState.LOADED
     )
     entry.add_to_hass(hass)
-    with patch.object(hass.config_entries, "async_schedule_reload") as reload:
+    with (
+        patch.object(hass.config_entries, "async_schedule_reload") as reload,
+        patch(GET_CONFIG, side_effect=CannotConnect),
+    ):
         await _scan(hass, {HOST: load_device_config("reference_3.1.9-V2"), "192.0.2.11": _other_device()})
     reload.assert_called_once_with(entry.entry_id)
+
+
+async def test_scan_keeps_the_host_while_the_device_still_answers_there(hass: HomeAssistant) -> None:
+    """Another responder claiming the device's id must not take over its address (and credentials)."""
+    entry = MockConfigEntry(domain=DOMAIN, unique_id="btn_918274", data={"host": "192.0.2.99"})
+    entry.add_to_hass(hass)
+    with patch(GET_CONFIG, return_value=load_device_config("reference_3.1.9-V2")) as get_config:
+        await _scan(hass, {HOST: load_device_config("reference_3.1.9-V2"), "192.0.2.11": _other_device()})
+    get_config.assert_awaited_once()
+    assert entry.data["host"] == "192.0.2.99"
 
 
 async def test_scan_lists_device_with_malformed_core(hass: HomeAssistant) -> None:
