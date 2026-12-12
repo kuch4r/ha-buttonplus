@@ -75,6 +75,9 @@ def test_device_broker_missing(config: dict) -> None:
         ("mqtt://[fd00::62]:1883/", "fd00::62"),
         ("mqtt.home.lan.", "mqtt.home.lan"),
         ("mqtt://mqtt.home.lan./", "mqtt.home.lan"),
+        ("MQTT.Home.LAN", "mqtt.home.lan"),
+        ("mqtt://MQTT.Home.LAN/", "mqtt.home.lan"),
+        ("FD00::62", "fd00::62"),
     ],
 )
 def test_broker_host(value: str, host: str) -> None:

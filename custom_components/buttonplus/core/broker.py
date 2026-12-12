@@ -13,8 +13,8 @@ _HOSTNAME = re.compile(r"^[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?(\.[A-Za-z0-9]([
 
 
 def broker_host(value: str) -> str | None:
-    """The host part of what the user typed (a bare host or a pasted mqtt:// URL), or None."""
-    value = value.strip()
+    """The host part of what the user typed (a bare host or a pasted mqtt:// URL), lowercased, or None."""
+    value = value.strip().lower()
     if "://" in value:
         try:
             value = urlsplit(value).hostname or ""
