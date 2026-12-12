@@ -1,22 +1,26 @@
 """HA glue for what the device shows: render the applied settings, publish over MQTT, resync.
 
 Nothing is rendered before settings were applied, because until then the device has none
-of our display items.
+of our display items. Brightness joins the rendered topics, so it is resynced like the rest.
 """
 
 from __future__ import annotations
 
+import math
 from collections.abc import Callable
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from homeassistant.components import mqtt
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.core import CALLBACK_TYPE, HomeAssistant, callback
-from homeassistant.helpers.event import async_track_point_in_time
+from homeassistant.const import STATE_UNAVAILABLE, STATE_UNKNOWN
+from homeassistant.core import CALLBACK_TYPE, Event, EventStateChangedData, HomeAssistant, callback
+from homeassistant.core import State as HAState
+from homeassistant.helpers.event import async_track_point_in_time, async_track_state_change_event
 from homeassistant.util import dt as dt_util
 
 from ..const import CONF_DEVICE_ID
 from ..core.apply_state import Machine, State
+from ..core.brightness import Inputs, level, light_sensor, screen_off
 from ..core.navigation import HOME_PAGE, pages, return_home_at
 from ..core.render import render
 from ..core.topics import Topics, parse_press
@@ -44,7 +48,11 @@ class DisplayOutput:
         self._timer: CALLBACK_TYPE | None = None
         self._inactivity: CALLBACK_TYPE | None = None
         self.pages = PageTracker()
-        self.presses = PressRouter(hass, entry.entry_id, self.pages, self._set_page)
+        self.presses = PressRouter(hass, entry.entry_id, self.pages, self._set_page, self._wake)
+        self._inputs = Inputs()
+        self._level: int | None = None  # last level with the screen on
+        self._awake_until: datetime | None = None
+        self._untrack_inputs: CALLBACK_TYPE | None = None
 
     async def async_start(self) -> None:
         for topic in self.topics.subscriptions:
@@ -52,6 +60,7 @@ class DisplayOutput:
         self._unsubs.append(self._runtime.async_add_listener(self._online_changed))
         self._unsubs.append(mqtt.async_subscribe_connection_status(self._hass, self._broker_changed))
         self._unsubs.append(self.state.add_listener(self._state_changed))
+        self._track_inputs()
         self.render()
 
     @callback
@@ -61,6 +70,9 @@ class DisplayOutput:
             self._timer()
             self._timer = None
         self._cancel_inactivity()
+        if self._untrack_inputs:
+            self._untrack_inputs()
+            self._untrack_inputs = None
         while self._unsubs:
             self._unsubs.pop()()
 
@@ -71,10 +83,24 @@ class DisplayOutput:
             self._timer = None
         if self._store.applied is None:
             return
-        result = render(self._store.applied, self._runtime.layout, self.topics, dt_util.now())
-        self.publisher.update(result.desired, result.volatile)
-        if result.next_wakeup:
-            self._timer = async_track_point_in_time(self._hass, self.render, result.next_wakeup)
+        now = dt_util.now()
+        result = render(self._store.applied, self._runtime.layout, self.topics, now)
+        desired = dict(result.desired)
+        bright = level(
+            self._store.applied.general.brightness,
+            self._inputs,
+            now,
+            current=self._level,
+            awake_until=self._awake_until,
+        )
+        if bright.value is not None:
+            desired[self.topics.brightness_set] = str(bright.value)
+            if bright.value:
+                self._level = bright.value
+        self.publisher.update(desired, result.volatile)
+        wakeups = [w for w in (result.next_wakeup, bright.next_wakeup) if w is not None]
+        if wakeups:
+            self._timer = async_track_point_in_time(self._hass, self.render, min(wakeups))
 
     async def _async_send(self, topic: str, payload: str, retain: bool) -> None:
         await mqtt.async_publish(self._hass, topic, payload, qos=0, retain=retain)
@@ -84,12 +110,64 @@ class DisplayOutput:
         self.sync.device_message()
         if msg.topic == self.topics.page_state:
             self.pages.state(str(msg.payload))
+        elif msg.topic == self._device_light_topic():
+            self._set_input(lux=_number(str(msg.payload)))
         button = self.topics.button_of(msg.topic)
         if button is None or (press := parse_press(str(msg.payload))) is None:
             return
         self._restart_inactivity()
         acting = self.state.machine.publishing
-        self.presses.handle(button, press, self._runtime.layout, self._store.applied if acting else None)
+        applied = self._store.applied
+        dark = applied is not None and screen_off(
+            applied.general.brightness, dt_util.now(), awake_until=self._awake_until
+        )
+        self.presses.handle(button, press, self._runtime.layout, applied if acting else None, screen_off=dark)
+
+    @callback
+    def _wake(self) -> None:
+        """First press with the screen off: light it for the inactivity timeout (or 30 s)."""
+        assert self._store.applied is not None
+        seconds = self._store.applied.general.inactivity_timeout or 30
+        self._awake_until = dt_util.utcnow() + timedelta(seconds=seconds)
+        self.render()
+
+    def _device_light_topic(self) -> str | None:
+        applied = self._store.applied
+        if applied is None or applied.general.brightness.sensor is not None:
+            return None
+        sensor = light_sensor(self._runtime.config) if self._runtime.config else None
+        return self.topics.sensor(sensor) if sensor else None
+
+    @callback
+    def _track_inputs(self) -> None:
+        """Follow the HA entities the applied brightness settings need."""
+        if self._untrack_inputs:
+            self._untrack_inputs()
+            self._untrack_inputs = None
+        applied = self._store.applied
+        if applied is None:
+            return
+        brightness = applied.general.brightness
+        if brightness.mode == "sun":
+            entity, read = "sun.sun", _elevation
+        elif brightness.mode == "lux" and brightness.sensor is not None:
+            entity, read = brightness.sensor, _lux
+        else:
+            return
+
+        @callback
+        def changed(event: Event[EventStateChangedData]) -> None:
+            read(self, event.data["new_state"])
+
+        read(self, self._hass.states.get(entity))
+        self._untrack_inputs = async_track_state_change_event(self._hass, entity, changed)
+
+    @callback
+    def _set_input(self, **values: float | None) -> None:
+        inputs = Inputs(**{**self._inputs.__dict__, **values})
+        if inputs != self._inputs:
+            self._inputs = inputs
+            self.render()
 
     @callback
     def _set_page(self, page: int) -> None:
@@ -113,6 +191,7 @@ class DisplayOutput:
     @callback
     def _state_changed(self, old: Machine, new: Machine) -> None:
         if old.state is State.VERIFYING and new.state is State.SYNCING:
+            self._track_inputs()
             self.render()  # the verified settings are now the applied ones
 
     @callback
@@ -143,3 +222,22 @@ class DisplayOutput:
         self._inactivity = None
         if self.state.machine.publishing and self.pages.page != HOME_PAGE:
             self._set_page(HOME_PAGE)
+
+
+def _number(value: str | None) -> float | None:
+    """A finite reading, else None: a NaN from a sensor must not reach the level maths."""
+    try:
+        number = float(value) if value is not None else None
+    except ValueError:
+        return None
+    return number if number is not None and math.isfinite(number) else None
+
+
+def _lux(display: DisplayOutput, state: HAState | None) -> None:
+    usable = state is not None and state.state not in (STATE_UNKNOWN, STATE_UNAVAILABLE)
+    display._set_input(lux=_number(state.state) if usable else None)
+
+
+def _elevation(display: DisplayOutput, state: HAState | None) -> None:
+    elevation = state.attributes.get("elevation") if state is not None else None
+    display._set_input(elevation=_number(str(elevation)) if isinstance(elevation, int | float) else None)

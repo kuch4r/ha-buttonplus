@@ -1,18 +1,24 @@
 """Auto brightness: one level for the whole device, from lux, sun elevation or fixed times."""
 
-from datetime import datetime, time
+from datetime import datetime, time, timedelta
 from zoneinfo import ZoneInfo
 
 import pytest
 
 from custom_components.buttonplus.core.brightness import (
     Brightness,
+    Inputs,
+    Level,
+    level,
+    light_sensor,
     lux_level,
+    screen_off,
     settle,
     sun_level,
     time_level,
 )
 from custom_components.buttonplus.core.settings import SettingsError
+from tests.common import load_device_config
 
 B = Brightness(minimum=10, maximum=100, dark_lux=5, bright_lux=500)
 TZ = ZoneInfo("Europe/Dublin")
@@ -64,7 +70,7 @@ def test_limits_are_always_reached_despite_hysteresis() -> None:
 
 
 def test_round_trip_through_dict() -> None:
-    b = Brightness(mode="time", day_start=time(6, 30), sensor="sensor.lux")
+    b = Brightness(mode="time", day_start=time(6, 30), sensor="sensor.lux", night_off=True)
     assert Brightness.from_dict(b.to_dict()) == b
 
 
@@ -79,8 +85,85 @@ def test_round_trip_through_dict() -> None:
         {"low_elevation": 10, "high_elevation": -6},
         {"day_start": "25:00"},
         {"sensor": ""},
+        {"night_off": "yes"},
     ],
 )
 def test_malformed_brightness_is_refused(data: dict) -> None:
     with pytest.raises(SettingsError):
         Brightness.from_dict(data)
+
+
+DAY = datetime(2026, 12, 12, 12, 0, tzinfo=TZ)
+NIGHT = datetime(2026, 12, 12, 23, 0, tzinfo=TZ)
+NIGHT_OFF = Brightness(minimum=10, maximum=100, night_off=True)
+
+
+def test_light_sensor_is_found_by_type() -> None:
+    config = load_device_config("reference_3.1.9-V2")
+    assert light_sensor(config) == "sens2"
+    assert light_sensor({"sensors": []}) is None
+
+
+def test_level_is_unknown_until_the_sensor_reports() -> None:
+    assert level(B, Inputs(), DAY) == Level(None, None)
+
+
+def test_lux_mode_settles_on_the_current_level() -> None:
+    assert level(B, Inputs(lux=50), DAY).value == 55
+    assert level(B, Inputs(lux=55), DAY, current=55).value == 55
+
+
+def test_sun_mode_uses_the_elevation() -> None:
+    sun = Brightness(mode="sun", minimum=10, maximum=100)
+    assert level(sun, Inputs(elevation=2), DAY).value == 55
+
+
+def test_time_mode_wakes_up_at_the_next_change() -> None:
+    timed = Brightness(mode="time", minimum=10, maximum=100)
+    assert level(timed, Inputs(), DAY) == Level(100, datetime(2026, 12, 12, 22, 0, tzinfo=TZ))
+
+
+def test_night_off_switches_the_screen_off_at_night() -> None:
+    assert level(NIGHT_OFF, Inputs(lux=50), NIGHT) == Level(0, datetime(2026, 12, 13, 7, 0, tzinfo=TZ))
+    assert screen_off(NIGHT_OFF, NIGHT)
+
+
+def test_night_off_keeps_the_screen_on_by_day() -> None:
+    assert level(NIGHT_OFF, Inputs(lux=50), DAY) == Level(55, datetime(2026, 12, 12, 22, 0, tzinfo=TZ))
+    assert not screen_off(NIGHT_OFF, DAY)
+
+
+def test_a_woken_screen_stays_on_until_the_wake_ends() -> None:
+    awake = NIGHT + timedelta(seconds=30)
+    assert level(NIGHT_OFF, Inputs(lux=50), NIGHT, awake_until=awake) == Level(55, awake)
+    assert not screen_off(NIGHT_OFF, NIGHT, awake_until=awake)
+    assert screen_off(NIGHT_OFF, awake, awake_until=awake)
+
+
+def test_night_off_works_with_equal_limits() -> None:
+    fixed = Brightness(minimum=80, maximum=80, night_off=True)
+    assert not screen_off(fixed, DAY)
+    assert screen_off(fixed, NIGHT)
+
+
+def test_a_wake_lights_the_screen_before_any_reading() -> None:
+    woken = level(NIGHT_OFF, Inputs(), NIGHT, awake_until=NIGHT + timedelta(seconds=30))
+    assert woken.value == NIGHT_OFF.maximum
+
+
+def test_next_change_is_never_in_the_past_when_clocks_go_back() -> None:
+    """Dublin, 25 Oct 2026: 01:00-02:00 happens twice; night began at the first 01:30."""
+    dublin = ZoneInfo("Europe/Dublin")
+    b = Brightness(night_off=True, day_start=time(7), night_start=time(1, 30))
+    now = datetime(2026, 10, 25, 1, 15, fold=1, tzinfo=dublin)  # second pass, 01:15 GMT
+    result = level(b, Inputs(lux=50), now)
+    assert result.value == 0
+    assert result.next_wakeup > now
+
+
+@pytest.mark.parametrize(("hour", "minute", "dark"), [(2, 5, True), (3, 0, False)])
+def test_a_skipped_night_start_begins_at_the_clock_change(hour: int, minute: int, dark: bool) -> None:
+    """Dublin, 29 Mar 2026: 01:00 GMT jumps to 02:00 IST, so a 01:30 night start never shows."""
+    b = Brightness(night_off=True, day_start=time(2, 15), night_start=time(1, 30))
+    now = datetime(2026, 3, 29, hour, minute, tzinfo=ZoneInfo("Europe/Dublin"))
+    assert screen_off(b, now) is dark
