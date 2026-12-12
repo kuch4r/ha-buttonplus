@@ -20,7 +20,7 @@
       "cannot_connect": "The device did not answer. Check the address and that it is on the same network.",
       "not_buttonplus": "This address answered, but it is not a Button+ device.",
       "invalid_response": "The device answered with something unexpected.",
-      "unknown_module": "Connector {connector} reports module type {type_code}, which is not supported yet. Please open an issue with the device's config export (the /config page of the device)."
+      "unknown_module": "Connector {connector} reports module type {type_code}, which is not supported yet. Please open an issue with the device's config export (the /config page of the device), after replacing every username and password in it."
     },
     "abort": {
       "already_configured": "This device is already set up. Its address has been updated."
