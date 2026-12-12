@@ -64,6 +64,17 @@ describe("items", () => {
   });
 });
 
-it("encodes svg icons as image data", () => {
-  expect(svgSrc('<svg a="1"/>')).toBe("data:image/svg+xml,%3Csvg%20a%3D%221%22%2F%3E");
+describe("svgSrc", () => {
+  const decode = (src: string) => decodeURIComponent(src.replace("data:image/svg+xml,", ""));
+
+  it("adds the SVG namespace the device's icons leave out, so an image shows them", () => {
+    const icon = model.buttons[0].svg;
+    expect(icon).not.toContain("xmlns");
+    expect(decode(svgSrc(icon))).toBe(icon.replace("<svg ", '<svg xmlns="http://www.w3.org/2000/svg" '));
+  });
+
+  it("keeps an icon that has a namespace as it is", () => {
+    const icon = '<svg xmlns="http://www.w3.org/2000/svg" a="1"/>';
+    expect(svgSrc(icon)).toBe(`data:image/svg+xml,${encodeURIComponent(icon)}`);
+  });
 });

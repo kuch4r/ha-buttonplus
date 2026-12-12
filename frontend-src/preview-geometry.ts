@@ -46,5 +46,11 @@ export function itemStyle(item: PreviewItem): Record<string, string> {
 export const itemText = (item: PreviewItem): string =>
   [item.label, item.value + (item.unit ? ` ${item.unit}` : "")].filter(Boolean).join(" ");
 
-/** Rendered as an image so markup in a button icon can never run as script. */
-export const svgSrc = (svg: string): string => `data:image/svg+xml,${encodeURIComponent(svg)}`;
+const SVG_NS = 'xmlns="http://www.w3.org/2000/svg"';
+
+/**
+ * Rendered as an image so markup in a button icon can never run as script. The device
+ * draws icons without a namespace; an image needs one.
+ */
+export const svgSrc = (svg: string): string =>
+  `data:image/svg+xml,${encodeURIComponent(svg.includes("xmlns=") ? svg : svg.replace(/^\s*<svg\b/, `<svg ${SVG_NS}`))}`;
