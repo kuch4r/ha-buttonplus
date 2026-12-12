@@ -5,12 +5,13 @@ from __future__ import annotations
 import re
 from datetime import UTC, datetime, timedelta
 
+from .. import indicators
 from ..clock import clock_format, template_source
 from ..glyphs import charset, drawable
 from ..layout import Layout
 from ..plan import ItemPlan, PagePlan, Problem
 from ..requirements import Requirements
-from ..settings import HomeSettings, Widget
+from ..settings import HomeSettings, Indicator, Widget
 
 # %c, %X, %T, %r include seconds; %s is seconds since the epoch.
 _DIRECTIVE = re.compile(r"%(?:%|[-_0^#]*\d*[EO]?([A-Za-z]))")  # flags, width, E/O modifier
@@ -27,12 +28,18 @@ class Home:
 
     def validate(self, config: HomeSettings, layout: Layout) -> list[Problem]:
         clocks = [w for w in config.widgets if w.source == "clock"]
-        return [Problem("clock_seconds", w.id) for w in clocks if _shows_seconds(w)] + [
-            Problem("clock_undrawable", w.id) for w in clocks if _clock_undrawable(w)
-        ]
+        return (
+            [Problem("clock_seconds", w.id) for w in clocks if _shows_seconds(w)]
+            + [Problem("clock_undrawable", w.id) for w in clocks if _clock_undrawable(w)]
+            + [
+                Problem("indicator_button_missing", indicator_ref(i))
+                for i in config.indicators
+                if i.button not in layout.buttons
+            ]
+        )
 
     def requirements(self, config: HomeSettings) -> Requirements:
-        return Requirements(
+        return indicators.requirements(config.indicators) | Requirements(
             entities=frozenset(w.options["entity"] for w in config.widgets if w.options.get("entity")),
             templates=frozenset(
                 source for w in config.widgets if w.source == "template" and (source := template_source(w))
@@ -65,6 +72,10 @@ def _shows_seconds(widget: Widget) -> bool:
 def _clock_undrawable(widget: Widget) -> bool:
     fmt, glyphs = clock_format(widget), charset(widget.fontsize)
     return any(drawable(sample.strftime(fmt), glyphs)[1] for sample in _SAMPLES)
+
+
+def indicator_ref(indicator: Indicator) -> str:
+    return f"indicator/{indicator.button}"  # validate prefixes the page
 
 
 HOME = Home()
