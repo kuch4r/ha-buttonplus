@@ -502,3 +502,72 @@ async def test_a_failing_action_is_logged(hass: HomeAssistant, entry, mqtt_mock,
     _press(hass, "5-1")
     await hass.async_block_till_done()
     assert "script.turn_on on script.missing failed" in caplog.text
+
+
+DOOR_WALL = "buttonplus/btn_kitchen/button/5-1/led/wall/rgb/set"
+
+
+def _with_press_rule() -> dict:
+    data = default_settings().to_dict()
+    data["general"]["notifications"] = [
+        {"id": "door", "trigger": {"kind": "on", "entity": "binary_sensor.door"}, "clear": "press"}
+    ]
+    return data
+
+
+def _last(mqtt_mock, topic: str) -> str | None:
+    payloads = [c.args[1] for c in mqtt_mock.async_publish.call_args_list if c.args[0] == topic]
+    return payloads[-1] if payloads else None
+
+
+@pytest.mark.parametrize("settings", [_with_press_rule()])
+async def test_a_press_acknowledges_a_press_rule_and_the_ack_is_stored(
+    hass: HomeAssistant, entry, mqtt_mock, freezer, hass_storage
+) -> None:
+    await _seen(hass, entry, mqtt_mock)
+    hass.states.async_set("binary_sensor.door", "on")
+    await _tick(hass, freezer, 2)
+    hass.states.async_set("binary_sensor.door", "off")
+    await _tick(hass, freezer, 2)
+    await _settle(hass, entry)
+    assert _last(mqtt_mock, DOOR_WALL) == "#FF0000"  # latched after the door closed
+
+    _press(hass, "6-1")
+    await _tick(hass, freezer, 2)
+    await _settle(hass, entry)
+    assert _last(mqtt_mock, DOOR_WALL) == "#000000"
+    assert _page_sets(mqtt_mock) == []  # the press only acknowledged
+    assert hass_storage[f"buttonplus.notices.{entry.entry_id}"]["data"] == {
+        "door": {"pending": False, "seen": []}
+    }
+
+
+@pytest.mark.parametrize("settings", [_with_press_rule()])
+async def test_an_ack_survives_a_restart(
+    hass: HomeAssistant, entry, mqtt_mock, freezer, hass_storage
+) -> None:
+    await hass.config_entries.async_unload(entry.entry_id)
+    hass_storage[f"buttonplus.notices.{entry.entry_id}"] = {
+        "version": 1,
+        "key": f"buttonplus.notices.{entry.entry_id}",
+        "data": {"door": {"pending": False, "seen": ["on"]}},
+    }
+    hass.states.async_set("binary_sensor.door", "on")
+    with (
+        patch(
+            "custom_components.buttonplus.runtime.DeviceClient.get_config",
+            return_value=load_device_config("reference_3.1.9-V2"),
+        ),
+        patch(PUBLISHER, partial(Publisher, sleep=_no_wait)),
+    ):
+        await hass.config_entries.async_setup(entry.entry_id)
+        await hass.async_block_till_done()
+    await _seen(hass, entry, mqtt_mock)
+    await entry.runtime_data.display.publisher.async_wait_idle()
+    assert entry.runtime_data.display.notices["door"].pending is False
+    hass.states.async_set("binary_sensor.door", "off")
+    await _tick(hass, freezer, 2)
+    hass.states.async_set("binary_sensor.door", "on")
+    await _tick(hass, freezer, 2)
+    await _settle(hass, entry)
+    assert _last(mqtt_mock, DOOR_WALL) == "#FF0000"  # re-triggered
