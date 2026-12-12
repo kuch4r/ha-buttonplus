@@ -4,11 +4,13 @@ import threading
 from datetime import timedelta
 
 import pytest
+from homeassistant.components import persistent_notification
 from homeassistant.core import HomeAssistant
 from homeassistant.util import dt as dt_util
 from pytest_homeassistant_custom_component.common import async_fire_time_changed
 
-from custom_components.buttonplus.core.inputs import EntityState
+from custom_components.buttonplus.core.inputs import EntityState, Notification, template_problems
+from custom_components.buttonplus.core.plan import Problem
 from custom_components.buttonplus.core.requirements import Requirements
 from custom_components.buttonplus.runtime.input_collector import InputCollector
 
@@ -90,3 +92,56 @@ async def test_stop_ends_tracking(hass: HomeAssistant, collector) -> None:
     collector.stop()
     await _set(hass, "sensor.t", "1")
     assert collector.renders == []
+
+
+async def test_a_template_result_change_renders(hass: HomeAssistant, collector) -> None:
+    await _set(hass, "sensor.t", "20")
+    collector.track(Requirements(templates=frozenset({"{{ states('sensor.t') }} C"})))
+    assert collector.inputs.template("{{ states('sensor.t') }} C") == "20 C"
+    await _set(hass, "sensor.t", "21")
+    assert len(collector.renders) == 1
+    assert collector.inputs.template("{{ states('sensor.t') }} C") == "21 C"
+
+
+async def test_a_template_error_is_a_problem_not_a_crash(hass: HomeAssistant, collector) -> None:
+    source = "{{ states('sensor.t') | float }}"
+    await _set(hass, "sensor.t", "21")
+    collector.track(Requirements(templates=frozenset({source})))
+    assert collector.inputs.template(source) == "21.0"
+    await _set(hass, "sensor.t", "oops")
+    inputs = collector.inputs
+    assert inputs.template(source) is None
+    assert template_problems(inputs) == [Problem("template_error", source)]
+    await _set(hass, "sensor.t", "22")
+    assert collector.inputs.template_errors == {}
+
+
+async def test_retracking_drops_old_templates(hass: HomeAssistant, collector) -> None:
+    collector.track(Requirements(templates=frozenset({"{{ states('sensor.t') }}"})))
+    collector.track(Requirements())
+    await _set(hass, "sensor.t", "1")
+    assert collector.renders == []
+    assert collector.inputs.templates == {}
+
+
+async def test_persistent_notifications_render_and_are_inputs(hass: HomeAssistant, collector) -> None:
+    persistent_notification.async_create(hass, "Already there", notification_id="old")
+    collector.track(Requirements(notifications=True))
+    persistent_notification.async_create(hass, "Washer done", "Laundry", "washer")
+    await hass.async_block_till_done()
+    assert len(collector.renders) == 1
+    assert collector.inputs.notifications == {
+        "old": Notification("old", None, "Already there"),
+        "washer": Notification("washer", "Laundry", "Washer done"),
+    }
+    persistent_notification.async_dismiss(hass, "washer")
+    await hass.async_block_till_done()
+    assert set(collector.inputs.notifications) == {"old"}
+
+
+async def test_notifications_are_not_followed_unless_required(hass: HomeAssistant, collector) -> None:
+    collector.track(Requirements(entities=frozenset({"sensor.t"})))
+    persistent_notification.async_create(hass, "Washer done", notification_id="washer")
+    await hass.async_block_till_done()
+    assert collector.renders == []
+    assert collector.inputs.notifications == {}
