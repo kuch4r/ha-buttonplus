@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import sys
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -12,7 +13,6 @@ __all__ = ["Brightness", "SettingsError"]
 
 WIDGET_SOURCES = ("clock", "entity", "weather", "template")
 ALIGNMENTS = ("left", "center", "right")
-MAX_ROUND = 6
 
 
 @dataclass(frozen=True)
@@ -49,7 +49,7 @@ class Widget:
             if not isinstance(widget.options.get(key, ""), str):
                 raise SettingsError(f"Widget {key} must be text, got {widget.options[key]!r}")
         if widget.options.get("round") is not None:
-            _int(widget.options["round"], 0, MAX_ROUND)
+            _int(widget.options["round"], 0, sys.maxsize)
         return widget
 
     def to_dict(self) -> dict[str, Any]:

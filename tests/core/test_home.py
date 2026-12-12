@@ -90,12 +90,16 @@ def test_overlapping_widgets_are_reported_on_the_later_one(second: Widget, overl
 
 @pytest.mark.parametrize(
     "options",
-    [{"label": 5}, {"unit": None}, {"round": -1}, {"round": 7}, {"round": True}, {"round": "1"}],
+    [{"label": 5}, {"unit": None}, {"round": -1}, {"round": True}, {"round": "1"}],
 )
 def test_malformed_widget_options_are_refused(options: dict) -> None:
     data = _widget("w").to_dict() | {"options": options}
     with pytest.raises(SettingsError):
         Widget.from_dict(data)
+
+
+def test_any_non_negative_rounding_saved_earlier_still_loads() -> None:
+    assert Widget.from_dict(_widget("w").to_dict() | {"options": {"round": 7}}).options == {"round": 7}
 
 
 def test_empty_label_unit_and_no_rounding_are_allowed() -> None:
