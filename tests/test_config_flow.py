@@ -4,7 +4,7 @@ import asyncio
 from unittest.mock import patch
 
 import pytest
-from homeassistant.config_entries import SOURCE_USER
+from homeassistant.config_entries import SOURCE_USER, ConfigEntryState
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType, InvalidData
 from pytest_homeassistant_custom_component.common import MockConfigEntry
@@ -271,6 +271,16 @@ async def test_scan_hides_configured_devices_and_updates_their_host(hass: HomeAs
     )
     assert list(result["data_schema"].schema["host"].container) == ["192.0.2.11"]
     assert entry.data["host"] == HOST
+
+
+async def test_scan_reloads_a_loaded_entry_whose_host_changed(hass: HomeAssistant) -> None:
+    entry = MockConfigEntry(
+        domain=DOMAIN, unique_id="btn_918274", data={"host": "192.0.2.99"}, state=ConfigEntryState.LOADED
+    )
+    entry.add_to_hass(hass)
+    with patch.object(hass.config_entries, "async_schedule_reload") as reload:
+        await _scan(hass, {HOST: load_device_config("reference_3.1.9-V2"), "192.0.2.11": _other_device()})
+    reload.assert_called_once_with(entry.entry_id)
 
 
 async def test_scan_lists_device_with_malformed_core(hass: HomeAssistant) -> None:
