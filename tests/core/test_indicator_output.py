@@ -107,6 +107,11 @@ def test_an_undrawable_label_is_a_problem() -> None:
     ]
 
 
+def test_an_unused_static_label_is_not_checked() -> None:
+    settings = _settings(Indicator(5, HEATING, label="Hot 🔥", label_entity="climate.home"))
+    assert validate(settings, LAYOUT) == []
+
+
 def test_the_preview_shows_label_and_led_colours() -> None:
     from datetime import UTC, datetime
 

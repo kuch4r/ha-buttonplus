@@ -39,7 +39,7 @@ class Home:
             + [
                 Problem("indicator_label_undrawable", indicator_ref(i))
                 for i in config.indicators
-                if drawable(i.label)[1]
+                if not i.label_entity and drawable(i.label)[1]  # an entity label replaces the text
             ]
         )
 
