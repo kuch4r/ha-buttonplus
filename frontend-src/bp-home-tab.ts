@@ -11,7 +11,7 @@ import {
   withStarter,
   type WidgetSource,
 } from "./home";
-import type { HomeWidget } from "./home-geometry";
+import { STEP, snap, type HomeWidget } from "./home-geometry";
 import type { Settings } from "./types";
 
 const CLOCK_FORMATS = ["time", "time_12h", "date", "weekday"];
@@ -83,6 +83,12 @@ export class BpHomeTab extends LitElement {
     this._emit(withOption(this.settings!, w.id, key, value));
   }
 
+  /** Typed positions and widths land on the same 5 % grid as dragging; NaN stays for the backend to refuse. */
+  private _snapped(name: "x" | "y" | "width" | "fontsize", value: number): number {
+    if (name === "fontsize") return value;
+    return name === "width" ? Math.max(STEP, snap(value)) : snap(value);
+  }
+
   private _number(w: HomeWidget, name: "x" | "y" | "width" | "fontsize", label: string, step: number) {
     return html`<label
       >${label}
@@ -92,7 +98,7 @@ export class BpHomeTab extends LitElement {
         step=${step}
         .value=${String(w[name])}
         ?disabled=${this.disabled}
-        @change=${(e: Event) => this._patch(w, { [name]: num(e) })}
+        @change=${(e: Event) => this._patch(w, { [name]: this._snapped(name, num(e)) })}
     /></label>`;
   }
 

@@ -72,6 +72,12 @@ it("edits the selected widget's geometry as numbers", async () => {
   expect(temp().x).toBe(50);
   change("width", "");
   expect(temp().width).toBeNaN();
+  change("y", "33");
+  expect(temp().y).toBe(35);
+  change("width", "2");
+  expect(temp().width).toBe(5);
+  change("width", "47");
+  expect(temp().width).toBe(45);
   change("align", "right");
   expect(temp().align).toBe("right");
 });
