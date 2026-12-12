@@ -2,7 +2,8 @@
 
 from custom_components.buttonplus.core.compiler import requirements
 from custom_components.buttonplus.core.features.home import HOME
-from custom_components.buttonplus.core.inputs import EntityState, Inputs
+from custom_components.buttonplus.core.inputs import EntityState, Inputs, template_problems
+from custom_components.buttonplus.core.plan import Problem
 from custom_components.buttonplus.core.requirements import Requirements
 from custom_components.buttonplus.core.settings import DeviceSettings, HomeSettings, Widget, default_settings
 
@@ -55,3 +56,19 @@ def test_inputs_give_states_by_entity_and_by_domain() -> None:
     assert inputs.state("sensor.missing") is None
     assert inputs.domain("update") == {"update.a": a, "update.b": b}
     assert Inputs().domain("update") == {}
+
+
+def test_templates_and_notifications_combine() -> None:
+    a = Requirements(templates=frozenset({"{{ 1 }}"}))
+    b = Requirements(templates=frozenset({"{{ 2 }}"}), notifications=True)
+    assert a | b == Requirements(templates=frozenset({"{{ 1 }}", "{{ 2 }}"}), notifications=True)
+    assert Requirements(notifications=True)
+    assert a
+
+
+def test_template_errors_become_problems() -> None:
+    inputs = Inputs(templates={"{{ 1 }}": "1"}, template_errors={"{{ x | int }}": "no default"})
+    assert inputs.template("{{ 1 }}") == "1"
+    assert inputs.template("{{ x | int }}") is None
+    assert template_problems(inputs) == [Problem("template_error", "{{ x | int }}")]
+    assert template_problems(Inputs()) == []
