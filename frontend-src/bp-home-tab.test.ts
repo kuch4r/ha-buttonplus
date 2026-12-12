@@ -64,7 +64,7 @@ it("lists the widgets and selects one", async () => {
 });
 
 it("edits the selected widget's geometry as numbers", async () => {
-  const { field, change, temp } = await mount("temp");
+  const { el, emitted, field, change, temp } = await mount("temp");
   expect(field("y")!.value).toBe("60");
   change("fontsize", "2");
   expect(temp()).toMatchObject({ fontsize: 2, y: 60 });
@@ -74,6 +74,12 @@ it("edits the selected widget's geometry as numbers", async () => {
   expect(temp().width).toBeNaN();
   change("y", "33");
   expect(temp().y).toBe(35);
+  el.settings = emitted.at(-1)!;
+  await el.updateComplete;
+  change("y", "36");
+  el.settings = emitted.at(-1)!;
+  await el.updateComplete;
+  expect(field("y")!.value).toBe("35");
   change("width", "2");
   expect(temp().width).toBe(5);
   change("width", "47");

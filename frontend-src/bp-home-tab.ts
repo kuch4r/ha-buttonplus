@@ -1,4 +1,5 @@
 import { LitElement, css, html, nothing } from "lit";
+import { live } from "lit/directives/live.js";
 import { num, str } from "./form";
 import {
   SOURCES,
@@ -96,7 +97,7 @@ export class BpHomeTab extends LitElement {
         type="number"
         name=${name}
         step=${step}
-        .value=${String(w[name])}
+        .value=${live(String(w[name]))}
         ?disabled=${this.disabled}
         @change=${(e: Event) => this._patch(w, { [name]: this._snapped(name, num(e)) })}
     /></label>`;
