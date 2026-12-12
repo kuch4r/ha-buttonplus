@@ -15,4 +15,4 @@ npm run typecheck && npm test && npm run build       # panel (frontend-src/, Typ
 ```
 - The built bundle is not committed; releases ship it in `buttonplus.zip`.
 - `strings.json` must be copied to `translations/en.json` after edits.
-- Panel tests (vitest) render `tests/fixtures/preview/*.json`, page models built by the core; `tests/core/test_preview.py` fails when they go stale.
+- Panel tests (vitest) use `tests/fixtures/preview/*.json` (page models) and `tests/fixtures/settings/default.json`, both built by the core; `tests/core/test_preview.py` and `test_settings.py` fail when they go stale.

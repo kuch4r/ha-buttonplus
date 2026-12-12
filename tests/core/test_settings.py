@@ -1,5 +1,8 @@
 """Settings are plain data: defaults, dict round trip, refusal of malformed input."""
 
+import json
+from pathlib import Path
+
 import pytest
 
 from custom_components.buttonplus.core.settings import (
@@ -108,3 +111,9 @@ def test_a_clock_format_must_be_text() -> None:
     data["home"]["widgets"][0]["options"] = {"format": 5}
     with pytest.raises(SettingsError):
         DeviceSettings.from_dict(data)
+
+
+def test_frontend_fixture_is_the_default_settings() -> None:
+    """The panel's tests edit this draft; keep it in step with the core."""
+    fixture = Path(__file__).parents[1] / "fixtures" / "settings" / "default.json"
+    assert json.loads(fixture.read_text(encoding="utf-8")) == default_settings().to_dict()

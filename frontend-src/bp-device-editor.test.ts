@@ -1,0 +1,134 @@
+// @vitest-environment happy-dom
+import { afterEach, expect, it, vi } from "vitest";
+import reference from "../tests/fixtures/preview/reference_3.1.9-V2.json";
+import defaults from "../tests/fixtures/settings/default.json";
+import "./bp-device-editor";
+import type { BpDeviceEditor } from "./bp-device-editor";
+import type { BpGeneralTab } from "./bp-general-tab";
+import type { DeviceStatus, HomeAssistant, Settings } from "./types";
+
+const live: DeviceStatus = { state: "live", online: true, revision: 3, applied_revision: 3, problems: [] };
+
+function fakeHass(handlers: Record<string, (msg: Record<string, unknown>) => unknown> = {}) {
+  const calls: Record<string, unknown>[] = [];
+  const defaultsByType: Record<string, (msg: Record<string, unknown>) => unknown> = {
+    "buttonplus/settings/get": () => ({ settings: defaults, revision: 3 }),
+    "buttonplus/device/status": () => live,
+    "buttonplus/settings/validate": () => ({ problems: [] }),
+    "buttonplus/settings/apply": () => ({ revision: 4 }),
+  };
+  const hass: HomeAssistant = {
+    callWS: vi.fn(async (msg: Record<string, unknown>) => {
+      calls.push(msg);
+      const handler = handlers[msg.type as string] ?? defaultsByType[msg.type as string];
+      return handler(msg);
+    }) as HomeAssistant["callWS"],
+    connection: {
+      subscribeMessage: vi.fn(async (callback: (event: never) => void) => {
+        callback(reference as never);
+        return () => undefined;
+      }) as HomeAssistant["connection"]["subscribeMessage"],
+    },
+  };
+  return { hass, calls };
+}
+
+const settle = async (el: BpDeviceEditor) => {
+  for (let i = 0; i < 5; i++) {
+    await new Promise((r) => setTimeout(r, 0));
+    await el.updateComplete;
+  }
+};
+
+async function mount(hass: HomeAssistant) {
+  const el = document.createElement("bp-device-editor") as BpDeviceEditor;
+  el.hass = hass;
+  el.entryId = "entry1";
+  document.body.append(el);
+  await settle(el);
+  const root = el.shadowRoot!;
+  const tab = root.querySelector("bp-general-tab") as BpGeneralTab;
+  const edit = async (patch: Partial<Settings["general"]>) => {
+    const settings = { ...(defaults as Settings), general: { ...(defaults as Settings).general, ...patch } };
+    tab.dispatchEvent(new CustomEvent("settings-changed", { detail: { settings } }));
+    await settle(el);
+  };
+  const apply = async () => {
+    root.querySelector<HTMLButtonElement>("button.apply")!.click();
+    await settle(el);
+  };
+  return { el, root, tab, edit, apply };
+}
+
+afterEach(() => document.body.replaceChildren());
+
+it("loads the draft, the status banner and the preview", async () => {
+  const { root, tab } = await mount(fakeHass().hass);
+  expect(tab.settings).toEqual(defaults);
+  expect(tab.buttons).toEqual([3, 4, 5, 6, 7, 8]);
+  expect(root.querySelector(".banner.ok")?.textContent).toMatch(/up to date/);
+  expect(root.querySelector("bp-device-preview")).not.toBeNull();
+});
+
+it("applies the edited settings with the revision they were loaded at", async () => {
+  const { hass, calls } = fakeHass();
+  const { edit, apply } = await mount(hass);
+  await edit({ inactivity_timeout: 60 });
+  await apply();
+  const sent = calls.find((c) => c.type === "buttonplus/settings/apply")!;
+  expect(sent.revision).toBe(3);
+  expect((sent.settings as Settings).general.inactivity_timeout).toBe(60);
+  await edit({ inactivity_timeout: 90 });
+  await apply();
+  expect(calls.filter((c) => c.type === "buttonplus/settings/apply").at(-1)!.revision).toBe(4);
+});
+
+it("shows an apply error", async () => {
+  const { hass } = fakeHass({
+    "buttonplus/settings/apply": () => Promise.reject({ code: "apply_failed", message: "Device rejected the config" }),
+  });
+  const { root, edit, apply } = await mount(hass);
+  await edit({ inactivity_timeout: 60 });
+  await apply();
+  expect(root.querySelector('[role="alert"]')?.textContent).toMatch(/Device rejected the config/);
+  expect(root.querySelector(".reload")).toBeNull();
+});
+
+it("offers a reload when the settings were changed elsewhere", async () => {
+  const { hass, calls } = fakeHass({
+    "buttonplus/settings/apply": () => Promise.reject({ code: "stale_revision", message: "Changed elsewhere" }),
+  });
+  const { root, edit, apply } = await mount(hass);
+  await edit({ inactivity_timeout: 60 });
+  await apply();
+  root.querySelector<HTMLButtonElement>(".reload")!.click();
+  await settle(root.host as BpDeviceEditor);
+  expect(calls.filter((c) => c.type === "buttonplus/settings/get")).toHaveLength(2);
+  expect(root.querySelector('[role="alert"]')).toBeNull();
+});
+
+it("lists problems and blocks apply until they are fixed", async () => {
+  const { hass } = fakeHass({
+    "buttonplus/settings/validate": (msg) =>
+      (msg.settings as Settings).general.navigation.previous === 1
+        ? { problems: [{ code: "nav_button_missing", ref: "general/navigation" }] }
+        : { problems: [] },
+  });
+  const { root, edit } = await mount(hass);
+  await edit({ navigation: { previous: 1, next: 2 } });
+  expect(root.querySelector(".problems")?.textContent).toMatch(/navigation button/);
+  expect(root.querySelector<HTMLButtonElement>("button.apply")!.disabled).toBe(true);
+  await edit({ navigation: { previous: 5, next: 6 } });
+  expect(root.querySelector(".problems")).toBeNull();
+  expect(root.querySelector<HTMLButtonElement>("button.apply")!.disabled).toBe(false);
+});
+
+it("shows malformed settings and blocks apply", async () => {
+  const { hass } = fakeHass({
+    "buttonplus/settings/validate": () => Promise.reject({ code: "invalid_settings", message: "Expected an integer" }),
+  });
+  const { root, edit } = await mount(hass);
+  await edit({ inactivity_timeout: NaN });
+  expect(root.querySelector(".invalid")?.textContent).toMatch(/Expected an integer/);
+  expect(root.querySelector<HTMLButtonElement>("button.apply")!.disabled).toBe(true);
+});

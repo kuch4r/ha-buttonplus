@@ -42,3 +42,50 @@ export interface PageModel {
   items: PreviewItem[];
   buttons: PreviewButton[];
 }
+
+export type BrightnessMode = "lux" | "sun" | "time";
+
+export interface Brightness {
+  mode: BrightnessMode;
+  minimum: number;
+  maximum: number;
+  sensor: string | null;
+  dark_lux: number;
+  bright_lux: number;
+  low_elevation: number;
+  high_elevation: number;
+  day_start: string;
+  night_start: string;
+  hysteresis: number;
+  night_off: boolean;
+}
+
+export interface Navigation {
+  previous: number | null;
+  next: number | null;
+}
+
+export interface General {
+  inactivity_timeout: number;
+  brightness: Brightness;
+  navigation: Navigation;
+}
+
+/** The draft as `settings/get` returns it; only `general` is edited here, the rest round-trips. */
+export interface Settings {
+  general: General;
+  [section: string]: unknown;
+}
+
+export interface Problem {
+  code: string;
+  ref: string;
+}
+
+export interface DeviceStatus {
+  state: string;
+  online: boolean;
+  revision: number;
+  applied_revision: number | null;
+  problems: Problem[];
+}

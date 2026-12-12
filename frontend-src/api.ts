@@ -1,4 +1,4 @@
-import type { Device, HomeAssistant, PageModel } from "./types";
+import type { Device, DeviceStatus, HomeAssistant, PageModel, Problem, Settings } from "./types";
 
 export const listDevices = (hass: HomeAssistant): Promise<Device[]> =>
   hass.callWS<Device[]>({ type: "buttonplus/devices" });
@@ -16,3 +16,20 @@ export const subscribePreview = (
   callback: (model: PageModel) => void,
 ): Promise<() => void> =>
   hass.connection.subscribeMessage<PageModel>(callback, { type: "buttonplus/preview/subscribe", entry_id: entryId });
+
+export const getSettings = (hass: HomeAssistant, entryId: string) =>
+  hass.callWS<{ settings: Settings; revision: number }>({ type: "buttonplus/settings/get", entry_id: entryId });
+
+export const getStatus = (hass: HomeAssistant, entryId: string) =>
+  hass.callWS<DeviceStatus>({ type: "buttonplus/device/status", entry_id: entryId });
+
+export const validateSettings = (hass: HomeAssistant, entryId: string, settings: Settings) =>
+  hass.callWS<{ problems: Problem[] }>({ type: "buttonplus/settings/validate", entry_id: entryId, settings });
+
+/** `revision` is the draft the settings were edited from; a newer draft makes this fail with `stale_revision`. */
+export const applySettings = (hass: HomeAssistant, entryId: string, settings: Settings, revision: number) =>
+  hass.callWS<{ revision: number }>({ type: "buttonplus/settings/apply", entry_id: entryId, settings, revision });
+
+export function errorCode(err: unknown): string | undefined {
+  return typeof err === "object" && err !== null && "code" in err ? String(err.code) : undefined;
+}

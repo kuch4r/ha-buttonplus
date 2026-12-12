@@ -1,0 +1,63 @@
+import type { Brightness, DeviceStatus, General, Navigation, Problem, Settings } from "./types";
+
+/** Button positions present on this layout: connector n holds 2n-1 and 2n. */
+export const buttonPositions = (connectors: number[]): number[] =>
+  connectors.flatMap((type, index) => (type === 0 ? [] : [2 * index + 1, 2 * index + 2]));
+
+export const withGeneral = (settings: Settings, patch: Partial<General>): Settings => ({
+  ...settings,
+  general: { ...settings.general, ...patch },
+});
+
+export const withBrightness = (settings: Settings, patch: Partial<Brightness>): Settings =>
+  withGeneral(settings, { brightness: { ...settings.general.brightness, ...patch } });
+
+const partner = (position: number): number => (position % 2 ? position + 1 : position - 1);
+
+/**
+ * Previous and next are set together or not at all. Picking one side fills the other with
+ * its neighbour on the same module, else the first other button.
+ */
+export function navigationWith(
+  nav: Navigation,
+  side: keyof Navigation,
+  position: number | null,
+  positions: number[],
+): Navigation {
+  if (position === null) return { previous: null, next: null };
+  const other: keyof Navigation = side === "previous" ? "next" : "previous";
+  let otherPosition = nav[other];
+  if (otherPosition === null || otherPosition === position) {
+    otherPosition = positions.includes(partner(position))
+      ? partner(position)
+      : (positions.find((p) => p !== position) ?? null);
+  }
+  if (otherPosition === null) return { previous: null, next: null };
+  return side === "previous" ? { previous: position, next: otherPosition } : { previous: otherPosition, next: position };
+}
+
+const PROBLEMS: Record<string, string> = {
+  no_display: "Home has widgets but this device has no display.",
+  widget_overflow: "A widget runs off the right edge of the screen.",
+  too_many_display_items: "Too many screen items; the extra ones are left out.",
+  nav_button_missing: "A navigation button is not on this device.",
+};
+
+export const problemText = (problem: Problem): string =>
+  PROBLEMS[problem.code] ?? `${problem.code} (${problem.ref})`;
+
+export interface StatusSummary {
+  level: "ok" | "warning" | "error";
+  text: string;
+}
+
+export function statusSummary(status: DeviceStatus): StatusSummary {
+  if (!status.online) return { level: "error", text: "Offline: the device does not answer." };
+  if (status.state === "detached")
+    return { level: "warning", text: "Detached after a backup restore: Apply to take the device over again." };
+  if (status.state === "applying" || status.state === "verifying")
+    return { level: "warning", text: "Applying settings to the device…" };
+  if (status.applied_revision !== status.revision)
+    return { level: "warning", text: "The saved settings are not on the device yet: Apply them." };
+  return { level: "ok", text: "Online and up to date." };
+}
