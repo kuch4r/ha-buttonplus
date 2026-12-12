@@ -86,7 +86,7 @@ offline -> syncing -> live -> applying -> verifying -> syncing -> live
 - **Apply** holds a per-device lock: save draft -> `POST /configsave` -> poll `GET /config` until the device answers and its owned fields match -> wait for the device on MQTT -> swap SlotMap -> `syncing`. Only then is the draft promoted to "applied". Failure at any point leaves "applied" untouched and reports the problem to the panel.
 - Settings are stored as two generations: `draft` (what the panel edits) and `applied` (what the device runs, with a hash).
 - **Drift check** compares owned fields only: `compile(applied, layout, device_config) == device_config`. Firmware-added defaults therefore never raise a repair.
-- **Device reboot / broker reconnect** -> `syncing`. Detection signal **[probe]**: availability/LWT topic if the firmware has one, else first MQTT message after silence plus an HTTP poll. A slow periodic full refresh heals lost messages either way.
+- **Device reboot / broker reconnect** -> `syncing`. The firmware has no availability/LWT topic (probe), so detection is the HTTP poll plus the first MQTT message after silence (sensors publish every 10 s). A slow periodic full refresh heals lost messages either way.
 
 ## 5. Data flows
 
@@ -105,8 +105,8 @@ An `event` entity fires for every press regardless. Service calls carry an HA `C
 | Topic | Decision | Fallback |
 |---|---|---|
 | Values, labels | HA publishes to default-schema `.../set` topics. Only label, value, unit and SVG can change at runtime; colours and positions are config. | - |
-| Page switching | **Device-side** by default: navigation buttons are compiled to publish `next`/`previous` to the device's own `page/set`, so paging works with HA down and has no round trip. HA still sends `page/set` for inactivity return and jump actions. **[probe]** | HA-driven switching as in the blueprints. |
-| Current page | Device's page state topic is the truth; presses on page-specific buttons correct it. **[probe]** | Button-id correction only, plus `page/set` re-assert after resync. |
+| Page switching | **HA-driven** (probe: the firmware does not switch pages itself). A navigation press publishes `page/set` with the target page; inactivity return and jump actions use the same path. Paging needs HA running. | - |
+| Current page | HA knows the page it set; the device confirms on `page/state` after every `page/set` (probe). Re-asserted after resync. | - |
 | Retain | Retained for values, LEDs and brightness, exactly as the working blueprints do; never for `page/set`. Stale retained topics from an older compiled config and from the blueprints are cleared on apply. | - |
 | Empty payloads | Never sent (firmware has rebooted on them); a single space clears a field. **[probe]** | - |
 | Publish rate | Rate-limited queue from day one; limit set from probe measurements. | Conservative default (10 msg/s). |
@@ -141,6 +141,20 @@ An `event` entity fires for every press regardless. Service calls carry an HA `C
 
 `tools/probe_device.py` is run by the owner against the real device and writes a capture folder that is committed as test fixtures: config export, MQTT trace of boot, short press, long press, hold, page change (button, web UI, `page/set`), `configsave` round trip with timing, retained topics, and a burst-rate test. It answers the open questions in `REVIEW.md` and settles every **[probe]** item. The fake device is then written to reproduce those captures.
 
+### Results on 3.1.9-V2 (captures in `tests/fixtures/device/captures/3.1.9-V2/`)
+
+| Question | Answer |
+|---|---|
+| Press payloads (Q5) | `button/<pos>-<page>/pushbutton` with `{"event_type": ...}`. Short: `click`, `release`, `shortpress`. Long/hold: `click`, `longpress` repeated (first after about 0.9 s, then about every 20 ms), `release`; no `shortpress`. |
+| Page (Q1) | `page/state` echoes every `page/set`. The firmware never switches pages on its own (owner-confirmed), and a page change in the web UI publishes nothing. Pages are numbered from 1; page 0 items and buttons show on every page. |
+| Availability (Q3) | None. After boot the device publishes non-retained `.../state` topics for labels, LEDs and display items. |
+| Sensors (Q17) | `sensor/<sensorid>` every `interval` seconds (10 s in the reference config). |
+| Brightness (Q8) | `brightness/set` -> `brightness/state`. |
+| HA discovery (Q15 partly) | With `hassdiscovery` on, the device publishes retained `homeassistant/.../config` for events, LED lights, display-item texts, page number (min 1) and sensors. |
+| Not answered (probe is read-only) | `configsave` behaviour (Q2), limits and burst rate (Q10, Q12), empty payloads (Q9), page-0/page-N overlap (Q6), glyphs (Q11). The applier verifies every push by reading `/config` back, and the first real push is logged to settle Q2. |
+
+The capture was taken with the owner's blueprints running; topics such as `displayitem/buttonplus/...` and `page/set` right after a press came from them, not from the firmware. Onboarding tells the user to disable those blueprints.
+
 ## 10. Panel and websocket API
 
 All commands are admin-only (`require_admin` on each command, not only on the panel).
@@ -166,7 +180,7 @@ Split of responsibility: the backend is authoritative for validation and for wha
 | Finding | Resolution |
 |---|---|
 | B1 inputs are not only entity state | `Requirements`/`Inputs`, input collector (section 3) |
-| B2 page drift, navigation dies with HA | Device-side navigation, device page state as truth (section 6) |
+| B2 page drift, navigation dies with HA | Planned device-side navigation; the probe showed the firmware cannot switch pages itself, so paging is HA-driven and HA tracks the page it set (section 6, section 9 results) |
 | B3 apply races render loop | State machine, draft/applied, verify before promote (section 4) |
 | B4 layered and time-driven outputs | Compositor, `now` + `next_wakeup`; steady LED colours only (sections 3, 6) |
 | B5 broker push | Explicit broker step, one owned broker, verify by first message (section 6) |
