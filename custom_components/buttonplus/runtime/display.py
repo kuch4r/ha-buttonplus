@@ -26,9 +26,10 @@ from ..core.brightness import Inputs, level, light_sensor, manual_until, screen_
 from ..core.compiler import requirements
 from ..core.inputs import Inputs as StateInputs
 from ..core.navigation import HOME_PAGE, pages, return_home_at
+from ..core.notifications import Notice, acknowledge, advance, pending_ack
 from ..core.render import render
 from ..core.topics import Topics, parse_press
-from ..store import SettingsStore
+from ..store import NoticeStore, SettingsStore
 from . import DeviceRuntime
 from .device_state import DeviceState
 from .input_collector import InputCollector
@@ -53,7 +54,9 @@ class DisplayOutput:
         self._timer: CALLBACK_TYPE | None = None
         self._inactivity: CALLBACK_TYPE | None = None
         self.pages = PageTracker()
-        self.presses = PressRouter(hass, entry.entry_id, self.pages, self.set_page, self._wake)
+        self.presses = PressRouter(
+            hass, entry.entry_id, self.pages, self.set_page, self._wake, self._acknowledge
+        )
         self._inputs = Inputs()
         self._level: int | None = None  # last level with the screen on
         self._awake_until: datetime | None = None
@@ -64,8 +67,11 @@ class DisplayOutput:
         self._started = False
         self._input_listeners: list[Callable[[], None]] = []
         self._collector = InputCollector(hass, lambda: self._inputs_changed())
+        self._notice_store = NoticeStore(hass, entry.entry_id)
+        self.notices: dict[str, Notice] = {}
 
     async def async_start(self) -> None:
+        self.notices = await self._notice_store.async_load()
         for topic in self.topics.subscriptions:
             self._unsubs.append(await mqtt.async_subscribe(self._hass, topic, self._message))
         self._unsubs.append(self._runtime.async_add_listener(self._online_changed))
@@ -103,7 +109,10 @@ class DisplayOutput:
         now = dt_util.now()
         if self._manual and now >= self._manual[1]:
             self._manual = None
-        result = render(self._store.applied, self._runtime.layout, self.topics, now, self.inputs)
+        self._advance_notices()
+        result = render(
+            self._store.applied, self._runtime.layout, self.topics, now, self.inputs, self.notices
+        )
         desired = dict(result.desired)
         bright = level(
             self._store.applied.general.brightness,
@@ -149,7 +158,10 @@ class DisplayOutput:
             awake_until=self._awake_until,
             manual_until=self._manual[1] if self._manual else None,
         )
-        self.presses.handle(button, press, self._runtime.layout, applied if acting else None, screen_off=dark)
+        ack = pending_ack(applied.general.notifications, self.inputs, self.notices) if applied else None
+        self.presses.handle(
+            button, press, self._runtime.layout, applied if acting else None, screen_off=dark, pending_ack=ack
+        )
 
     @property
     def inputs(self) -> StateInputs:
@@ -182,6 +194,24 @@ class DisplayOutput:
     def add_brightness_listener(self, listener: Callable[[], None]) -> Callable[[], None]:
         self._brightness_listeners.append(listener)
         return lambda: self._brightness_listeners.remove(listener)
+
+    @callback
+    def _advance_notices(self) -> None:
+        assert self._store.applied is not None
+        notices = advance(self._store.applied.general.notifications, self.notices, self.inputs)
+        if notices != self.notices:
+            self._set_notices(notices)
+
+    @callback
+    def _set_notices(self, notices: dict[str, Notice]) -> None:
+        self.notices = notices
+        self._notice_store.save(notices)
+
+    @callback
+    def _acknowledge(self, rule_id: str) -> None:
+        """A press cleared the shown rule; it stays hidden until its trigger fires anew."""
+        self._set_notices(acknowledge(self.notices, rule_id))
+        self.render()
 
     @callback
     def _wake(self) -> None:

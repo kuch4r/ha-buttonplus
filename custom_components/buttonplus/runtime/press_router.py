@@ -11,7 +11,7 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.dispatcher import async_dispatcher_send
 
 from ..const import DOMAIN
-from ..core.actions import CallService, SetPage, Wake
+from ..core.actions import Acknowledge, CallService, SetPage, Wake
 from ..core.layout import Layout
 from ..core.navigation import nav_buttons, pages
 from ..core.presses import PressInput, feature_actions, route
@@ -35,12 +35,14 @@ class PressRouter:
         pages_: PageTracker,
         set_page: Callable[[int], None],
         wake: Callable[[], None],
+        acknowledge: Callable[[str], None],
     ) -> None:
         self._hass = hass
         self._signal = press_signal(entry_id)
         self._pages = pages_
         self._set_page = set_page
         self._wake = wake
+        self._acknowledge = acknowledge
 
     @callback
     def handle(
@@ -51,6 +53,7 @@ class PressRouter:
         settings: DeviceSettings | None,
         *,
         screen_off: bool = False,
+        pending_ack: str | None = None,
     ) -> None:
         """`settings` are the applied ones; None while nothing may be published."""
         self._pages.press(button)
@@ -65,6 +68,7 @@ class PressRouter:
                 nav=nav_buttons(layout, settings.general.navigation),
                 order=pages(settings),
                 screen_off=screen_off,
+                pending_ack=pending_ack,
                 actions=feature_actions(settings, layout),
             )
         )
@@ -73,6 +77,8 @@ class PressRouter:
                 self._set_page(action.page)
             elif isinstance(action, Wake):
                 self._wake()
+            elif isinstance(action, Acknowledge):
+                self._acknowledge(action.rule)
             elif isinstance(action, CallService):
                 self._hass.async_create_task(self._call(action, button))
 

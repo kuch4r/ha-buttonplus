@@ -21,7 +21,7 @@ from .runtime import DeviceRuntime
 from .runtime.applier import Applier
 from .runtime.display import DisplayOutput
 from .runtime.repair import DriftWatcher
-from .store import BackupStore, SettingsStore
+from .store import BackupStore, NoticeStore, SettingsStore
 from .websocket_api import async_register as async_register_websocket
 from .websocket_api import unloaded_signal
 
@@ -78,3 +78,4 @@ async def async_remove_entry(hass: HomeAssistant, entry: ButtonPlusConfigEntry) 
     """Removing the device from HA also deletes its backup and settings."""
     await BackupStore(hass, entry.data[CONF_MACID]).async_remove()
     await SettingsStore(hass, entry.entry_id).async_remove()
+    await NoticeStore(hass, entry.entry_id).async_remove()

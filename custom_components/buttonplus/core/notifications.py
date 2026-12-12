@@ -1,10 +1,20 @@
 """Notification rules: which one is shown, and the LEDs it lights. No HA imports.
 
-Rules are listed highest priority first. Only the first active rule is shown, on every page
-including the navigation buttons; it clears by itself once its trigger ends.
+Rules are listed highest priority first. Only the first shown rule lights, on every page
+including the navigation buttons. An "auto" rule is shown while its trigger holds. A "press"
+rule latches: a new trigger instance makes it pending, and it stays shown, even after the
+trigger ends, until a press acknowledges it. It is then hidden until the trigger fires anew.
+
+Trigger instances: a condition fires anew when it turns true again; "update" when an update
+entity offers a version not seen before; "notification" when a new persistent notification
+appears. An update installed or a notification dismissed does not re-trigger.
 """
 
 from __future__ import annotations
+
+from collections.abc import Mapping
+from dataclasses import dataclass, replace
+from typing import Any
 
 from . import indicators
 from .compositor import LedLayer, Priority
@@ -25,6 +35,96 @@ def is_active(rule: NotificationRule, inputs: Inputs) -> bool:
 
 def active_rule(rules: tuple[NotificationRule, ...], inputs: Inputs) -> NotificationRule | None:
     return next((rule for rule in rules if is_active(rule, inputs)), None)
+
+
+@dataclass(frozen=True)
+class Notice:
+    """A "press" rule's state, persisted so an acknowledgement survives a restart."""
+
+    pending: bool = False
+    seen: frozenset[str] = frozenset()  # the trigger instances present at the last look
+
+    @classmethod
+    def from_dict(cls, data: Mapping[str, Any]) -> Notice:
+        return cls(bool(data.get("pending")), frozenset(str(i) for i in data.get("seen", [])))
+
+    def to_dict(self) -> dict[str, Any]:
+        return {"pending": self.pending, "seen": sorted(self.seen)}
+
+
+def instances(rule: NotificationRule, inputs: Inputs) -> frozenset[str] | None:
+    """The trigger instances present now; None while the trigger's input is not known yet."""
+    trigger = rule.trigger
+    if trigger.kind == "update":
+        return frozenset(
+            f"{entity_id}@{state.attributes.get('latest_version', '')}"
+            for entity_id, state in inputs.domain("update").items()
+            if state.state == "on"
+        )
+    if trigger.kind == "notification":
+        return frozenset(inputs.notifications)
+    if trigger.kind == "template":
+        if inputs.template(trigger.template.strip()) is None:
+            return None
+    else:
+        state = inputs.state(trigger.entity)
+        if state is None or state.state in indicators.NO_STATE:  # attributes are gone too
+            return None
+    return frozenset({"on"}) if indicators.is_on(trigger, inputs) else frozenset()
+
+
+def advance(
+    rules: tuple[NotificationRule, ...], notices: Mapping[str, Notice], inputs: Inputs
+) -> dict[str, Notice]:
+    """Every "press" rule's next state; rules that are gone are forgotten."""
+    advanced = {}
+    for rule in rules:
+        if rule.clear != "press":
+            continue
+        notice = notices.get(rule.id, Notice())
+        present = instances(rule, inputs)
+        if present is not None:
+            seen = present | _still_offered(rule, notice.seen, present)
+            notice = Notice(notice.pending or bool(present - notice.seen), seen)
+        advanced[rule.id] = notice
+    return advanced
+
+
+def _still_offered(rule: NotificationRule, seen: frozenset[str], present: frozenset[str]) -> frozenset[str]:
+    """An update's version stays seen until the entity offers another one: an update entity
+    that is off or unavailable while its version list loads must not re-trigger the rule."""
+    if rule.trigger.kind != "update":
+        return frozenset()
+    offering = {instance.split("@", 1)[0] for instance in present}
+    return frozenset(i for i in seen if i.split("@", 1)[0] not in offering)
+
+
+def acknowledge(notices: Mapping[str, Notice], rule_id: str) -> dict[str, Notice]:
+    updated = dict(notices)
+    if rule_id in updated:
+        updated[rule_id] = replace(updated[rule_id], pending=False)
+    return updated
+
+
+def shown_rule(
+    rules: tuple[NotificationRule, ...], inputs: Inputs, notices: Mapping[str, Notice]
+) -> NotificationRule | None:
+    return next(
+        (
+            rule
+            for rule in rules
+            if (notices.get(rule.id, Notice()).pending if rule.clear == "press" else is_active(rule, inputs))
+        ),
+        None,
+    )
+
+
+def pending_ack(
+    rules: tuple[NotificationRule, ...], inputs: Inputs, notices: Mapping[str, Notice]
+) -> str | None:
+    """The shown rule if a press clears it: the next press acknowledges it instead of acting."""
+    rule = shown_rule(rules, inputs, notices)
+    return rule.id if rule is not None and rule.clear == "press" else None
 
 
 def led_layers(rule: NotificationRule | None, layout: Layout) -> list[LedLayer]:

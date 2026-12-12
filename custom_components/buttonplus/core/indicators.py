@@ -13,7 +13,7 @@ from .settings import Condition, Indicator
 
 ON_STATES = frozenset({"on", "open", "home", "playing", "unlocked", "true"})
 _TRUE_TEXT = frozenset({"1", "true", "yes", "on", "enable"})  # as HA's template conditions read text
-_NO_STATE = ("unavailable", "unknown")
+NO_STATE = ("unavailable", "unknown")
 
 
 def is_on(condition: Condition, inputs: Inputs) -> bool:
@@ -63,7 +63,7 @@ def label_text(indicator: Indicator, inputs: Inputs) -> str:
     elif indicator.label_attribute:
         value = state.attributes.get(indicator.label_attribute)
     else:
-        value = None if state.state in _NO_STATE else state.state
+        value = None if state.state in NO_STATE else state.state
     return drawable("--" if value is None else str(value))[0]
 
 
@@ -82,7 +82,7 @@ def _value(condition: Condition, inputs: Inputs) -> Any:
         return None
     if condition.attribute:
         return state.attributes.get(condition.attribute)
-    return None if state.state in _NO_STATE else state.state
+    return None if state.state in NO_STATE else state.state
 
 
 def _number(value: Any) -> float | None:

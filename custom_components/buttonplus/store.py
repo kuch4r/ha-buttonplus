@@ -10,12 +10,14 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.storage import Store
 
 from .const import DOMAIN
+from .core.notifications import Notice
 from .core.settings import DeviceSettings, default_settings
 
 _LOGGER = logging.getLogger(__name__)
 BACKUP_VERSION = 1
 SETTINGS_VERSION = 1
 SETTINGS_MINOR_VERSION = 1
+NOTICES_VERSION = 1
 
 
 class BackupError(Exception):
@@ -136,3 +138,22 @@ class SettingsStore:
                 "applied_generation": self.applied_generation,
             }
         )
+
+
+class NoticeStore:
+    """The "press" notification rules' states, so an acknowledgement survives a restart."""
+
+    def __init__(self, hass: HomeAssistant, entry_id: str) -> None:
+        self._store: Store[dict[str, Any]] = Store(hass, NOTICES_VERSION, f"{DOMAIN}.notices.{entry_id}")
+
+    async def async_load(self) -> dict[str, Notice]:
+        data = await self._store.async_load() or {}
+        return {rule_id: Notice.from_dict(notice) for rule_id, notice in data.items()}
+
+    def save(self, notices: dict[str, Notice]) -> None:
+        """Written shortly after, so a burst of state changes is one write."""
+        data = {rule_id: notice.to_dict() for rule_id, notice in notices.items()}
+        self._store.async_delay_save(lambda: data, 1)
+
+    async def async_remove(self) -> None:
+        await self._store.async_remove()

@@ -6,6 +6,7 @@ changes by time alone (the clock), so the runtime schedules exactly one timer.
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from decimal import ROUND_HALF_UP, Decimal
@@ -20,6 +21,7 @@ from .indicators import has_label, label_text, led_layers
 from .inputs import Inputs
 from .layout import Layout
 from .navigation import HOME_PAGE
+from .notifications import Notice
 from .settings import DeviceSettings, Widget
 from .topics import Topics, button_id
 
@@ -52,8 +54,14 @@ class Render:
 
 
 def render(
-    settings: DeviceSettings, layout: Layout, topics: Topics, now: datetime, inputs: Inputs | None = None
+    settings: DeviceSettings,
+    layout: Layout,
+    topics: Topics,
+    now: datetime,
+    inputs: Inputs | None = None,
+    notices: Mapping[str, Notice] | None = None,
 ) -> Render:
+    """`notices`: the "press" rules' states, as `notifications.advance` left them."""
     inputs = inputs or Inputs()
     slots = slot_map(settings, layout)
     desired: dict[str, str] = {}
@@ -76,12 +84,12 @@ def render(
             result = inputs.template(template_source(widget))
             text = PLACEHOLDER if result is None else result
         desired[topic] = drawable(text, charset(widget.fontsize))[0]
-    desired |= _button_output(settings, layout, topics, inputs)
+    desired |= _button_output(settings, layout, topics, inputs, notices or {})
     return Render(desired, next_wakeup, frozenset(volatile))
 
 
 def _button_output(
-    settings: DeviceSettings, layout: Layout, topics: Topics, inputs: Inputs
+    settings: DeviceSettings, layout: Layout, topics: Topics, inputs: Inputs, notices: Mapping[str, Notice]
 ) -> dict[str, str]:
     """LEDs and indicator labels. Labels are always sent, so a cleared retained label never
     blanks the one compiled into the device config. Without notification rules, only
@@ -93,7 +101,7 @@ def _button_output(
         positions = {(i.button, HOME_PAGE) for i in shown}
         slots = {key: button for key, button in slots.items() if key in positions}
     layers = led_layers(shown, inputs) + notifications.led_layers(
-        notifications.active_rule(rules, inputs), layout
+        notifications.shown_rule(rules, inputs, notices), layout
     )
     output = led_payloads(compose(layers, slots), topics)
     output |= {
