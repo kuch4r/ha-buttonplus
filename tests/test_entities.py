@@ -1,5 +1,7 @@
 """Per-device entities: one event entity per button and the active page select."""
 
+from unittest.mock import patch
+
 import pytest
 from homeassistant.const import STATE_UNKNOWN
 from homeassistant.core import HomeAssistant
@@ -8,6 +10,7 @@ from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant_custom_component.common import async_fire_mqtt_message
 
 from custom_components.buttonplus.core.apply_state import Event
+from tests.common import load_device_config
 from tests.test_display import PAGE_SET, PAGE_STATE, SENSOR, _page_sets, _press, _settle, entry, settings  # noqa: F401
 
 PAGE = "select.kitchen_page"
@@ -81,3 +84,12 @@ async def test_page_cannot_be_selected_while_detached(hass: HomeAssistant, entry
         await hass.services.async_call(
             "select", "select_option", {"entity_id": PAGE, "option": "home"}, blocking=True
         )
+
+
+async def test_a_new_module_adds_its_button_events(hass: HomeAssistant, entry) -> None:  # noqa: F811
+    config = load_device_config("reference_3.1.9-V2")
+    config["info"]["connectors"][0]["type"] = 1  # a bar plugged into the empty connector 1
+    with patch("custom_components.buttonplus.runtime.DeviceClient.get_config", return_value=config):
+        await entry.runtime_data.async_refresh()
+        await hass.async_block_till_done()
+        assert "event.kitchen_button_1" in _buttons(hass, entry)
