@@ -408,3 +408,36 @@ async def test_only_required_entities_render(hass: HomeAssistant, entry, freezer
         await hass.async_block_till_done()
         assert render.call_count == 1
     assert display.inputs.state("sensor.outdoor").state == "4.5"
+
+
+ENTITY_SETTINGS = {
+    **default_settings().to_dict(),
+    "home": {
+        "widgets": [
+            {
+                "id": "temp",
+                "source": "entity",
+                "x": 0,
+                "y": 0,
+                "width": 100,
+                "fontsize": 3,
+                "align": "left",
+                "options": {"entity": "sensor.outdoor", "round": 1},
+            }
+        ]
+    },
+}
+
+
+@pytest.mark.parametrize("settings", [ENTITY_SETTINGS])
+async def test_entity_widget_publishes_the_rounded_state(
+    hass: HomeAssistant, entry, mqtt_mock, freezer
+) -> None:
+    await _seen(hass, entry, mqtt_mock)
+    hass.states.async_set("sensor.outdoor", "4.46")
+    await _settle(hass, entry)
+    assert _clock_publishes(mqtt_mock)[-1] == (CLOCK, "4.5", 0, True)
+    hass.states.async_set("sensor.outdoor", "unavailable")
+    await _tick(hass, freezer, 2)  # past the input cooldown
+    await _settle(hass, entry)
+    assert _clock_publishes(mqtt_mock)[-1] == (CLOCK, "--", 0, True)

@@ -177,7 +177,12 @@ def ws_preview(hass: HomeAssistant, connection: websocket_api.ActiveConnection, 
         if timer:
             timer()
             timer = None
-        model, wakeup = page_model(runtime.store.draft, runtime.layout, dt_util.now())
+        model, wakeup = page_model(
+            runtime.store.draft,
+            runtime.layout,
+            dt_util.now(),
+            runtime.display.inputs if runtime.display else None,
+        )
         connection.send_message(websocket_api.event_message(msg["id"], model))
         if wakeup is not None:
             timer = async_track_point_in_time(hass, send, wakeup)

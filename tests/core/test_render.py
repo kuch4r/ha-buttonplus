@@ -3,8 +3,12 @@
 from datetime import UTC, datetime, timedelta
 from zoneinfo import ZoneInfo
 
+import pytest
+
+from custom_components.buttonplus.core.compiler import display_items
+from custom_components.buttonplus.core.inputs import EntityState, Inputs
 from custom_components.buttonplus.core.layout import parse_layout
-from custom_components.buttonplus.core.render import render
+from custom_components.buttonplus.core.render import PLACEHOLDER, render
 from custom_components.buttonplus.core.settings import DeviceSettings, default_settings
 from custom_components.buttonplus.core.topics import Topics
 from tests.common import load_device_config
@@ -63,12 +67,11 @@ def test_clock_format_option() -> None:
 
 def test_clock_uses_its_display_item_slot() -> None:
     settings = _with_widgets(_widget("other", "entity"), _widget("clock", "clock"))
-    assert render(settings, LAYOUT, TOPICS, NOW).desired == {TOPICS.item_value_set("1"): "07:05"}
+    assert render(settings, LAYOUT, TOPICS, NOW).desired[TOPICS.item_value_set("1")] == "07:05"
 
 
 def test_without_a_clock_there_is_no_wakeup() -> None:
     result = render(_with_widgets(_widget("other", "entity")), LAYOUT, TOPICS, NOW)
-    assert result.desired == {}
     assert result.next_wakeup is None
 
 
@@ -93,3 +96,83 @@ def test_next_render_is_in_the_future_during_the_repeated_hour() -> None:
     result = render(default_settings(), LAYOUT, TOPICS, second_0130)
     assert result.next_wakeup == datetime(2026, 10, 25, 1, 31, tzinfo=UTC)
     assert result.desired == {TOPICS.item_value_set("0"): "01:30"}
+
+
+VALUE = TOPICS.item_value_set("0")
+
+
+def _entity(state: str = "21.486", **options) -> tuple[DeviceSettings, Inputs]:
+    settings = _with_widgets(_widget("temp", "entity", entity="sensor.outdoor", **options))
+    attributes = {"unit_of_measurement": "°C", "humidity": 61.25, "condition": "Clear", "on": True}
+    return settings, Inputs(states={"sensor.outdoor": EntityState(state, attributes)})
+
+
+def _value(settings: DeviceSettings, inputs: Inputs) -> str:
+    return render(settings, LAYOUT, TOPICS, NOW, inputs).desired[VALUE]
+
+
+def test_entity_state_is_the_value() -> None:
+    assert _value(*_entity()) == "21.486"
+
+
+def test_entity_value_is_retained() -> None:
+    """Unlike the clock, a state is still true after a reboot without HA."""
+    settings, inputs = _entity()
+    assert render(settings, LAYOUT, TOPICS, NOW, inputs).volatile == frozenset()
+
+
+def test_entity_value_does_not_wake_the_renderer() -> None:
+    settings, inputs = _entity()
+    assert render(settings, LAYOUT, TOPICS, NOW, inputs).next_wakeup is None
+
+
+@pytest.mark.parametrize(
+    ("state", "places", "shown"),
+    [
+        ("21.486", 1, "21.5"),
+        ("21.45", 1, "21.5"),  # half up, like people expect, not half even
+        ("21.486", 0, "21"),
+        ("-0.04", 1, "-0.0"),
+        ("7", 2, "7.00"),
+        ("on", 1, "on"),
+        ("nan", 1, "nan"),
+        ("21.486", 10**9, "21.486"),  # more places than Decimal can hold
+    ],
+)
+def test_rounding(state: str, places: int, shown: str) -> None:
+    assert _value(*_entity(state, round=places)) == shown
+
+
+def test_an_attribute_instead_of_the_state() -> None:
+    assert _value(*_entity(attribute="humidity", round=1)) == "61.3"
+
+
+def test_text_and_boolean_attributes_are_not_rounded() -> None:
+    assert _value(*_entity(attribute="condition", round=1)) == "Clear"
+    assert _value(*_entity(attribute="on", round=1)) == "True"
+
+
+@pytest.mark.parametrize("state", ["unavailable", "unknown"])
+def test_no_state_shows_the_placeholder(state: str) -> None:
+    assert _value(*_entity(state)) == PLACEHOLDER
+
+
+def test_a_missing_entity_shows_the_placeholder() -> None:
+    settings, _ = _entity()
+    assert _value(settings, Inputs()) == PLACEHOLDER
+
+
+def test_a_missing_attribute_shows_the_placeholder() -> None:
+    assert _value(*_entity(attribute="pressure")) == PLACEHOLDER
+
+
+def test_an_unavailable_entity_keeps_its_attribute() -> None:
+    """HA drops attributes of an unavailable entity, so one that is still there is current."""
+    assert _value(*_entity("unavailable", attribute="humidity")) == "61.25"
+
+
+def test_unit_and_label_are_static_on_the_display_item() -> None:
+    settings, inputs = _entity(unit="°C", label="Outside")
+    item = display_items(settings, LAYOUT)[0]
+    assert (item["label"], item["unit"]) == ("Outside", "°C")
+    assert _value(settings, inputs) == "21.486"

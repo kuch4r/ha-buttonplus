@@ -1,21 +1,25 @@
 """What HA shows on the device right now: settings + layout + `now` -> desired topics.
 
-Pure; time is an input. `next_wakeup` is when the output changes by time alone (the
-clock), so the runtime schedules exactly one timer. Widgets that need HA inputs
-(entity, weather, template) join with the input collector.
+Pure; time and the HA states (`Inputs`) are inputs. `next_wakeup` is when the output
+changes by time alone (the clock), so the runtime schedules exactly one timer.
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
+from decimal import ROUND_HALF_UP, Decimal
+from typing import Any
 
 from .compiler import slot_map
+from .inputs import Inputs
 from .layout import Layout
-from .settings import DeviceSettings
+from .settings import DeviceSettings, Widget
 from .topics import Topics
 
 CLOCK_FORMAT = "%H:%M"
+PLACEHOLDER = "--"
+_NO_STATE = ("unavailable", "unknown")
 
 
 @dataclass(frozen=True)
@@ -25,18 +29,24 @@ class Render:
     volatile: frozenset[str] = frozenset()  # sent non-retained: stale after a reboot without HA
 
 
-def render(settings: DeviceSettings, layout: Layout, topics: Topics, now: datetime) -> Render:
+def render(
+    settings: DeviceSettings, layout: Layout, topics: Topics, now: datetime, inputs: Inputs | None = None
+) -> Render:
+    inputs = inputs or Inputs()
     slots = slot_map(settings, layout)
     desired: dict[str, str] = {}
     volatile: set[str] = set()
     next_wakeup: datetime | None = None
     for widget in settings.home.widgets:
         item = slots.get(f"home/{widget.id}")
-        if item is None or widget.source != "clock":
+        if item is None:
             continue
-        desired[topics.item_value_set(item)] = now.strftime(widget.options.get("format", CLOCK_FORMAT))
-        volatile.add(topics.item_value_set(item))
-        next_wakeup = _next_minute(now)
+        if widget.source == "clock":
+            desired[topics.item_value_set(item)] = now.strftime(widget.options.get("format", CLOCK_FORMAT))
+            volatile.add(topics.item_value_set(item))
+            next_wakeup = _next_minute(now)
+        elif widget.source == "entity":
+            desired[topics.item_value_set(item)] = entity_value(widget, inputs)
     return Render(desired, next_wakeup, frozenset(volatile))
 
 
@@ -44,3 +54,31 @@ def _next_minute(now: datetime) -> datetime:
     """In UTC, so a local hour repeated at a DST change is neither skipped nor in the past."""
     utc = now.astimezone(UTC).replace(second=0, microsecond=0)
     return utc + timedelta(minutes=1)
+
+
+def entity_value(widget: Widget, inputs: Inputs) -> str:
+    """The entity's state, or one of its attributes, rounded; unit and label are static."""
+    state = inputs.state(widget.options.get("entity", ""))
+    if state is None:
+        return PLACEHOLDER
+    attribute = widget.options.get("attribute")
+    if attribute:
+        value = state.attributes.get(attribute)
+    else:
+        value = None if state.state in _NO_STATE else state.state
+    if value is None:
+        return PLACEHOLDER
+    return _rounded(value, widget.options.get("round"))
+
+
+def _rounded(value: Any, places: int | None) -> str:
+    """Half up, so the preview shows what the device shows; text and non-finite numbers pass through."""
+    if places is None or isinstance(value, bool):
+        return str(value)
+    try:
+        number = Decimal(str(value))
+        if not number.is_finite():
+            return str(value)
+        return str(number.quantize(Decimal(1).scaleb(-places), ROUND_HALF_UP))
+    except ArithmeticError:  # also too many places for the context precision
+        return str(value)

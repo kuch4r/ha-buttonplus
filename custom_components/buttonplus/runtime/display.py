@@ -102,7 +102,7 @@ class DisplayOutput:
         now = dt_util.now()
         if self._manual and now >= self._manual[1]:
             self._manual = None
-        result = render(self._store.applied, self._runtime.layout, self.topics, now)
+        result = render(self._store.applied, self._runtime.layout, self.topics, now, self.inputs)
         desired = dict(result.desired)
         bright = level(
             self._store.applied.general.brightness,
