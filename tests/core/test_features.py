@@ -15,6 +15,7 @@ from custom_components.buttonplus.core.features.home import HOME
 from custom_components.buttonplus.core.layout import Layout, parse_layout
 from custom_components.buttonplus.core.navigation import HOME_PAGE
 from custom_components.buttonplus.core.plan import ItemPlan, PagePlan
+from custom_components.buttonplus.core.requirements import Requirements
 from custom_components.buttonplus.core.settings import default_settings
 from tests.common import load_device_config
 
@@ -34,6 +35,9 @@ class Dummy:
 
     def validate(self, config: DummyConfig, layout: Layout) -> list[Problem]:
         return [Problem("empty", "")] if not config.labels else []
+
+    def requirements(self, config: DummyConfig) -> Requirements:
+        return Requirements()
 
     def plan(self, config: DummyConfig, layout: Layout) -> PagePlan:
         return PagePlan(
