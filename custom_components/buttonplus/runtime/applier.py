@@ -66,9 +66,7 @@ class Applier:
             except (DeviceError, LayoutError, TimeoutError) as err:
                 self.machine = transition(self.machine, Event.FAILED)
                 raise ApplyError(f"Apply failed: {err}") from err
-            if generation == self._store.draft_generation:
-                await self._store.async_mark_applied(generation)
-            # else a newer draft was saved meanwhile and its apply is queued behind this one
+            await self._store.async_mark_applied(generation, settings)
             self.machine = transition(self.machine, Event.VERIFIED)
 
     async def _verify(self, compiled: dict[str, Any]) -> None:
