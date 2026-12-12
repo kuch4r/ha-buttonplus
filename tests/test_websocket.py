@@ -7,7 +7,7 @@ from homeassistant.core import HomeAssistant
 from pytest_homeassistant_custom_component.common import async_fire_time_changed
 
 from custom_components.buttonplus.runtime.applier import ApplyError
-from tests.test_display import entry, settings  # noqa: F401
+from tests.test_display import ENTITY_SETTINGS, entry, settings  # noqa: F401
 
 APPLY = "custom_components.buttonplus.runtime.applier.Applier.async_apply"
 SETTINGS = {
@@ -220,3 +220,18 @@ async def test_preview_ends_when_the_device_reloads(
     msg = await client.receive_json()
     assert not msg["success"]
     assert msg["error"]["code"] == "unloaded"
+
+
+@pytest.mark.parametrize("settings", [ENTITY_SETTINGS])
+async def test_preview_follows_entity_changes(
+    hass: HomeAssistant,
+    entry,  # noqa: F811
+    hass_ws_client,
+) -> None:
+    """There is no clock here, so only the entity change can push the new value."""
+    client = await hass_ws_client(hass)
+    assert (await _call(client, "preview/subscribe", entry_id=entry.entry_id))["success"]
+    assert [i["value"] for i in (await client.receive_json())["event"]["items"]] == ["--"]
+    hass.states.async_set("sensor.outdoor", "4.46")
+    await hass.async_block_till_done()
+    assert [i["value"] for i in (await client.receive_json())["event"]["items"]] == ["4.5"]
