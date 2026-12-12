@@ -100,3 +100,19 @@ async def test_newer_draft_saved_during_an_apply_is_applied_after_it(applier, de
     assert store.applied == _settings(4)
     assert store.applied_generation == generation
     assert applier.machine == Machine(State.SYNCING)
+
+
+async def test_verified_push_is_recorded_even_if_the_queued_newer_draft_fails(applier, device, store) -> None:
+    pushed = store.draft_generation
+    first = asyncio.create_task(applier.async_apply())
+    await asyncio.sleep(0)
+    await store.async_save_draft(_settings(4))
+    second = asyncio.create_task(applier.async_apply())
+    await first
+    device.save_status = 500
+    with pytest.raises(ApplyError):
+        await second
+
+    assert store.applied == _settings(3)
+    assert store.applied_generation == pushed
+    assert store.draft == _settings(4)
