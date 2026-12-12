@@ -15,6 +15,7 @@ from .topics import LED_SIDES
 __all__ = ["Brightness", "SettingsError"]
 
 WIDGET_SOURCES = ("clock", "entity", "weather", "template")
+_ENTITY_ID = re.compile(r"(?!.+__)(?!_)[\da-z_]+(?<!_)\.(?!_)[\da-z_]+(?<!_)")
 _HEX_COLOR = re.compile(r"#[0-9A-Fa-f]{6}")
 PRESS_ACTIONS = ("none", "toggle", "run", "page")
 RUNNABLE = ("script", "scene")
@@ -123,11 +124,11 @@ class PressAction:
         kind = _choice(data.get("kind"), PRESS_ACTIONS)
         if kind == "toggle":
             entity = data.get("entity", "")
-            if not isinstance(entity, str):
-                raise SettingsError(f"Toggle entity must be text, got {entity!r}")
+            if entity != "":
+                _entity_id(entity)
             return cls(kind, entity)
         if kind == "run":
-            entity = _str(data.get("entity"))
+            entity = _entity_id(data.get("entity"))
             if entity.split(".")[0] not in RUNNABLE:
                 raise SettingsError(f"Expected a script or scene to run, got {entity!r}")
             return cls(kind, entity)
@@ -302,6 +303,13 @@ def _str(value: Any) -> str:
 def _int(value: Any, low: int, high: int) -> int:
     if isinstance(value, bool) or not isinstance(value, int) or not low <= value <= high:
         raise SettingsError(f"Expected an integer in {low}..{high}, got {value!r}")
+    return value
+
+
+def _entity_id(value: Any) -> str:
+    """One entity id, as HA validates it: a service call would split "a.b, c.d" into two."""
+    if not isinstance(value, str) or not _ENTITY_ID.fullmatch(value):
+        raise SettingsError(f"Expected one entity id like script.goodnight, got {value!r}")
     return value
 
 
