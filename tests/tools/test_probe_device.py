@@ -2,6 +2,8 @@
 
 import json
 
+import pytest
+
 from tests.common import load_device_config
 from tools import probe_device
 
@@ -120,3 +122,61 @@ def test_summary_lists_topics_per_scenario(tmp_path) -> None:
 def test_binary_payload_is_kept_as_hex(tmp_path) -> None:
     assert probe_device.decode_payload(b"\xff\x00") == {"payload_hex": "ff00"}
     assert probe_device.decode_payload(b"21.5") == {"payload": "21.5"}
+
+
+class _Code:
+    def __init__(self, failure: bool) -> None:
+        self.is_failure = failure
+
+    def __str__(self) -> str:
+        return "Not authorized" if self.is_failure else "Success"
+
+
+class FakePahoClient:
+    """Answers like a broker: CONNACK on loop start, SUBACK on subscribe."""
+
+    def __init__(self, connect_fails=False, subscribe_fails=False, silent=False) -> None:
+        self.connect_fails, self.subscribe_fails, self.silent = connect_fails, subscribe_fails, silent
+        self.on_connect = self.on_subscribe = self.on_message = None
+        self.stopped = False
+
+    def connect(self, host, port) -> None:
+        pass
+
+    def loop_start(self) -> None:
+        if not self.silent:
+            self.on_connect(self, None, None, _Code(self.connect_fails), None)
+
+    def subscribe(self, topic) -> None:
+        self.on_subscribe(self, None, 1, [_Code(self.subscribe_fails)], None)
+
+    def loop_stop(self) -> None:
+        self.stopped = True
+
+    def disconnect(self) -> None:
+        pass
+
+
+def _listener(client) -> probe_device.PahoListener:
+    return probe_device.PahoListener("broker", 1883, None, None, client=client, timeout=0.01)
+
+
+def test_listener_starts_when_broker_accepts() -> None:
+    client = FakePahoClient()
+    _listener(client).start("#", lambda *_: None)
+    assert not client.stopped
+
+
+@pytest.mark.parametrize(
+    ("client", "message"),
+    [
+        (FakePahoClient(connect_fails=True), "refused connection"),
+        (FakePahoClient(subscribe_fails=True), "refused subscription"),
+        (FakePahoClient(silent=True), "No answer"),
+    ],
+    ids=["connect", "subscribe", "timeout"],
+)
+def test_listener_fails_loudly_instead_of_capturing_nothing(client, message) -> None:
+    with pytest.raises(ConnectionError, match=message):
+        _listener(client).start("#", lambda *_: None)
+    assert client.stopped

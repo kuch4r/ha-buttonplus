@@ -15,6 +15,7 @@ import argparse
 import copy
 import json
 import os
+import threading
 import time
 import urllib.request
 from collections import Counter
@@ -166,21 +167,55 @@ def run(
 
 
 class PahoListener:
-    """Subscribes with paho-mqtt (installed with Home Assistant)."""
+    """Subscribes with paho-mqtt (installed with Home Assistant). Fails loudly if the broker refuses."""
 
-    def __init__(self, host: str, port: int, username: str | None, password: str | None) -> None:
-        import paho.mqtt.client as mqtt
+    def __init__(
+        self,
+        host: str,
+        port: int,
+        username: str | None,
+        password: str | None,
+        *,
+        client: Any = None,
+        timeout: float = 10.0,
+    ) -> None:
+        if client is None:
+            import paho.mqtt.client as mqtt
 
-        self._client = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2, client_id="buttonplus-probe")
+            client = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2, client_id="buttonplus-probe")
         if username:
-            self._client.username_pw_set(username, password)
-        self._host, self._port = host, port
+            client.username_pw_set(username, password)
+        self._client, self._host, self._port, self._timeout = client, host, port, timeout
+        self._ready = threading.Event()
+        self._error: str | None = None
 
     def start(self, topic: str, on_message: Callable[[str, bytes, bool], None]) -> None:
-        self._client.on_connect = lambda client, *_: client.subscribe(topic)
+        def on_connect(client: Any, _userdata: Any, _flags: Any, reason_code: Any, _props: Any) -> None:
+            if reason_code.is_failure:
+                self._fail(f"Broker refused connection: {reason_code}")
+            else:
+                client.subscribe(topic)
+
+        def on_subscribe(_client: Any, _userdata: Any, _mid: Any, reason_codes: Any, _props: Any) -> None:
+            failed = [code for code in reason_codes if code.is_failure]
+            if failed:
+                self._fail(f"Broker refused subscription to {topic}: {failed[0]}")
+            self._ready.set()
+
+        self._client.on_connect = on_connect
+        self._client.on_subscribe = on_subscribe
         self._client.on_message = lambda _c, _u, msg: on_message(msg.topic, msg.payload, bool(msg.retain))
         self._client.connect(self._host, self._port)
         self._client.loop_start()
+        if not self._ready.wait(self._timeout):
+            self._fail(f"No answer from broker {self._host}:{self._port} within {self._timeout} s")
+        if self._error:
+            self.stop()
+            raise ConnectionError(self._error)
+
+    def _fail(self, error: str) -> None:
+        self._error = error
+        self._ready.set()
 
     def stop(self) -> None:
         self._client.loop_stop()
