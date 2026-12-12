@@ -127,6 +127,8 @@ def level(
             wakeups.append(awake_until)
         if screen_off(b, now, awake_until=awake_until):
             value = 0
+        elif not value and not _daytime(now, b)[0]:
+            value = b.maximum  # woken at night with no level known yet
     return Level(value, min(wakeups, default=None))
 
 

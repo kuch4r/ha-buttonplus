@@ -144,3 +144,8 @@ def test_night_off_works_with_equal_limits() -> None:
     fixed = Brightness(minimum=80, maximum=80, night_off=True)
     assert not screen_off(fixed, DAY)
     assert screen_off(fixed, NIGHT)
+
+
+def test_a_wake_lights_the_screen_before_any_reading() -> None:
+    woken = level(NIGHT_OFF, Inputs(), NIGHT, awake_until=NIGHT + timedelta(seconds=30))
+    assert woken.value == NIGHT_OFF.maximum
