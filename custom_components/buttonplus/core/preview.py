@@ -6,12 +6,14 @@ exactly the items, buttons and values the device gets.
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from datetime import datetime
 from typing import Any
 
 from .compiler import _ALIGN, buttons, display_items
 from .inputs import Inputs
 from .layout import Layout
+from .notifications import Notice
 from .render import render
 from .settings import DeviceSettings
 from .topics import LED_SIDES, Topics
@@ -23,13 +25,17 @@ _TOPICS = Topics("preview")
 
 
 def page_model(
-    settings: DeviceSettings, layout: Layout, now: datetime, inputs: Inputs | None = None
+    settings: DeviceSettings,
+    layout: Layout,
+    now: datetime,
+    inputs: Inputs | None = None,
+    notices: Mapping[str, Notice] | None = None,
 ) -> tuple[dict[str, Any], datetime | None]:
     """Module arrangement, display items with their current value, and buttons, for all pages.
 
     Also returns when the model changes by time alone (the clock), like `render`.
     """
-    rendered = render(settings, layout, _TOPICS, now, inputs)
+    rendered = render(settings, layout, _TOPICS, now, inputs, notices)
     values = rendered.desired
     model = {
         "connectors": [int(module.type) for module in layout.modules],

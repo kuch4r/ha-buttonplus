@@ -80,6 +80,9 @@ def render(
             text = entity_value(widget, inputs)
         elif widget.source == "weather":
             text = weather_value(widget, inputs)
+        elif widget.source == "notification":
+            rule = notifications.shown_rule(settings.general.notifications, inputs, notices or {})
+            text = rule.text if rule else ""
         else:
             result = inputs.template(template_source(widget))
             text = PLACEHOLDER if result is None else result
