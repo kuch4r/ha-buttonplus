@@ -66,3 +66,16 @@ class DeviceClient:
         if not isinstance(connectors, list) or not connectors:
             raise NotButtonPlus(f"{self.host} is not a Button+ device")
         return config
+
+    async def save_config(self, config: dict[str, Any]) -> None:
+        """Post the config without the read-only `info` section."""
+        body = {key: value for key, value in config.items() if key != "info"}
+        try:
+            async with self._session.post(
+                f"http://{self.host}/configsave", json=body, timeout=TIMEOUT
+            ) as resp:
+                status = resp.status
+        except (TimeoutError, ClientError) as err:
+            raise CannotConnect(f"{self.host} did not answer: {err!r}") from err
+        if not 200 <= status < 300:
+            raise InvalidResponse(f"{self.host} rejected the config with HTTP {status}")

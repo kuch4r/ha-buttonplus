@@ -83,3 +83,30 @@ async def test_redirect_is_not_followed() -> None:
     async with TestServer(app) as server, ClientSession() as session:
         with pytest.raises(InvalidResponse):
             await DeviceClient(session, f"{server.host}:{server.port}").get_config()
+
+
+SAVE_URL = f"http://{HOST}/configsave"
+
+
+async def test_save_config_posts_everything_but_info(client, aioclient_mock) -> None:
+    config = load_device_config("reference_3.1.9-V2")
+    aioclient_mock.post(SAVE_URL, text="OK")
+    await client.save_config(config)
+    (method, url, body, _headers) = aioclient_mock.mock_calls[-1]
+    assert (method, str(url)) == ("POST", SAVE_URL)
+    assert "info" not in body
+    assert body == {k: v for k, v in config.items() if k != "info"}
+    assert "info" in config, "caller's dict must not be changed"
+
+
+@pytest.mark.parametrize("status", [400, 404, 500])
+async def test_save_config_rejected(client, aioclient_mock, status) -> None:
+    aioclient_mock.post(SAVE_URL, status=status)
+    with pytest.raises(InvalidResponse):
+        await client.save_config(load_device_config("reference_3.1.9-V2"))
+
+
+async def test_save_config_unreachable(client, aioclient_mock) -> None:
+    aioclient_mock.post(SAVE_URL, exc=TimeoutError())
+    with pytest.raises(CannotConnect):
+        await client.save_config(load_device_config("reference_3.1.9-V2"))
