@@ -20,6 +20,7 @@ from .runtime.applier import Applier
 from .runtime.display import DisplayOutput
 from .runtime.repair import DriftWatcher
 from .store import BackupStore, SettingsStore
+from .websocket_api import async_register as async_register_websocket
 
 PLATFORMS = [Platform.BINARY_SENSOR, Platform.EVENT, Platform.NUMBER, Platform.SELECT, Platform.UPDATE]
 POLL_INTERVAL = timedelta(minutes=1)
@@ -31,6 +32,7 @@ type ButtonPlusConfigEntry = ConfigEntry[DeviceRuntime]
 
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     hass.http.register_view(BackupView())
+    async_register_websocket(hass)
     return True
 
 
@@ -42,6 +44,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ButtonPlusConfigEntry) -
     entry.runtime_data = runtime
     store = SettingsStore(hass, entry.entry_id)
     await store.async_load()
+    runtime.store = store
     runtime.display = DisplayOutput(hass, entry, runtime, store)
     state = runtime.display.state
     runtime.applier = Applier(

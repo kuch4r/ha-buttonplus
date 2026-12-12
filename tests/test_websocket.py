@@ -1,0 +1,171 @@
+"""Panel websocket API: admin-only commands; apply is refused for a stale revision."""
+
+from unittest.mock import patch
+
+import pytest
+from homeassistant.core import HomeAssistant
+
+from custom_components.buttonplus.runtime.applier import ApplyError
+from tests.test_display import entry, settings  # noqa: F401
+
+APPLY = "custom_components.buttonplus.runtime.applier.Applier.async_apply"
+SETTINGS = {
+    "general": {"inactivity_timeout": 60},
+    "home": {
+        "widgets": [
+            {"id": "clock", "source": "clock", "x": 0, "y": 0, "width": 100, "fontsize": 5, "align": "center"}
+        ]
+    },
+}
+
+
+async def _call(client, command: str, **data):
+    await client.send_json_auto_id({"type": f"buttonplus/{command}", **data})
+    return await client.receive_json()
+
+
+async def _apply(client, config_entry, body: dict, revision: int):
+    return await _call(
+        client, "settings/apply", entry_id=config_entry.entry_id, settings=body, revision=revision
+    )
+
+
+@pytest.mark.parametrize(
+    ("command", "data"),
+    [
+        ("devices", {}),
+        ("device/status", {"entry_id": "x"}),
+        ("settings/get", {"entry_id": "x"}),
+        ("settings/validate", {"entry_id": "x", "settings": {}}),
+        ("settings/apply", {"entry_id": "x", "settings": {}, "revision": 0}),
+    ],
+)
+async def test_every_command_is_admin_only(
+    hass: HomeAssistant,
+    entry,  # noqa: F811
+    hass_ws_client,
+    hass_read_only_access_token,
+    command,
+    data,
+) -> None:
+    client = await hass_ws_client(hass, hass_read_only_access_token)
+    msg = await _call(client, command, **data)
+    assert not msg["success"]
+    assert msg["error"]["code"] == "unauthorized"
+
+
+async def test_devices_lists_each_device(hass: HomeAssistant, entry, hass_ws_client) -> None:  # noqa: F811
+    msg = await _call(await hass_ws_client(hass), "devices")
+    assert msg["result"] == [
+        {
+            "entry_id": entry.entry_id,
+            "title": "Kitchen",
+            "macid": "btn_918274",
+            "host": "192.0.2.10",
+            "firmware": "3.1.9-V2",
+            "online": True,
+            "connectors": entry.data["connectors"],
+        }
+    ]
+
+
+async def test_device_status(hass: HomeAssistant, entry, hass_ws_client) -> None:  # noqa: F811
+    msg = await _call(await hass_ws_client(hass), "device/status", entry_id=entry.entry_id)
+    assert msg["result"] == {
+        "state": entry.runtime_data.display.state.machine.state,
+        "online": True,
+        "revision": 1,
+        "applied_revision": 1,
+        "problems": [],
+    }
+
+
+async def test_unknown_device(hass: HomeAssistant, entry, hass_ws_client) -> None:  # noqa: F811
+    msg = await _call(await hass_ws_client(hass), "settings/get", entry_id="nope")
+    assert msg["error"]["code"] == "not_found"
+
+
+async def test_settings_get_returns_the_draft_and_its_revision(
+    hass: HomeAssistant,
+    entry,  # noqa: F811
+    hass_ws_client,
+    settings,  # noqa: F811
+) -> None:
+    msg = await _call(await hass_ws_client(hass), "settings/get", entry_id=entry.entry_id)
+    assert msg["result"] == {"settings": settings, "revision": 1}
+
+
+async def test_validate_reports_problems_and_malformed_settings(
+    hass: HomeAssistant,
+    entry,  # noqa: F811
+    hass_ws_client,
+) -> None:
+    client = await hass_ws_client(hass)
+    wide = {"home": {"widgets": [{**SETTINGS["home"]["widgets"][0], "x": 50}]}}
+    msg = await _call(client, "settings/validate", entry_id=entry.entry_id, settings=wide)
+    assert msg["result"] == {"problems": [{"code": "widget_overflow", "ref": "home/clock"}]}
+    msg = await _call(client, "settings/validate", entry_id=entry.entry_id, settings={"general": {}})
+    assert msg["error"]["code"] == "invalid_settings"
+
+
+async def test_apply_saves_the_draft_and_applies_it(
+    hass: HomeAssistant,
+    entry,  # noqa: F811
+    hass_ws_client,
+) -> None:
+    with patch(APPLY) as apply:
+        msg = await _call(
+            await hass_ws_client(hass),
+            "settings/apply",
+            entry_id=entry.entry_id,
+            settings=SETTINGS,
+            revision=1,
+        )
+    assert msg["result"] == {"revision": 2}
+    apply.assert_awaited_once()
+    store = entry.runtime_data.store
+    assert store.draft.to_dict()["general"]["inactivity_timeout"] == 60
+    assert store.draft_generation == 2
+
+
+async def test_a_stale_revision_is_rejected(hass: HomeAssistant, entry, hass_ws_client) -> None:  # noqa: F811
+    with patch(APPLY) as apply:
+        msg = await _call(
+            await hass_ws_client(hass),
+            "settings/apply",
+            entry_id=entry.entry_id,
+            settings=SETTINGS,
+            revision=0,
+        )
+    assert msg["error"]["code"] == "stale_revision"
+    apply.assert_not_awaited()
+    assert entry.runtime_data.store.draft_generation == 1
+
+
+async def test_settings_with_problems_are_not_applied(
+    hass: HomeAssistant,
+    entry,  # noqa: F811
+    hass_ws_client,
+) -> None:
+    wide = {"home": {"widgets": [{**SETTINGS["home"]["widgets"][0], "x": 50}]}}
+    with patch(APPLY) as apply:
+        msg = await _apply(await hass_ws_client(hass), entry, wide, 1)
+    assert msg["error"]["code"] == "invalid_settings"
+    apply.assert_not_awaited()
+
+
+async def test_a_failed_apply_keeps_the_saved_draft(
+    hass: HomeAssistant,
+    entry,  # noqa: F811
+    hass_ws_client,
+) -> None:
+    with patch(APPLY, side_effect=ApplyError("Apply failed: unreachable")):
+        msg = await _call(
+            await hass_ws_client(hass),
+            "settings/apply",
+            entry_id=entry.entry_id,
+            settings=SETTINGS,
+            revision=1,
+        )
+    assert msg["error"]["code"] == "apply_failed"
+    assert entry.runtime_data.store.draft_generation == 2
