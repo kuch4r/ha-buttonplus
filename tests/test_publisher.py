@@ -140,3 +140,30 @@ async def test_stop_ends_a_burst_in_progress(publisher: Publisher, sent: list, a
     await publisher.async_wait_idle()
     assert _topics(sent) == [("t/a", "1")]
     assert publisher.paused
+
+
+async def test_topics_no_longer_desired_are_cleared_once(publisher: Publisher, sent: list) -> None:
+    publisher.resume()
+    publisher.update({"t/a": "1", "t/b": "2"})
+    await publisher.async_wait_idle()
+    sent.clear()
+    publisher.update({"t/a": "1"})
+    await publisher.async_wait_idle()
+    publisher.update({"t/a": "1"})
+    await publisher.async_wait_idle()
+    assert sent[0][1:] == ("t/b", "", True)
+    assert len(sent) == 1
+
+
+async def test_resync_clears_topics_removed_while_paused(publisher: Publisher, sent: list) -> None:
+    """An apply removes a slot while publishing is paused; its retained value goes on resync."""
+    publisher.resume()
+    publisher.update({"t/a": "1", "t/b": "2"})
+    await publisher.async_wait_idle()
+    publisher.pause()
+    publisher.update({"t/a": "1"})
+    sent.clear()
+    publisher.resume()
+    publisher.resync()
+    await publisher.async_wait_idle()
+    assert _topics(sent) == [("t/a", "1"), ("t/b", "")]
