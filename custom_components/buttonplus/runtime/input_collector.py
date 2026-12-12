@@ -37,6 +37,7 @@ class InputCollector:
         self._templates: dict[str, str] = {}
         self._template_errors: dict[str, str] = {}
         self._notifications: dict[str, Notification] = {}
+        self._refreshing = False
         self._debouncer = Debouncer(
             hass, _LOGGER, cooldown=COOLDOWN, immediate=True, function=callback(lambda: on_change())
         )
@@ -62,7 +63,11 @@ class InputCollector:
                 log_fn=lambda level, message: _LOGGER.debug(message),  # errors become problems
             )
             self._untracks.append(info.async_remove)
-            info.async_refresh()  # the first results, without a render
+            self._refreshing = True  # the first results, without a render
+            try:
+                info.async_refresh()
+            finally:
+                self._refreshing = False
         if requirements.notifications:
             self._notifications = {
                 key: _notification(n) for key, n in _current_notifications(self._hass).items()
@@ -110,7 +115,7 @@ class InputCollector:
             else:
                 self._templates[source] = str(update.result)
                 self._template_errors.pop(source, None)
-        if event is not None:
+        if not self._refreshing:  # time-driven refreshes, e.g. `now()`, come without an event
             self._changed()
 
     @callback

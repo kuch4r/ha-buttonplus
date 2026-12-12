@@ -145,3 +145,16 @@ async def test_notifications_are_not_followed_unless_required(hass: HomeAssistan
     await hass.async_block_till_done()
     assert collector.renders == []
     assert collector.inputs.notifications == {}
+
+
+async def test_a_time_driven_template_renders_every_minute(hass: HomeAssistant, collector, freezer) -> None:
+    freezer.move_to("2026-01-05 07:05:30+00:00")
+    source = "{{ now().minute }}"
+    collector.track(Requirements(templates=frozenset({source})))
+    assert collector.inputs.template(source) == "5"
+    assert collector.renders == []
+    freezer.tick(timedelta(minutes=1))
+    async_fire_time_changed(hass, dt_util.utcnow())
+    await hass.async_block_till_done()
+    assert collector.inputs.template(source) == "6"
+    assert len(collector.renders) == 1
