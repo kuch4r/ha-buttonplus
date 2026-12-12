@@ -5,12 +5,13 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any
 
+from .brightness import Brightness
+from .errors import SettingsError
+
+__all__ = ["Brightness", "SettingsError"]
+
 WIDGET_SOURCES = ("clock", "entity", "weather", "template")
 ALIGNMENTS = ("left", "center", "right")
-
-
-class SettingsError(ValueError):
-    """Settings data is malformed."""
 
 
 @dataclass(frozen=True)
@@ -74,14 +75,18 @@ class HomeSettings:
 @dataclass(frozen=True)
 class General:
     inactivity_timeout: int = 30  # seconds without a press before returning Home; 0 = never
+    brightness: Brightness = field(default_factory=Brightness)
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> General:
         data = _dict(data)
-        return cls(inactivity_timeout=_int(data.get("inactivity_timeout", 30), 0, 3600))
+        return cls(
+            inactivity_timeout=_int(data.get("inactivity_timeout", 30), 0, 3600),
+            brightness=Brightness.from_dict(_dict(data.get("brightness", {}))),
+        )
 
     def to_dict(self) -> dict[str, Any]:
-        return {"inactivity_timeout": self.inactivity_timeout}
+        return {"inactivity_timeout": self.inactivity_timeout, "brightness": self.brightness.to_dict()}
 
 
 @dataclass(frozen=True)

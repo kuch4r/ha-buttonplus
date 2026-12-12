@@ -1,0 +1,86 @@
+"""Auto brightness: one level for the whole device, from lux, sun elevation or fixed times."""
+
+from datetime import datetime, time
+from zoneinfo import ZoneInfo
+
+import pytest
+
+from custom_components.buttonplus.core.brightness import (
+    Brightness,
+    lux_level,
+    settle,
+    sun_level,
+    time_level,
+)
+from custom_components.buttonplus.core.settings import SettingsError
+
+B = Brightness(minimum=10, maximum=100, dark_lux=5, bright_lux=500)
+TZ = ZoneInfo("Europe/Dublin")
+
+
+@pytest.mark.parametrize(("lux", "level"), [(0, 10), (5, 10), (50, 55), (500, 100), (5000, 100)])
+def test_lux_maps_on_a_log_scale(lux: float, level: int) -> None:
+    """50 lux is half way between 5 and 500 on a log scale."""
+    assert lux_level(lux, B) == level
+
+
+@pytest.mark.parametrize(("elevation", "level"), [(-20, 10), (-6, 10), (2, 55), (10, 100), (60, 100)])
+def test_sun_elevation_maps_linearly(elevation: float, level: int) -> None:
+    assert sun_level(elevation, B) == level
+
+
+def test_time_mode_is_bright_by_day_until_night_starts() -> None:
+    b = Brightness(minimum=10, maximum=100, day_start=time(7), night_start=time(22))
+    now = datetime(2026, 12, 12, 12, 0, tzinfo=TZ)
+    assert time_level(now, b) == (100, datetime(2026, 12, 12, 22, 0, tzinfo=TZ))
+
+
+def test_time_mode_is_dim_at_night_until_the_next_morning() -> None:
+    b = Brightness(minimum=10, maximum=100, day_start=time(7), night_start=time(22))
+    now = datetime(2026, 12, 12, 23, 0, tzinfo=TZ)
+    assert time_level(now, b) == (10, datetime(2026, 12, 13, 7, 0, tzinfo=TZ))
+    early = datetime(2026, 12, 13, 6, 59, tzinfo=TZ)
+    assert time_level(early, b) == (10, datetime(2026, 12, 13, 7, 0, tzinfo=TZ))
+
+
+def test_time_mode_with_night_before_day_wraps_midnight() -> None:
+    """Night from 01:00 to 09:00."""
+    b = Brightness(minimum=10, maximum=100, day_start=time(9), night_start=time(1))
+    assert time_level(datetime(2026, 12, 12, 0, 30, tzinfo=TZ), b)[0] == 100
+    assert time_level(datetime(2026, 12, 12, 5, 0, tzinfo=TZ), b)[0] == 10
+
+
+def test_small_changes_are_held_back_by_hysteresis() -> None:
+    assert settle(None, 55, B) == 55
+    assert settle(55, 58, B) == 55
+    assert settle(55, 60, B) == 60
+    assert settle(55, 50, B) == 50
+
+
+def test_limits_are_always_reached_despite_hysteresis() -> None:
+    """A lamp switched off must reach the minimum, even if it is only 2 points away."""
+    assert settle(12, 10, B) == 10
+    assert settle(98, 100, B) == 100
+
+
+def test_round_trip_through_dict() -> None:
+    b = Brightness(mode="time", day_start=time(6, 30), sensor="sensor.lux")
+    assert Brightness.from_dict(b.to_dict()) == b
+
+
+@pytest.mark.parametrize(
+    "data",
+    [
+        {"mode": "disco"},
+        {"minimum": 80, "maximum": 20},
+        {"maximum": 101},
+        {"dark_lux": 500, "bright_lux": 5},
+        {"dark_lux": 0},
+        {"low_elevation": 10, "high_elevation": -6},
+        {"day_start": "25:00"},
+        {"sensor": ""},
+    ],
+)
+def test_malformed_brightness_is_refused(data: dict) -> None:
+    with pytest.raises(SettingsError):
+        Brightness.from_dict(data)
