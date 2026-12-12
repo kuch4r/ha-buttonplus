@@ -57,7 +57,7 @@ class PressRouter:
                 button=button,
                 event=press,
                 page=self._pages.page,
-                nav=nav_buttons(layout),
+                nav=nav_buttons(layout, settings.general.navigation),
                 order=pages(settings),
                 screen_off=screen_off,
             )

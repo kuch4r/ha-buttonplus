@@ -4,6 +4,7 @@ import pytest
 
 from custom_components.buttonplus.core.settings import (
     DeviceSettings,
+    Navigation,
     SettingsError,
     Widget,
     default_settings,
@@ -42,6 +43,22 @@ def test_round_trip_keeps_widget_options() -> None:
     assert DeviceSettings.from_dict(settings.to_dict()) == settings
 
 
+def test_navigation_defaults_to_the_display_buttons_and_round_trips() -> None:
+    assert default_settings().general.navigation == Navigation()
+    data = default_settings().to_dict()
+    assert data["general"]["navigation"] == {"previous": None, "next": None}
+    data["general"]["navigation"] = {"previous": 5, "next": 6}
+    settings = DeviceSettings.from_dict(data)
+    assert settings.general.navigation == Navigation(previous=5, next=6)
+    assert DeviceSettings.from_dict(settings.to_dict()) == settings
+
+
+def test_settings_saved_before_navigation_existed_load() -> None:
+    data = default_settings().to_dict()
+    del data["general"]["navigation"]
+    assert DeviceSettings.from_dict(data) == default_settings()
+
+
 def test_to_dict_is_json_ready() -> None:
     data = default_settings().to_dict()
     assert data["home"]["widgets"][0]["options"] == {}
@@ -53,6 +70,11 @@ def test_to_dict_is_json_ready() -> None:
     [
         lambda d: d.pop("home"),
         lambda d: d["general"].update(inactivity_timeout=-1),
+        lambda d: d["general"].update(navigation={"previous": 5, "next": 5}),
+        lambda d: d["general"].update(navigation={"previous": 5}),
+        lambda d: d["general"].update(navigation={"previous": 0, "next": 1}),
+        lambda d: d["general"].update(navigation={"previous": True, "next": 2}),
+        lambda d: d["general"].update(navigation=[5, 6]),
         lambda d: d["home"]["widgets"][0].update(source="radio"),
         lambda d: d["home"]["widgets"][0].update(width=0),
         lambda d: d["home"]["widgets"][0].update(x=101),
