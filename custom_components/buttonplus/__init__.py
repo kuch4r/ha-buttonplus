@@ -2,15 +2,52 @@
 
 from __future__ import annotations
 
+from datetime import timedelta
+
+from homeassistant.components import mqtt
 from homeassistant.config_entries import ConfigEntry
+from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import ConfigEntryNotReady
+from homeassistant.helpers import config_validation as cv
+from homeassistant.helpers.event import async_track_time_interval
+from homeassistant.helpers.typing import ConfigType
+
+from .const import CONF_MACID, DOMAIN
+from .http import BackupView
+from .runtime import DeviceRuntime
+from .store import BackupStore
+
+PLATFORMS = [Platform.BINARY_SENSOR]
+POLL_INTERVAL = timedelta(minutes=1)
+
+CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
+
+type ButtonPlusConfigEntry = ConfigEntry[DeviceRuntime]
 
 
-async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
-    """Set up a Button+ device from a config entry."""
+async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
+    hass.http.register_view(BackupView())
     return True
 
 
-async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
+async def async_setup_entry(hass: HomeAssistant, entry: ButtonPlusConfigEntry) -> bool:
+    """Set up a Button+ device; an unreachable device is not a reason to retry, missing MQTT is."""
+    if not await mqtt.async_wait_for_mqtt_client(hass):
+        raise ConfigEntryNotReady("MQTT is not available")
+    runtime = DeviceRuntime(hass, entry)
+    await runtime.async_refresh()
+    entry.runtime_data = runtime
+    entry.async_on_unload(async_track_time_interval(hass, runtime.async_refresh, POLL_INTERVAL))
+    await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+    return True
+
+
+async def async_unload_entry(hass: HomeAssistant, entry: ButtonPlusConfigEntry) -> bool:
     """Unload a Button+ config entry."""
-    return True
+    return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
+
+
+async def async_remove_entry(hass: HomeAssistant, entry: ButtonPlusConfigEntry) -> None:
+    """Removing the device from HA also deletes its backup."""
+    await BackupStore(hass, entry.data[CONF_MACID]).async_remove()
