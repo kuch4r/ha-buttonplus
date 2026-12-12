@@ -85,7 +85,8 @@ def missing_issue_id(entry: ConfigEntry) -> str:
 class MissingEntityWatcher:
     """Checked once HA has started, and again on registry changes, on an entity's state
     appearing or going, and on every apply. An entity counts while it is in the entity
-    registry (even disabled) or has a state (e.g. YAML entities without a unique ID)."""
+    registry (even disabled) or has a state (e.g. YAML entities without a unique ID).
+    The issue goes when the device unloads, e.g. is disabled."""
 
     def __init__(
         self, hass: HomeAssistant, entry: ConfigEntry, store: SettingsStore, state: DeviceState
@@ -106,6 +107,7 @@ class MissingEntityWatcher:
             self._untrack = None
         while self._unsubs:
             self._unsubs.pop()()
+        ir.async_delete_issue(self._hass, DOMAIN, missing_issue_id(self._entry))  # nothing keeps it current
 
     @callback
     def check(self) -> None:

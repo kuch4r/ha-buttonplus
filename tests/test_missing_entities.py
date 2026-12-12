@@ -3,6 +3,7 @@
 from dataclasses import replace
 
 import pytest
+from homeassistant.config_entries import ConfigEntryDisabler
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import issue_registry as ir
@@ -123,5 +124,14 @@ async def test_removing_the_device_removes_the_issue(hass: HomeAssistant, entry)
     await hass.async_block_till_done()
     assert _issue(hass, entry) is not None
     await hass.config_entries.async_remove(entry.entry_id)
+    await hass.async_block_till_done()
+    assert _issue(hass, entry) is None
+
+
+async def test_disabling_the_device_removes_the_issue(hass: HomeAssistant, entry) -> None:
+    hass.states.async_remove("sensor.outdoor")
+    await hass.async_block_till_done()
+    assert _issue(hass, entry) is not None
+    await hass.config_entries.async_set_disabled_by(entry.entry_id, ConfigEntryDisabler.USER)
     await hass.async_block_till_done()
     assert _issue(hass, entry) is None
