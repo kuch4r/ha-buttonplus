@@ -70,7 +70,7 @@ async def test_nothing_is_published_before_the_device_is_seen(hass: HomeAssistan
 async def test_clock_is_published_when_the_device_is_seen(hass: HomeAssistant, entry, mqtt_mock) -> None:
     async_fire_mqtt_message(hass, SENSOR, "21.486")
     await hass.async_block_till_done(wait_background_tasks=True)
-    assert _clock_publishes(mqtt_mock) == [(CLOCK, "07:05", 0, True)]
+    assert _clock_publishes(mqtt_mock) == [(CLOCK, "07:05", 0, False)]
 
 
 async def test_clock_is_published_once_per_minute(hass: HomeAssistant, entry, mqtt_mock, freezer) -> None:

@@ -8,6 +8,7 @@ what was sent.
 from __future__ import annotations
 
 from collections.abc import Mapping
+from collections.abc import Set as AbstractSet
 from dataclasses import dataclass
 
 
@@ -18,8 +19,12 @@ class Publish:
     retain: bool = True  # the device gets its state back after a reboot, as with the blueprints
 
 
-def diff(desired: Mapping[str, str], sent: Mapping[str, str]) -> list[Publish]:
-    """Publishes for topics that are new or changed, in topic order."""
+def diff(
+    desired: Mapping[str, str], sent: Mapping[str, str], volatile: AbstractSet[str] = frozenset()
+) -> list[Publish]:
+    """Publishes for topics that are new or changed, in topic order; `volatile` ones not retained."""
     return [
-        Publish(topic, payload) for topic, payload in sorted(desired.items()) if sent.get(topic) != payload
+        Publish(topic, payload, topic not in volatile)
+        for topic, payload in sorted(desired.items())
+        if sent.get(topic) != payload
     ]

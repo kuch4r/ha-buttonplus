@@ -22,3 +22,10 @@ def test_topics_no_longer_desired_are_not_published() -> None:
 
 def test_publishes_are_retained() -> None:
     assert Publish("t/a", "1").retain is True
+
+
+def test_volatile_topics_are_not_retained() -> None:
+    assert diff({"t/a": "1", "t/b": "2"}, {}, volatile={"t/b"}) == [
+        Publish("t/a", "1"),
+        Publish("t/b", "2", retain=False),
+    ]
