@@ -4,7 +4,8 @@ import asyncio
 from collections.abc import AsyncIterator
 
 import pytest
-from aiohttp import ClientError
+from aiohttp import ClientError, ClientSession, web
+from aiohttp.test_utils import TestServer
 
 from custom_components.buttonplus.device_client import (
     CannotConnect,
@@ -62,10 +63,22 @@ async def test_undecodable_body(client, aioclient_mock) -> None:
         {"info": {"macid": "x"}},
         {"info": {"macid": "x", "connectors": 5}},
         {"info": {"connectors": [{"connector": 1, "type": 1}]}},
+        {"info": {"macid": ["x"], "connectors": [{"connector": 1, "type": 1}]}},
     ],
-    ids=["no-info", "no-connectors", "connectors-not-a-list", "no-macid"],
+    ids=["no-info", "no-connectors", "connectors-not-a-list", "no-macid", "macid-not-a-string"],
 )
 async def test_other_device_is_not_button_plus(client, aioclient_mock, body) -> None:
     aioclient_mock.get(URL, json=body)
     with pytest.raises(NotButtonPlus):
         await client.get_config()
+
+
+@pytest.mark.usefixtures("socket_enabled")
+async def test_redirect_is_not_followed() -> None:
+    """A host on the LAN must not be able to send HA to some other address."""
+    app = web.Application()
+    app.router.add_get("/config", lambda _: web.HTTPFound("/elsewhere"))
+    app.router.add_get("/elsewhere", lambda _: web.json_response(load_device_config("reference_3.1.9-V2")))
+    async with TestServer(app) as server, ClientSession() as session:
+        with pytest.raises(InvalidResponse):
+            await DeviceClient(session, f"{server.host}:{server.port}").get_config()
