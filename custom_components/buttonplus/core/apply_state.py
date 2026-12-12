@@ -2,6 +2,7 @@
 
 offline -> syncing -> live -> applying -> verifying -> syncing -> live
                         \\-> detached (after "Restore backup": no publishing, no repairs)
+Apply needs only HTTP, so it also starts from offline (MQTT silent, e.g. broken broker settings).
 """
 
 from __future__ import annotations
@@ -50,7 +51,7 @@ _TABLE: dict[tuple[State, Event], State] = {
     (State.SYNCING, Event.SYNCED): State.LIVE,
     **{(s, Event.REBOOT): State.SYNCING for s in _CONNECTED},
     **{(s, Event.DEVICE_LOST): State.OFFLINE for s in _CONNECTED},
-    **{(s, Event.APPLY): State.APPLYING for s in (*_CONNECTED, State.DETACHED)},
+    **{(s, Event.APPLY): State.APPLYING for s in (State.OFFLINE, *_CONNECTED, State.DETACHED)},
     (State.APPLYING, Event.PUSHED): State.VERIFYING,
     (State.VERIFYING, Event.VERIFIED): State.SYNCING,
     **{(s, Event.FAILED): State.SYNCING for s in _APPLY},
