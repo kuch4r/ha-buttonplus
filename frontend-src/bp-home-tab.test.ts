@@ -23,7 +23,7 @@ const settings: Settings = {
         options: { entity: "sensor.t", unit: "°C", round: 1 },
       },
     ],
-    indicators: [{ button: 5 }],
+    indicators: [{ button: 5 }] as never[],
   },
 };
 

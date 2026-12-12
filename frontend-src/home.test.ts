@@ -67,7 +67,7 @@ it("removes a widget and keeps the rest of the settings", () => {
 });
 
 it("replaces the widgets with a starter layout and keeps the indicators", () => {
-  const indicators = [{ button: 5 }];
+  const indicators = [{ button: 5 }] as never[];
   const s = { ...settings, home: { ...settings.home!, indicators } };
   const layout = STARTER_LAYOUTS[0];
   const result = withStarter(s, layout);

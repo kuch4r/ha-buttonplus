@@ -77,9 +77,37 @@ export interface General {
   notifications: unknown[]; // edited in the notification rules editor (2.15); round-trips here
 }
 
+export type ConditionKind = "on" | "equals" | "above" | "below" | "template";
+
+export interface Condition {
+  kind: ConditionKind;
+  entity?: string;
+  attribute?: string;
+  value?: string | number | null;
+  template?: string;
+}
+
+export interface PressAction {
+  kind: "none" | "toggle" | "run" | "page";
+  entity?: string;
+  page?: number;
+}
+
+export interface Indicator {
+  button: number;
+  condition: Condition;
+  color: string; // "#RRGGBB"
+  sides: ("front" | "wall")[];
+  off_color: string | null;
+  label: string;
+  label_entity: string;
+  label_attribute: string;
+  action: PressAction;
+}
+
 export interface HomeSettings {
   widgets: HomeWidget[];
-  indicators: unknown[]; // edited in the inspector (2.14); round-trips here
+  indicators: Indicator[];
 }
 
 /** The draft as `settings/get` returns it; sections not edited here round-trip. */
