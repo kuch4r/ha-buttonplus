@@ -1,0 +1,4 @@
+{"t": 180.354, "topic": "buttonplus/btn_kitchen/sensor/sens2", "payload": "46.583", "retain": false}
+{"t": 180.359, "topic": "buttonplus/btn_kitchen/brightness/set", "payload": "49", "retain": false}
+{"t": 180.393, "topic": "buttonplus/btn_kitchen/brightness/state", "payload": "49", "retain": false}
+{"t": 180.435, "topic": "buttonplus/btn_kitchen/sensor/sens1", "payload": "21.502", "retain": false}

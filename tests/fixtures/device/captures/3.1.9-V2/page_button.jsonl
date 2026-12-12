@@ -1,0 +1,18 @@
+{"t": 170.034, "topic": "buttonplus/btn_kitchen/sensor/sens2", "payload": "52.453", "retain": false}
+{"t": 170.042, "topic": "buttonplus/btn_kitchen/brightness/set", "payload": "52", "retain": false}
+{"t": 170.077, "topic": "buttonplus/btn_kitchen/brightness/state", "payload": "52", "retain": false}
+{"t": 170.118, "topic": "buttonplus/btn_kitchen/sensor/sens1", "payload": "21.497", "retain": false}
+{"t": 173.851, "topic": "buttonplus/btn_kitchen/button/4-0/pushbutton", "payload": "{\"event_type\": \"click\"}", "retain": false}
+{"t": 173.853, "topic": "buttonplus/btn_kitchen/page/set", "payload": "1", "retain": false}
+{"t": 173.892, "topic": "buttonplus/btn_kitchen/page/state", "payload": "1", "retain": false}
+{"t": 173.934, "topic": "buttonplus/btn_kitchen/button/4-0/pushbutton", "payload": "{\"event_type\": \"release\"}", "retain": false}
+{"t": 173.937, "topic": "buttonplus/btn_kitchen/button/4-0/pushbutton", "payload": "{\"event_type\": \"shortpress\"}", "retain": false}
+{"t": 173.941, "topic": "buttonplus/btn_kitchen/page/set", "payload": "1", "retain": false}
+{"t": 174.006, "topic": "buttonplus/btn_kitchen/page/state", "payload": "1", "retain": false}
+{"t": 177.295, "topic": "buttonplus/btn_kitchen/button/3-0/pushbutton", "payload": "{\"event_type\": \"click\"}", "retain": false}
+{"t": 177.302, "topic": "buttonplus/btn_kitchen/page/set", "payload": "1", "retain": false}
+{"t": 177.369, "topic": "buttonplus/btn_kitchen/page/state", "payload": "1", "retain": false}
+{"t": 177.424, "topic": "buttonplus/btn_kitchen/button/3-0/pushbutton", "payload": "{\"event_type\": \"release\"}", "retain": false}
+{"t": 177.435, "topic": "buttonplus/btn_kitchen/button/3-0/pushbutton", "payload": "{\"event_type\": \"shortpress\"}", "retain": false}
+{"t": 177.443, "topic": "buttonplus/btn_kitchen/page/set", "payload": "1", "retain": false}
+{"t": 177.508, "topic": "buttonplus/btn_kitchen/page/state", "payload": "1", "retain": false}
