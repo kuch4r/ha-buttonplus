@@ -4,6 +4,7 @@ from unittest.mock import patch
 
 import pytest
 from homeassistant.core import HomeAssistant
+from pytest_homeassistant_custom_component.common import async_fire_time_changed
 
 from custom_components.buttonplus.runtime.applier import ApplyError
 from tests.test_display import entry, settings  # noqa: F401
@@ -38,6 +39,7 @@ async def _apply(client, config_entry, body: dict, revision: int):
         ("settings/get", {"entry_id": "x"}),
         ("settings/validate", {"entry_id": "x", "settings": {}}),
         ("settings/apply", {"entry_id": "x", "settings": {}, "revision": 0}),
+        ("preview/subscribe", {"entry_id": "x"}),
     ],
 )
 async def test_every_command_is_admin_only(
@@ -169,3 +171,36 @@ async def test_a_failed_apply_keeps_the_saved_draft(
         )
     assert msg["error"]["code"] == "apply_failed"
     assert entry.runtime_data.store.draft_generation == 2
+
+
+async def test_preview_pushes_a_page_model_when_the_draft_or_time_changes(
+    hass: HomeAssistant,
+    entry,  # noqa: F811
+    hass_ws_client,
+    freezer,
+) -> None:
+    client = await hass_ws_client(hass)
+    msg = await _call(client, "preview/subscribe", entry_id=entry.entry_id)
+    assert msg["success"]
+    event = (await client.receive_json())["event"]
+    assert event["connectors"] == [0, 3, 1, 1]
+    assert [(i["width"], i["value"]) for i in event["items"]] == [(100, "07:05")]
+
+    narrow = {"home": {"widgets": [{**SETTINGS["home"]["widgets"][0], "width": 50}]}}
+    with patch(APPLY):
+        await client.send_json_auto_id(
+            {
+                "type": "buttonplus/settings/apply",
+                "entry_id": entry.entry_id,
+                "settings": narrow,
+                "revision": 1,
+            }
+        )
+        event = (await client.receive_json())["event"]
+        assert [(i["width"], i["value"]) for i in event["items"]] == [(50, "07:05")]
+        assert (await client.receive_json())["success"]
+
+    freezer.move_to("2026-12-12 07:06:00+00:00")
+    async_fire_time_changed(hass)
+    event = (await client.receive_json())["event"]
+    assert [(i["width"], i["value"]) for i in event["items"]] == [(50, "07:06")]

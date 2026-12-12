@@ -3,17 +3,21 @@
 from __future__ import annotations
 
 from dataclasses import asdict
+from datetime import datetime
 from typing import Any
 
 import voluptuous as vol
 from homeassistant.components import websocket_api
 from homeassistant.config_entries import ConfigEntry, ConfigEntryState
 from homeassistant.const import CONF_HOST
-from homeassistant.core import HomeAssistant, callback
+from homeassistant.core import CALLBACK_TYPE, HomeAssistant, callback
+from homeassistant.helpers.event import async_track_point_in_time
+from homeassistant.util import dt as dt_util
 
 from .const import CONF_CONNECTORS, CONF_MACID, DOMAIN
 from .core.compiler import validate
 from .core.errors import SettingsError
+from .core.preview import page_model
 from .core.settings import DeviceSettings
 from .runtime import DeviceRuntime
 from .runtime.applier import ApplyError
@@ -23,7 +27,7 @@ _ENTRY = {vol.Required("entry_id"): str}
 
 @callback
 def async_register(hass: HomeAssistant) -> None:
-    for command in (ws_devices, ws_status, ws_get, ws_validate, ws_apply):
+    for command in (ws_devices, ws_status, ws_get, ws_validate, ws_apply, ws_preview):
         websocket_api.async_register_command(hass, command)
 
 
@@ -142,3 +146,36 @@ async def ws_apply(hass: HomeAssistant, connection: websocket_api.ActiveConnecti
         connection.send_error(msg["id"], "apply_failed", str(err))
         return
     connection.send_result(msg["id"], {"revision": revision})
+
+
+@websocket_api.require_admin
+@websocket_api.websocket_command({vol.Required("type"): "buttonplus/preview/subscribe", **_ENTRY})
+@callback
+def ws_preview(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict) -> None:
+    """Push the draft's page model now, whenever a draft is saved, and when the clock ticks."""
+    if (runtime := _runtime(hass, connection, msg)) is None:
+        return
+    timer: CALLBACK_TYPE | None = None
+
+    @callback
+    def send(_now: datetime | None = None) -> None:
+        nonlocal timer
+        if timer:
+            timer()
+            timer = None
+        model, wakeup = page_model(runtime.store.draft, runtime.layout, dt_util.now())
+        connection.send_message(websocket_api.event_message(msg["id"], model))
+        if wakeup is not None:
+            timer = async_track_point_in_time(hass, send, wakeup)
+
+    remove_listener = runtime.store.add_listener(send)
+
+    @callback
+    def unsubscribe() -> None:
+        remove_listener()
+        if timer:
+            timer()
+
+    connection.subscriptions[msg["id"]] = unsubscribe
+    connection.send_result(msg["id"])
+    send()
