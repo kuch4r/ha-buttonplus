@@ -31,7 +31,8 @@
       "not_buttonplus": "This address answered, but it is not a Button+ device.",
       "invalid_response": "The device answered with something unexpected.",
       "unknown_module": "Connector {connector} reports module type {type_code}, which is not supported yet. Please open an issue with the device's config export (the /config page of the device), after replacing every username and password in it.",
-      "unreachable_from_device": "The device cannot reach this address. Use the broker's LAN IP address or host name."
+      "unreachable_from_device": "The device cannot reach this address. Use the broker's LAN IP address or host name.",
+      "invalid_host": "Enter a host name or IP address, for example 192.168.0.62."
     },
     "abort": {
       "already_configured": "This device is already set up. Its address has been updated."

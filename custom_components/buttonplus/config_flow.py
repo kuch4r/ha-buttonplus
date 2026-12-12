@@ -10,7 +10,7 @@ from homeassistant.const import CONF_HOST, CONF_NAME, CONF_PASSWORD, CONF_PORT, 
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
 from .const import CONF_BROKER, CONF_DEVICE_ID, CONF_MACID, DOMAIN
-from .core.broker import device_broker, unreachable_from_device
+from .core.broker import broker_host, device_broker, unreachable_from_device
 from .core.layout import Layout, LayoutError, ModuleType, UnknownModuleError, parse_layout
 from .device_client import CannotConnect, DeviceClient, InvalidResponse, NotButtonPlus
 
@@ -86,12 +86,16 @@ class ButtonPlusConfigFlow(ConfigFlow, domain=DOMAIN):
         """The broker address as the device must reach it (HA's own address may be internal)."""
         errors: dict[str, str] = {}
         if user_input is not None:
-            if unreachable_from_device(user_input[CONF_HOST]):
+            host = broker_host(user_input[CONF_HOST])
+            if host is None:
+                errors[CONF_HOST] = "invalid_host"
+            elif unreachable_from_device(host):
                 errors[CONF_HOST] = "unreachable_from_device"
             else:
+                user_input = {**user_input, CONF_HOST: host}
                 info = self._config["info"]
                 broker = {
-                    CONF_HOST: user_input[CONF_HOST].strip(),
+                    CONF_HOST: host,
                     CONF_PORT: user_input[CONF_PORT],
                     CONF_USERNAME: user_input.get(CONF_USERNAME, ""),
                     CONF_PASSWORD: user_input.get(CONF_PASSWORD) or self._known_password(user_input),
@@ -114,7 +118,9 @@ class ButtonPlusConfigFlow(ConfigFlow, domain=DOMAIN):
         schema = vol.Schema(
             {
                 host_key: str,
-                vol.Required(CONF_PORT, default=prefill.get(CONF_PORT) or 1883): int,
+                vol.Required(CONF_PORT, default=prefill.get(CONF_PORT) or 1883): vol.All(
+                    int, vol.Range(min=1, max=65535)
+                ),
                 vol.Optional(CONF_USERNAME, default=prefill.get(CONF_USERNAME) or ""): str,
                 vol.Optional(CONF_PASSWORD): str,
             }
@@ -140,7 +146,7 @@ class ButtonPlusConfigFlow(ConfigFlow, domain=DOMAIN):
         """An empty password field keeps the known one for the same account on the same broker."""
         known = device_broker(self._config) or {}
         same_account = known.get(CONF_USERNAME) == user_input.get(CONF_USERNAME, "")
-        same_broker = known.get(CONF_HOST) == user_input[CONF_HOST].strip()
+        same_broker = known.get(CONF_HOST) == user_input[CONF_HOST]
         if same_account and same_broker:
             return known.get(CONF_PASSWORD) or ""
         ha = next(iter(self.hass.config_entries.async_entries("mqtt")), None)

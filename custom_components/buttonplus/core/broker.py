@@ -3,11 +3,24 @@
 from __future__ import annotations
 
 import ipaddress
+import re
 from typing import Any
 from urllib.parse import urlsplit
 
 # Names that only resolve inside Home Assistant's own network (OS add-ons, containers).
 _INTERNAL_NAMES = {"localhost", "core-mosquitto", "homeassistant", "hassio"}
+_HOSTNAME = re.compile(r"^[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?(\.[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?)*$")
+
+
+def broker_host(value: str) -> str | None:
+    """The host part of what the user typed (a bare host or a pasted mqtt:// URL), or None."""
+    value = value.strip()
+    if "://" in value:
+        value = urlsplit(value).hostname or ""
+    try:
+        return str(ipaddress.ip_address(value))
+    except ValueError:
+        return value if _HOSTNAME.match(value) else None
 
 
 def unreachable_from_device(host: str) -> bool:

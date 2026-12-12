@@ -2,7 +2,7 @@
 
 import pytest
 
-from custom_components.buttonplus.core.broker import device_broker, unreachable_from_device
+from custom_components.buttonplus.core.broker import broker_host, device_broker, unreachable_from_device
 
 
 @pytest.mark.parametrize(
@@ -53,3 +53,23 @@ def test_device_broker_from_config() -> None:
 @pytest.mark.parametrize("config", [{}, {"brokers": []}, {"brokers": [{"url": ""}]}])
 def test_device_broker_missing(config: dict) -> None:
     assert device_broker(config) is None
+
+
+@pytest.mark.parametrize(
+    ("value", "host"),
+    [
+        ("192.0.2.62", "192.0.2.62"),
+        (" mqtt.home.lan ", "mqtt.home.lan"),
+        ("mqtt://192.0.2.62/", "192.0.2.62"),
+        ("mqtt://mqtt.home.lan:1883", "mqtt.home.lan"),
+        ("fd00::62", "fd00::62"),
+        ("mqtt://[fd00::62]:1883/", "fd00::62"),
+    ],
+)
+def test_broker_host(value: str, host: str) -> None:
+    assert broker_host(value) == host
+
+
+@pytest.mark.parametrize("value", ["", "mqtt://", "192.0.2.62/path", "my broker", "host:1883", "-bad.lan"])
+def test_broker_host_invalid(value: str) -> None:
+    assert broker_host(value) is None

@@ -5,7 +5,7 @@ from unittest.mock import patch
 import pytest
 from homeassistant.config_entries import SOURCE_USER
 from homeassistant.core import HomeAssistant
-from homeassistant.data_entry_flow import FlowResultType
+from homeassistant.data_entry_flow import FlowResultType, InvalidData
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.buttonplus.const import CONF_BROKER, CONF_DEVICE_ID, CONF_MACID, DOMAIN
@@ -159,3 +159,26 @@ async def test_empty_password_for_another_account_stays_empty(hass: HomeAssistan
     other = {"host": "192.0.2.62", "port": 1883, "username": "someone_else"}
     result = await hass.config_entries.flow.async_configure(result["flow_id"], other)
     assert result["data"][CONF_BROKER]["password"] == ""
+
+
+async def test_pasted_broker_url_is_stored_as_host(hass: HomeAssistant) -> None:
+    result = await _at_broker_step(hass, load_device_config("reference_3.1.9-V2"))
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {**BROKER, "host": "mqtt://192.0.2.62:1883/"}
+    )
+    assert result["data"][CONF_BROKER]["host"] == "192.0.2.62"
+
+
+async def test_broker_host_that_is_not_a_host_is_rejected(hass: HomeAssistant) -> None:
+    result = await _at_broker_step(hass, load_device_config("reference_3.1.9-V2"))
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {**BROKER, "host": "my broker"}
+    )
+    assert result["errors"] == {"host": "invalid_host"}
+
+
+@pytest.mark.parametrize("port", [0, 65536])
+async def test_broker_port_out_of_range_is_rejected(hass: HomeAssistant, port: int) -> None:
+    result = await _at_broker_step(hass, load_device_config("reference_3.1.9-V2"))
+    with pytest.raises(InvalidData):
+        await hass.config_entries.flow.async_configure(result["flow_id"], {**BROKER, "port": port})
