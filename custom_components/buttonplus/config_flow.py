@@ -95,8 +95,7 @@ class ButtonPlusConfigFlow(ConfigFlow, domain=DOMAIN):
             info = config["info"]
             entry = configured.get(info["macid"])
             if entry is None:
-                location = (config.get("core") or {}).get("location") or info.get("id", "")
-                choices[host] = f"{location} ({host}, {info.get('firmware', '')})"
+                choices[host] = f"{_default_name(config)} ({host}, {info.get('firmware', '')})"
             elif entry.data.get(CONF_HOST) != host:
                 self.hass.config_entries.async_update_entry(entry, data={**entry.data, CONF_HOST: host})
         if not choices:

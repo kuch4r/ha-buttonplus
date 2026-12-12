@@ -242,6 +242,13 @@ async def test_scan_hides_configured_devices_and_updates_their_host(hass: HomeAs
     assert entry.data["host"] == HOST
 
 
+async def test_scan_lists_device_with_malformed_core(hass: HomeAssistant) -> None:
+    other = _other_device()
+    other["core"] = "x"
+    result = await _scan(hass, {HOST: load_device_config("reference_3.1.9-V2"), "192.0.2.11": other})
+    assert result["data_schema"].schema["host"].container["192.0.2.11"] == "btn_hall (192.0.2.11, 3.1.9-V2)"
+
+
 async def test_scan_without_new_devices_aborts(hass: HomeAssistant) -> None:
     MockConfigEntry(domain=DOMAIN, unique_id="btn_918274", data={"host": HOST}).add_to_hass(hass)
     result = await _scan(hass, {HOST: load_device_config("reference_3.1.9-V2")})
