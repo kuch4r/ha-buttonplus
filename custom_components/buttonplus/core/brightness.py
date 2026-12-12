@@ -110,8 +110,12 @@ def level(
     *,
     current: int | None = None,
     awake_until: datetime | None = None,
+    manual: int | None = None,
+    manual_until: datetime | None = None,
 ) -> Level:
     """`current` is the last level sent with the screen on; `now` is local."""
+    if manual is not None and manual_until is not None and now < manual_until:
+        return Level(manual, manual_until)
     wakeups: list[datetime] = []
     if b.mode == "time":
         target, change = time_level(now, b)
@@ -132,10 +136,16 @@ def level(
     return Level(value, min(wakeups, default=None))
 
 
-def screen_off(b: Brightness, now: datetime, *, awake_until: datetime | None = None) -> bool:
-    if not b.night_off or (awake_until is not None and now < awake_until):
-        return False
-    return not _daytime(now, b)[0]
+def screen_off(
+    b: Brightness, now: datetime, *, awake_until: datetime | None = None, manual_until: datetime | None = None
+) -> bool:
+    held = any(until is not None and now < until for until in (awake_until, manual_until))
+    return b.night_off and not held and not _daytime(now, b)[0]
+
+
+def manual_until(b: Brightness, now: datetime) -> datetime:
+    """A level set by hand holds until the next day or night start."""
+    return _daytime(now, b)[1]
 
 
 def lux_level(lux: float, b: Brightness) -> int:

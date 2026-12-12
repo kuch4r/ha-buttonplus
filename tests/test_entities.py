@@ -11,7 +11,18 @@ from pytest_homeassistant_custom_component.common import async_fire_mqtt_message
 
 from custom_components.buttonplus.core.apply_state import Event
 from tests.common import load_device_config
-from tests.test_display import PAGE_SET, PAGE_STATE, SENSOR, _page_sets, _press, _settle, entry, settings  # noqa: F401
+from tests.test_display import (  # noqa: F401
+    LIGHT,
+    PAGE_SET,
+    PAGE_STATE,
+    SENSOR,
+    _brightness,
+    _page_sets,
+    _press,
+    _settle,
+    entry,
+    settings,
+)
 
 PAGE = "select.kitchen_page"
 
@@ -93,3 +104,42 @@ async def test_a_new_module_adds_its_button_events(hass: HomeAssistant, entry) -
         await entry.runtime_data.async_refresh()
         await hass.async_block_till_done()
         assert "event.kitchen_button_1" in _buttons(hass, entry)
+
+
+NUMBER = "number.kitchen_brightness"
+
+
+async def _seen(hass: HomeAssistant, entry, mqtt_mock) -> None:  # noqa: F811
+    async_fire_mqtt_message(hass, SENSOR, "21.486")
+    await _settle(hass, entry)
+    mqtt_mock.async_publish.reset_mock()
+
+
+async def test_brightness_number_shows_the_level_sent(hass: HomeAssistant, entry, mqtt_mock) -> None:  # noqa: F811
+    assert hass.states.get(NUMBER).state == STATE_UNKNOWN
+    await _seen(hass, entry, mqtt_mock)
+    async_fire_mqtt_message(hass, LIGHT, "50")
+    await _settle(hass, entry)
+    assert hass.states.get(NUMBER).state == "55"
+
+
+async def test_setting_the_brightness_holds_it(hass: HomeAssistant, entry, mqtt_mock) -> None:  # noqa: F811
+    await _seen(hass, entry, mqtt_mock)
+    async_fire_mqtt_message(hass, LIGHT, "50")
+    await _settle(hass, entry)
+    await hass.services.async_call("number", "set_value", {"entity_id": NUMBER, "value": 30}, blocking=True)
+    await _settle(hass, entry)
+    assert hass.states.get(NUMBER).state == "30"
+    async_fire_mqtt_message(hass, LIGHT, "500")  # held: the light sensor no longer moves it
+    await _settle(hass, entry)
+    assert _brightness(mqtt_mock) == [("55", 0, True), ("30", 0, True)]
+
+
+async def test_brightness_cannot_be_set_while_detached(hass: HomeAssistant, entry) -> None:  # noqa: F811
+    async_fire_mqtt_message(hass, SENSOR, "21.486")
+    await hass.async_block_till_done()
+    entry.runtime_data.display.state.fire(Event.DETACH)
+    with pytest.raises(HomeAssistantError):
+        await hass.services.async_call(
+            "number", "set_value", {"entity_id": NUMBER, "value": 30}, blocking=True
+        )

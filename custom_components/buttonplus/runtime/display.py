@@ -20,7 +20,7 @@ from homeassistant.util import dt as dt_util
 
 from ..const import CONF_DEVICE_ID
 from ..core.apply_state import Machine, State
-from ..core.brightness import Inputs, level, light_sensor, screen_off
+from ..core.brightness import Inputs, level, light_sensor, manual_until, screen_off
 from ..core.navigation import HOME_PAGE, pages, return_home_at
 from ..core.render import render
 from ..core.topics import Topics, parse_press
@@ -52,6 +52,9 @@ class DisplayOutput:
         self._inputs = Inputs()
         self._level: int | None = None  # last level with the screen on
         self._awake_until: datetime | None = None
+        self._manual: tuple[int, datetime] | None = None  # a level set by hand, held until
+        self.brightness: int | None = None  # the level last rendered
+        self._brightness_listeners: list[Callable[[], None]] = []
         self._untrack_inputs: CALLBACK_TYPE | None = None
 
     async def async_start(self) -> None:
@@ -92,7 +95,13 @@ class DisplayOutput:
             now,
             current=self._level,
             awake_until=self._awake_until,
+            manual=self._manual[0] if self._manual else None,
+            manual_until=self._manual[1] if self._manual else None,
         )
+        if bright.value != self.brightness:
+            self.brightness = bright.value
+            for listener in list(self._brightness_listeners):
+                listener()
         if bright.value is not None:
             desired[self.topics.brightness_set] = str(bright.value)
             if bright.value:
@@ -119,9 +128,23 @@ class DisplayOutput:
         acting = self.state.machine.publishing
         applied = self._store.applied
         dark = applied is not None and screen_off(
-            applied.general.brightness, dt_util.now(), awake_until=self._awake_until
+            applied.general.brightness,
+            dt_util.now(),
+            awake_until=self._awake_until,
+            manual_until=self._manual[1] if self._manual else None,
         )
         self.presses.handle(button, press, self._runtime.layout, applied if acting else None, screen_off=dark)
+
+    @callback
+    def set_brightness(self, value: int) -> None:
+        """Hold a level set by hand until the next day or night start."""
+        assert self._store.applied is not None
+        self._manual = (value, manual_until(self._store.applied.general.brightness, dt_util.now()))
+        self.render()
+
+    def add_brightness_listener(self, listener: Callable[[], None]) -> Callable[[], None]:
+        self._brightness_listeners.append(listener)
+        return lambda: self._brightness_listeners.remove(listener)
 
     @callback
     def _wake(self) -> None:

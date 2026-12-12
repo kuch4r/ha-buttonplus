@@ -88,6 +88,11 @@
         }
       }
     },
+    "number": {
+      "brightness": {
+        "name": "Brightness"
+      }
+    },
     "select": {
       "page": {
         "name": "Page",
