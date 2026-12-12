@@ -1,5 +1,6 @@
 """Per-device entities: one event entity per button and the active page select."""
 
+from datetime import timedelta
 from unittest.mock import patch
 
 import pytest
@@ -156,7 +157,11 @@ async def test_automatic_brightness_resumes_after_the_hold(
     await _settle(hass, entry)
     await hass.services.async_call("number", "set_value", {"entity_id": NUMBER, "value": 52}, blocking=True)
     await _settle(hass, entry)
-    freezer.move_to("2026-12-12 22:00:01+00:00")  # the next night start ends the hold
+    freezer.tick(timedelta(minutes=4))
+    async_fire_time_changed(hass)
+    await _settle(hass, entry)
+    assert hass.states.get(NUMBER).state == "52"
+    freezer.tick(timedelta(minutes=1, seconds=1))  # the hold lasts five minutes
     async_fire_time_changed(hass)
     await _settle(hass, entry)
     assert hass.states.get(NUMBER).state == "55"

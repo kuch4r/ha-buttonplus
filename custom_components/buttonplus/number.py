@@ -1,4 +1,4 @@
-"""The device brightness; setting it holds that level until the next day or night start."""
+"""The device brightness; setting it holds that level for five minutes."""
 
 from __future__ import annotations
 
