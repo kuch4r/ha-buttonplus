@@ -8,11 +8,12 @@ from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
-from custom_components.buttonplus.const import CONF_DEVICE_ID, CONF_MACID, DOMAIN
+from custom_components.buttonplus.const import CONF_BROKER, CONF_DEVICE_ID, CONF_MACID, DOMAIN
 from custom_components.buttonplus.device_client import CannotConnect, InvalidResponse, NotButtonPlus
 from tests.common import load_device_config
 
 HOST = "192.0.2.10"
+BROKER = {"host": "192.0.2.62", "port": 1883, "username": "mqtt_user", "password": "pw"}
 GET_CONFIG = "custom_components.buttonplus.config_flow.DeviceClient.get_config"
 
 
@@ -34,9 +35,18 @@ async def test_manual_host_creates_entry(hass: HomeAssistant) -> None:
     assert result["description_placeholders"]["firmware"] == "3.1.9-V2"
 
     result = await hass.config_entries.flow.async_configure(result["flow_id"], {"name": "Kitchen"})
+    assert result["type"] is FlowResultType.FORM
+    assert result["step_id"] == "broker"
+
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], BROKER)
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert result["title"] == "Kitchen"
-    assert result["data"] == {"host": HOST, CONF_MACID: "btn_918274", CONF_DEVICE_ID: "btn_kitchen"}
+    assert result["data"] == {
+        "host": HOST,
+        CONF_MACID: "btn_918274",
+        CONF_DEVICE_ID: "btn_kitchen",
+        CONF_BROKER: BROKER,
+    }
     assert result["result"].unique_id == "btn_918274"
 
 
@@ -91,3 +101,61 @@ async def test_malformed_core_section_still_shows_name_form(hass: HomeAssistant,
 
 def _name_default(result) -> str:
     return {str(key): key.default() for key in result["data_schema"].schema}["name"]
+
+
+async def _at_broker_step(hass: HomeAssistant, config: dict):
+    result = await _start(hass, return_value=config)
+    return await hass.config_entries.flow.async_configure(result["flow_id"], {"name": "Kitchen"})
+
+
+def _defaults(result) -> dict:
+    return {str(key): key.default() for key in result["data_schema"].schema if callable(key.default)}
+
+
+async def test_broker_prefilled_from_device(hass: HomeAssistant) -> None:
+    result = await _at_broker_step(hass, load_device_config("reference_3.1.9-V2"))
+    assert _defaults(result) == {"host": "192.0.2.62", "port": 1883, "username": "REDACTED"}
+
+
+async def test_broker_prefilled_from_ha_mqtt_when_device_has_none(hass: HomeAssistant) -> None:
+    MockConfigEntry(
+        domain="mqtt", data={"broker": "192.0.2.70", "port": 1884, "username": "ha", "password": "x"}
+    ).add_to_hass(hass)
+    config = load_device_config("reference_3.1.9-V2")
+    config["brokers"] = []
+    result = await _at_broker_step(hass, config)
+    assert _defaults(result) == {"host": "192.0.2.70", "port": 1884, "username": "ha"}
+
+
+async def test_ha_internal_broker_name_is_not_prefilled(hass: HomeAssistant) -> None:
+    MockConfigEntry(domain="mqtt", data={"broker": "core-mosquitto", "port": 1883}).add_to_hass(hass)
+    config = load_device_config("reference_3.1.9-V2")
+    config["brokers"] = []
+    result = await _at_broker_step(hass, config)
+    assert "host" not in _defaults(result)
+
+
+@pytest.mark.parametrize("host", ["localhost", "127.0.0.1", "core-mosquitto"])
+async def test_broker_unreachable_from_device_is_rejected(hass: HomeAssistant, host: str) -> None:
+    result = await _at_broker_step(hass, load_device_config("reference_3.1.9-V2"))
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], {**BROKER, "host": host})
+    assert result["type"] is FlowResultType.FORM
+    assert result["errors"] == {"host": "unreachable_from_device"}
+
+
+async def test_empty_password_keeps_the_devices_password(hass: HomeAssistant) -> None:
+    config = load_device_config("reference_3.1.9-V2")
+    config["brokers"][0].update(username="mqtt_user", password="device-pw")
+    result = await _at_broker_step(hass, config)
+    no_password = {k: v for k, v in BROKER.items() if k != "password"}
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], no_password)
+    assert result["data"][CONF_BROKER]["password"] == "device-pw"
+
+
+async def test_empty_password_for_another_account_stays_empty(hass: HomeAssistant) -> None:
+    config = load_device_config("reference_3.1.9-V2")
+    config["brokers"][0].update(username="mqtt_user", password="device-pw")
+    result = await _at_broker_step(hass, config)
+    other = {"host": "192.0.2.62", "port": 1883, "username": "someone_else"}
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], other)
+    assert result["data"][CONF_BROKER]["password"] == ""

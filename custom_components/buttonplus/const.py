@@ -4,3 +4,5 @@ DOMAIN = "buttonplus"
 
 CONF_MACID = "macid"
 CONF_DEVICE_ID = "device_id"
+
+CONF_BROKER = "broker"

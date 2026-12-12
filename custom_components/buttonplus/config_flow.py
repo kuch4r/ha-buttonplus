@@ -6,10 +6,11 @@ from typing import Any
 
 import voluptuous as vol
 from homeassistant.config_entries import ConfigFlow, ConfigFlowResult
-from homeassistant.const import CONF_HOST, CONF_NAME
+from homeassistant.const import CONF_HOST, CONF_NAME, CONF_PASSWORD, CONF_PORT, CONF_USERNAME
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
-from .const import CONF_DEVICE_ID, CONF_MACID, DOMAIN
+from .const import CONF_BROKER, CONF_DEVICE_ID, CONF_MACID, DOMAIN
+from .core.broker import device_broker, unreachable_from_device
 from .core.layout import Layout, LayoutError, ModuleType, UnknownModuleError, parse_layout
 from .device_client import CannotConnect, DeviceClient, InvalidResponse, NotButtonPlus
 
@@ -30,6 +31,7 @@ class ButtonPlusConfigFlow(ConfigFlow, domain=DOMAIN):
         self._host = ""
         self._config: dict[str, Any] = {}
         self._layout: Layout | None = None
+        self._name = ""
 
     async def async_step_user(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         """Manual host or IP address."""
@@ -66,10 +68,8 @@ class ButtonPlusConfigFlow(ConfigFlow, domain=DOMAIN):
         """Confirm the detected device and give it a name."""
         info = self._config["info"]
         if user_input is not None:
-            return self.async_create_entry(
-                title=user_input[CONF_NAME],
-                data={CONF_HOST: self._host, CONF_MACID: info["macid"], CONF_DEVICE_ID: info.get("id", "")},
-            )
+            self._name = user_input[CONF_NAME]
+            return await self.async_step_broker()
         assert self._layout is not None
         default_name = _default_name(self._config)
         return self.async_show_form(
@@ -81,6 +81,72 @@ class ButtonPlusConfigFlow(ConfigFlow, domain=DOMAIN):
                 "layout": describe_layout(self._layout),
             },
         )
+
+    async def async_step_broker(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """The broker address as the device must reach it (HA's own address may be internal)."""
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            if unreachable_from_device(user_input[CONF_HOST]):
+                errors[CONF_HOST] = "unreachable_from_device"
+            else:
+                info = self._config["info"]
+                broker = {
+                    CONF_HOST: user_input[CONF_HOST].strip(),
+                    CONF_PORT: user_input[CONF_PORT],
+                    CONF_USERNAME: user_input.get(CONF_USERNAME, ""),
+                    CONF_PASSWORD: user_input.get(CONF_PASSWORD) or self._known_password(user_input),
+                }
+                return self.async_create_entry(
+                    title=self._name,
+                    data={
+                        CONF_HOST: self._host,
+                        CONF_MACID: info["macid"],
+                        CONF_DEVICE_ID: info.get("id", ""),
+                        CONF_BROKER: broker,
+                    },
+                )
+        prefill = self._broker_prefill()
+        host_key = (
+            vol.Required(CONF_HOST, default=prefill[CONF_HOST])
+            if prefill.get(CONF_HOST)
+            else vol.Required(CONF_HOST)
+        )
+        schema = vol.Schema(
+            {
+                host_key: str,
+                vol.Required(CONF_PORT, default=prefill.get(CONF_PORT) or 1883): int,
+                vol.Optional(CONF_USERNAME, default=prefill.get(CONF_USERNAME) or ""): str,
+                vol.Optional(CONF_PASSWORD): str,
+            }
+        )
+        return self.async_show_form(step_id="broker", data_schema=schema, errors=errors)
+
+    def _broker_prefill(self) -> dict[str, Any]:
+        """The device's current broker if it has one, else HA's MQTT broker. Passwords are never prefilled."""
+        current = device_broker(self._config)
+        if current is None:
+            ha = next(iter(self.hass.config_entries.async_entries("mqtt")), None)
+            data = ha.data if ha else {}
+            current = {
+                CONF_HOST: data.get("broker", ""),
+                CONF_PORT: data.get(CONF_PORT),
+                CONF_USERNAME: data.get(CONF_USERNAME),
+            }
+        if unreachable_from_device(current.get(CONF_HOST) or ""):
+            current = {**current, CONF_HOST: ""}
+        return current
+
+    def _known_password(self, user_input: dict[str, Any]) -> str:
+        """An empty password field keeps the known one for the same account on the same broker."""
+        known = device_broker(self._config) or {}
+        same_account = known.get(CONF_USERNAME) == user_input.get(CONF_USERNAME, "")
+        same_broker = known.get(CONF_HOST) == user_input[CONF_HOST].strip()
+        if same_account and same_broker:
+            return known.get(CONF_PASSWORD) or ""
+        ha = next(iter(self.hass.config_entries.async_entries("mqtt")), None)
+        if ha and ha.data.get(CONF_USERNAME) == user_input.get(CONF_USERNAME, ""):
+            return ha.data.get(CONF_PASSWORD) or ""
+        return ""
 
 
 def _default_name(config: dict[str, Any]) -> str:
