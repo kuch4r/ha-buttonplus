@@ -14,6 +14,9 @@ import {
 } from "./indicators";
 import type { Condition, ConditionKind, Indicator, PressAction, Settings } from "./types";
 
+/** Entity ids and attribute names; label and compared text stay as typed. */
+const TRIMMED = new Set(["entity", "attribute", "action_entity", "label_entity", "label_attribute"]);
+
 const checked = (e: Event): boolean => (e.target as HTMLInputElement).checked;
 
 /**
@@ -78,9 +81,13 @@ export class BpButtonsTab extends LitElement {
         name=${name}
         list=${opts.list ?? nothing}
         placeholder=${opts.placeholder ?? nothing}
-        .value=${live(value)}
+        .value=${value}
         ?disabled=${this.disabled}
-        @change=${(e: Event) => change(str(e))}
+        @change=${(e: Event) => {
+          const input = e.target as HTMLInputElement;
+          if (TRIMMED.has(name)) input.value = input.value.trim();
+          change(input.value);
+        }}
     /></label>`;
   }
 
@@ -92,19 +99,19 @@ export class BpButtonsTab extends LitElement {
         <textarea
           name="template"
           rows="3"
-          .value=${live(c.template ?? "")}
+          .value=${c.template ?? ""}
           ?disabled=${this.disabled}
           @change=${(e: Event) => this._condition(i, { template: (e.target as HTMLTextAreaElement).value })}
         ></textarea>
       </label>`;
-    const entity = this._input("entity", "Entity", c.entity ?? "", (v) => this._condition(i, { entity: v.trim() }), {
+    const entity = this._input("entity", "Entity", c.entity ?? "", (v) => this._condition(i, { entity: v }), {
       list: "entities",
     });
     const attribute = this._input(
       "attribute",
       "Attribute",
       c.attribute ?? "",
-      (v) => this._condition(i, { attribute: v.trim() }),
+      (v) => this._condition(i, { attribute: v }),
       { placeholder: "The state" },
     );
     if (c.kind === "on") return html`${entity} ${attribute}`;
@@ -120,7 +127,7 @@ export class BpButtonsTab extends LitElement {
           type="number"
           name="value"
           step="any"
-          .value=${live(typeof c.value === "number" && !Number.isNaN(c.value) ? String(c.value) : "")}
+          .value=${typeof c.value === "number" && !Number.isNaN(c.value) ? String(c.value) : ""}
           ?disabled=${this.disabled}
           @change=${(e: Event) => this._condition(i, { value: num(e) })}
       /></label>`;
@@ -129,26 +136,14 @@ export class BpButtonsTab extends LitElement {
   private _actionFields(i: Indicator) {
     const a = i.action;
     if (a.kind === "toggle")
-      return this._input(
-        "action_entity",
-        "Entity to toggle",
-        a.entity ?? "",
-        (v) => this._action(i, { entity: v.trim() }),
-        {
-          list: "entities",
-          placeholder: "The condition's entity",
-        },
-      );
+      return this._input("action_entity", "Entity to toggle", a.entity ?? "", (v) => this._action(i, { entity: v }), {
+        list: "entities",
+        placeholder: "The condition's entity",
+      });
     if (a.kind === "run")
-      return this._input(
-        "action_entity",
-        "Script or scene",
-        a.entity ?? "",
-        (v) => this._action(i, { entity: v.trim() }),
-        {
-          list: "runnable",
-        },
-      );
+      return this._input("action_entity", "Script or scene", a.entity ?? "", (v) => this._action(i, { entity: v }), {
+        list: "runnable",
+      });
     if (a.kind === "page")
       return html`<label
         >Page
@@ -156,7 +151,7 @@ export class BpButtonsTab extends LitElement {
           type="number"
           name="page"
           min="1"
-          .value=${live(String(a.page ?? 1))}
+          .value=${String(a.page ?? 1)}
           ?disabled=${this.disabled}
           @change=${(e: Event) => this._action(i, { page: num(e) })}
       /></label>`;
@@ -182,7 +177,7 @@ export class BpButtonsTab extends LitElement {
         <input
           type="color"
           name="color"
-          .value=${live(i.color.toLowerCase())}
+          .value=${i.color.toLowerCase()}
           ?disabled=${this.disabled}
           @change=${(e: Event) => this._patch(i, { color: str(e).toUpperCase() })}
       /></label>
@@ -201,7 +196,7 @@ export class BpButtonsTab extends LitElement {
             <input
               type="color"
               name="off_color"
-              .value=${live(i.off_color.toLowerCase())}
+              .value=${i.off_color.toLowerCase()}
               ?disabled=${this.disabled}
               @change=${(e: Event) => this._patch(i, { off_color: str(e).toUpperCase() })}
           /></label>`
@@ -219,22 +214,16 @@ export class BpButtonsTab extends LitElement {
           >`,
       )}
       ${this._input("label", "Label", i.label, (v) => this._patch(i, { label: v }))}
-      ${this._input(
-        "label_entity",
-        "Label from entity",
-        i.label_entity,
-        (v) => this._patch(i, { label_entity: v.trim() }),
-        {
-          list: "entities",
-          placeholder: "Static label",
-        },
-      )}
+      ${this._input("label_entity", "Label from entity", i.label_entity, (v) => this._patch(i, { label_entity: v }), {
+        list: "entities",
+        placeholder: "Static label",
+      })}
       ${i.label_entity
         ? this._input(
             "label_attribute",
             "Label attribute",
             i.label_attribute,
-            (v) => this._patch(i, { label_attribute: v.trim() }),
+            (v) => this._patch(i, { label_attribute: v }),
             { placeholder: "The state" },
           )
         : nothing}

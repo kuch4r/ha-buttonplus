@@ -88,6 +88,14 @@ it("edits the selected widget's geometry as numbers", async () => {
   expect(temp().align).toBe("right");
 });
 
+it("keeps a geometry field as typed when an unrelated update rerenders it", async () => {
+  const { el, field } = await mount("temp");
+  field("x")!.value = "2";
+  el.entities = [...el.entities, "light.new"];
+  await el.updateComplete;
+  expect(field("x")!.value).toBe("2");
+});
+
 it("edits entity options; emptied options are removed", async () => {
   const { field, change, temp } = await mount("temp");
   expect(field("entity")!.getAttribute("list")).toBe("entities");

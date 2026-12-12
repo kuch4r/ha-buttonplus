@@ -121,6 +121,17 @@ it("edits the condition; a new kind keeps the entity", async () => {
   expect(field("template")).not.toBeNull();
 });
 
+it("keeps a field as typed when an unrelated update rerenders it", async () => {
+  const { el, field } = await mount(5);
+  field("entity")!.value = "climate.kit";
+  field("label")!.value = "Hea";
+  el.entities = [...el.entities, "light.new"];
+  el.navigation = [3, 4];
+  await el.updateComplete;
+  expect(field("entity")!.value).toBe("climate.kit");
+  expect(field("label")!.value).toBe("Hea");
+});
+
 it("edits colours, LED sides and the label", async () => {
   const { field, change, shown } = await mount(5);
   await change("color", "#00ff00");
