@@ -117,3 +117,11 @@ def test_public_button_plus_broker_is_warned_about(url: str, warned: bool) -> No
     device_config["brokers"].append({**device_config["brokers"][0], "brokerid": "public", "url": url})
     compiled = _compile(device_config)
     assert broker_warnings(compiled) == (["public_broker"] if warned else [])
+
+
+def test_mixed_case_host_takes_over_the_existing_broker() -> None:
+    device_config = load_device_config("reference_3.1.9-V2")
+    device_config["brokers"][0]["url"] = "mqtt://broker.lan/"
+    compiled = _compile(device_config, {**BROKER, "host": "Broker.LAN"})
+    assert [b["brokerid"] for b in compiled["brokers"]] == [OWNED_BROKER_ID]
+    assert _owned(compiled)["url"] == "mqtt://broker.lan/"
