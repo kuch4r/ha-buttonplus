@@ -42,7 +42,15 @@ class Dummy:
     def plan(self, config: DummyConfig, layout: Layout) -> PagePlan:
         return PagePlan(
             items=tuple(
-                ItemPlan(slot=f"line{i}", x=0, y=20 * i, width=100, fontsize=2, align="center", label=label)
+                ItemPlan(
+                    slot=f"line{i}",
+                    x=20 * (i // 10),
+                    y=10 * (i % 10),
+                    width=20,
+                    fontsize=1,
+                    align="center",
+                    label=label,
+                )
                 for i, label in enumerate(config.labels)
             )
         )
@@ -62,7 +70,7 @@ def test_a_feature_page_becomes_display_items_on_its_page() -> None:
     assert [(i["displayitemid"], i["page"], i["label"], i["y"]) for i in items] == [
         ("0", HOME_PAGE, "", 0),
         ("1", 2, "A", 0),
-        ("2", 2, "B", 20),
+        ("2", 2, "B", 10),
     ]
     assert items[1] == {
         "displayitemid": "1",
@@ -70,9 +78,9 @@ def test_a_feature_page_becomes_display_items_on_its_page() -> None:
         "y": 0,
         "page": 2,
         "boxtype": 0,
-        "fontsize": 2,
+        "fontsize": 1,
         "align": 1,
-        "width": 100,
+        "width": 20,
         "label": "A",
         "unit": "",
         "round": None,

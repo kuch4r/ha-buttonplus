@@ -76,7 +76,12 @@ def problems_for(the_pages: list[Page], layout: Layout) -> list[Problem]:
         problems += [
             Problem("widget_overflow", f"{page.ref}/{item.slot}")
             for item in plan.items
-            if item.x + item.width > 100
+            if item.x + item.width > 100 or item.y + item.height > 100
+        ]
+        problems += [
+            Problem("widget_overlap", f"{page.ref}/{item.slot}")
+            for index, item in enumerate(plan.items)
+            if any(item.overlaps(earlier) for earlier in plan.items[:index])
         ]
         problems += [
             Problem("undrawable_text", f"{page.ref}/{item.slot}") for item in plan.items if _undrawable(item)

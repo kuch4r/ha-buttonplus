@@ -1,0 +1,72 @@
+[
+  {
+    "displayitemid": "0",
+    "x": 0,
+    "y": 0,
+    "page": 1,
+    "boxtype": 0,
+    "fontsize": 5,
+    "align": 1,
+    "width": 100,
+    "label": "",
+    "unit": "",
+    "round": null,
+    "topics": []
+  },
+  {
+    "displayitemid": "1",
+    "x": 0,
+    "y": 60,
+    "page": 1,
+    "boxtype": 0,
+    "fontsize": 3,
+    "align": 1,
+    "width": 25,
+    "label": "Temp",
+    "unit": "°C",
+    "round": 1,
+    "topics": []
+  },
+  {
+    "displayitemid": "2",
+    "x": 25,
+    "y": 60,
+    "page": 1,
+    "boxtype": 0,
+    "fontsize": 3,
+    "align": 1,
+    "width": 25,
+    "label": "Humidity",
+    "unit": "%",
+    "round": 0,
+    "topics": []
+  },
+  {
+    "displayitemid": "3",
+    "x": 50,
+    "y": 60,
+    "page": 1,
+    "boxtype": 0,
+    "fontsize": 3,
+    "align": 1,
+    "width": 25,
+    "label": "CO2",
+    "unit": "ppm",
+    "round": 0,
+    "topics": []
+  },
+  {
+    "displayitemid": "4",
+    "x": 75,
+    "y": 60,
+    "page": 1,
+    "boxtype": 0,
+    "fontsize": 3,
+    "align": 1,
+    "width": 25,
+    "label": "PM2.5",
+    "unit": "ug/m³",
+    "round": 0,
+    "topics": []
+  }
+]
