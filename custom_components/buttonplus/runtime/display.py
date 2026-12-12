@@ -20,7 +20,7 @@ from homeassistant.util import dt as dt_util
 
 from ..const import CONF_DEVICE_ID
 from ..core.apply_state import Machine, State
-from ..core.brightness import Inputs, level, light_sensor, screen_off
+from ..core.brightness import Inputs, level, light_sensor, manual_until, screen_off
 from ..core.navigation import HOME_PAGE, pages, return_home_at
 from ..core.render import render
 from ..core.topics import Topics, parse_press
@@ -48,10 +48,13 @@ class DisplayOutput:
         self._timer: CALLBACK_TYPE | None = None
         self._inactivity: CALLBACK_TYPE | None = None
         self.pages = PageTracker()
-        self.presses = PressRouter(hass, entry.entry_id, self.pages, self._set_page, self._wake)
+        self.presses = PressRouter(hass, entry.entry_id, self.pages, self.set_page, self._wake)
         self._inputs = Inputs()
         self._level: int | None = None  # last level with the screen on
         self._awake_until: datetime | None = None
+        self._manual: tuple[int, datetime] | None = None  # a level set by hand, held until
+        self.brightness: int | None = None  # the level last rendered
+        self._brightness_listeners: list[Callable[[], None]] = []
         self._untrack_inputs: CALLBACK_TYPE | None = None
 
     async def async_start(self) -> None:
@@ -84,6 +87,8 @@ class DisplayOutput:
         if self._store.applied is None:
             return
         now = dt_util.now()
+        if self._manual and now >= self._manual[1]:
+            self._manual = None
         result = render(self._store.applied, self._runtime.layout, self.topics, now)
         desired = dict(result.desired)
         bright = level(
@@ -92,10 +97,16 @@ class DisplayOutput:
             now,
             current=self._level,
             awake_until=self._awake_until,
+            manual=self._manual[0] if self._manual else None,
+            manual_until=self._manual[1] if self._manual else None,
         )
+        if bright.value != self.brightness:
+            self.brightness = bright.value
+            for listener in list(self._brightness_listeners):
+                listener()
         if bright.value is not None:
             desired[self.topics.brightness_set] = str(bright.value)
-            if bright.value:
+            if bright.value and self._manual is None:  # a held level must not bias the automatic one
                 self._level = bright.value
         self.publisher.update(desired, result.volatile)
         wakeups = [w for w in (result.next_wakeup, bright.next_wakeup) if w is not None]
@@ -119,9 +130,28 @@ class DisplayOutput:
         acting = self.state.machine.publishing
         applied = self._store.applied
         dark = applied is not None and screen_off(
-            applied.general.brightness, dt_util.now(), awake_until=self._awake_until
+            applied.general.brightness,
+            dt_util.now(),
+            awake_until=self._awake_until,
+            manual_until=self._manual[1] if self._manual else None,
         )
         self.presses.handle(button, press, self._runtime.layout, applied if acting else None, screen_off=dark)
+
+    @property
+    def applied(self) -> bool:
+        """Whether settings were applied: before that the device has none of our output."""
+        return self._store.applied is not None
+
+    @callback
+    def set_brightness(self, value: int) -> None:
+        """Hold a level set by hand until the next day or night start."""
+        assert self._store.applied is not None
+        self._manual = (value, manual_until(self._store.applied.general.brightness, dt_util.now()))
+        self.render()
+
+    def add_brightness_listener(self, listener: Callable[[], None]) -> Callable[[], None]:
+        self._brightness_listeners.append(listener)
+        return lambda: self._brightness_listeners.remove(listener)
 
     @callback
     def _wake(self) -> None:
@@ -169,8 +199,13 @@ class DisplayOutput:
             self._inputs = inputs
             self.render()
 
+    @property
+    def page_order(self) -> tuple[int, ...]:
+        """Configured pages in navigation order; none before settings were applied."""
+        return pages(self._store.applied) if self._store.applied else ()
+
     @callback
-    def _set_page(self, page: int) -> None:
+    def set_page(self, page: int) -> None:
         self.pages.page = page
         if page != HOME_PAGE:
             self._restart_inactivity()
@@ -200,7 +235,7 @@ class DisplayOutput:
         if self._store.applied is None:
             return
         order = pages(self._store.applied)
-        self._set_page(self.pages.page if self.pages.page in order else HOME_PAGE)
+        self.set_page(self.pages.page if self.pages.page in order else HOME_PAGE)
 
     @callback
     def _restart_inactivity(self) -> None:
@@ -221,7 +256,7 @@ class DisplayOutput:
     def _return_home(self, _now: datetime) -> None:
         self._inactivity = None
         if self.state.machine.publishing and self.pages.page != HOME_PAGE:
-            self._set_page(HOME_PAGE)
+            self.set_page(HOME_PAGE)
 
 
 def _number(value: str | None) -> float | None:

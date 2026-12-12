@@ -12,6 +12,7 @@ from custom_components.buttonplus.core.brightness import (
     level,
     light_sensor,
     lux_level,
+    manual_until,
     screen_off,
     settle,
     sun_level,
@@ -167,3 +168,16 @@ def test_a_skipped_night_start_begins_at_the_clock_change(hour: int, minute: int
     b = Brightness(night_off=True, day_start=time(2, 15), night_start=time(1, 30))
     now = datetime(2026, 3, 29, hour, minute, tzinfo=ZoneInfo("Europe/Dublin"))
     assert screen_off(b, now) is dark
+
+
+def test_a_manual_level_holds_until_the_next_day_night_change() -> None:
+    until = manual_until(B, DAY)
+    assert until == datetime(2026, 12, 12, 22, 0, tzinfo=TZ)
+    assert level(B, Inputs(lux=50), DAY, manual=30, manual_until=until) == Level(30, until)
+    assert level(B, Inputs(lux=50), until, manual=30, manual_until=until).value == 55
+
+
+def test_a_manual_level_overrides_night_off() -> None:
+    until = manual_until(NIGHT_OFF, NIGHT)
+    assert level(NIGHT_OFF, Inputs(lux=50), NIGHT, manual=40, manual_until=until) == Level(40, until)
+    assert not screen_off(NIGHT_OFF, NIGHT, manual_until=until)

@@ -40,3 +40,15 @@ def test_malformed_button_id_is_ignored() -> None:
     tracker.state("2")
     tracker.press("x")
     assert tracker.page == 2
+
+
+def test_listeners_hear_page_changes_only() -> None:
+    tracker = PageTracker()
+    heard: list[int | None] = []
+    unsubscribe = tracker.add_listener(lambda: heard.append(tracker.page))
+    tracker.state("1")
+    tracker.state("1")
+    tracker.press("6-2")
+    unsubscribe()
+    tracker.state("1")
+    assert heard == [1, 2]

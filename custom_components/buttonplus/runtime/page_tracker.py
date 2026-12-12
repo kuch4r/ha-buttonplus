@@ -7,12 +7,31 @@ corrects a missed state message. Page 0 buttons are on every page and prove noth
 
 from __future__ import annotations
 
+from collections.abc import Callable
+
 from ..core.navigation import NAV_PAGE
 
 
 class PageTracker:
     def __init__(self) -> None:
-        self.page: int | None = None  # unknown until the device reports it
+        self._page: int | None = None  # unknown until the device reports it
+        self._listeners: list[Callable[[], None]] = []
+
+    @property
+    def page(self) -> int | None:
+        return self._page
+
+    @page.setter
+    def page(self, page: int | None) -> None:
+        if page != self._page:
+            self._page = page
+            for listener in list(self._listeners):
+                listener()
+
+    def add_listener(self, listener: Callable[[], None]) -> Callable[[], None]:
+        """Called after every change of `page`; returns the unsubscribe function."""
+        self._listeners.append(listener)
+        return lambda: self._listeners.remove(listener)
 
     def state(self, payload: str) -> None:
         if payload.isdigit():

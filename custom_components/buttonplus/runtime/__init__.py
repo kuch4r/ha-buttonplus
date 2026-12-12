@@ -57,6 +57,9 @@ class DeviceRuntime:
             # Another device took over the address: ours is offline until a rescan finds it.
             self._set_online(False)
             return
+        if layout != self.layout:
+            # Entities (one event per button) follow the layout: rebuild them for the new one.
+            self._hass.config_entries.async_schedule_reload(self._entry.entry_id)
         self.config, self.layout = config, layout
         info = config["info"]
         cached = {CONF_CONNECTORS: info["connectors"], CONF_FIRMWARE: info.get("firmware", "")}

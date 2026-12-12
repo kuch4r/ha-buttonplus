@@ -36,3 +36,23 @@ def route(press: PressInput) -> list[Action]:
     if (nav := press.nav.get(press.button)) is not None:
         return [SetPage(page_after(press.page, nav, press.order))]
     return []  # feature actions arrive with the features
+
+
+class Gestures:
+    """One button's raw events as the gestures users automate on: `press` or `long_press`.
+
+    A hold repeats `longpress` about every 20 ms; only the first one of a hold counts.
+    """
+
+    def __init__(self) -> None:
+        self._held = False
+
+    def event(self, press: Press) -> str | None:
+        if press is Press.SHORT:
+            return "press"
+        if press is Press.LONG and not self._held:
+            self._held = True
+            return "long_press"
+        if press in (Press.CLICK, Press.RELEASE):
+            self._held = False
+        return None

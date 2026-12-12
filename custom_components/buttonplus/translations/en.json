@@ -73,5 +73,38 @@
         }
       }
     }
+  },
+  "entity": {
+    "event": {
+      "button": {
+        "name": "Button {position}",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "press": "Press",
+              "long_press": "Long press"
+            }
+          }
+        }
+      }
+    },
+    "number": {
+      "brightness": {
+        "name": "Brightness"
+      }
+    },
+    "select": {
+      "page": {
+        "name": "Page",
+        "state": {
+          "home": "Home"
+        }
+      }
+    }
+  },
+  "exceptions": {
+    "not_publishing": {
+      "message": "The device is being configured or is detached; try again after the next apply."
+    }
   }
 }

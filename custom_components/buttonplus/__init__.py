@@ -21,7 +21,7 @@ from .runtime.display import DisplayOutput
 from .runtime.repair import DriftWatcher
 from .store import BackupStore, SettingsStore
 
-PLATFORMS = [Platform.BINARY_SENSOR]
+PLATFORMS = [Platform.BINARY_SENSOR, Platform.EVENT, Platform.NUMBER, Platform.SELECT]
 POLL_INTERVAL = timedelta(minutes=1)
 
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
