@@ -30,6 +30,7 @@ def test_button_topics() -> None:
     assert T.button_toplabel_set(bid) == "buttonplus/btn_kitchen/button/6-1/toplabel/set"
     assert T.led_rgb_set(bid, "front") == "buttonplus/btn_kitchen/button/6-1/led/front/rgb/set"
     assert T.led_rgb_set(bid, "wall") == "buttonplus/btn_kitchen/button/6-1/led/wall/rgb/set"
+    assert T.led_on_set(bid, "wall") == "buttonplus/btn_kitchen/button/6-1/led/wall/on/set"
 
 
 def test_led_side_must_be_front_or_wall() -> None:

@@ -75,9 +75,11 @@ def test_led_slots_come_from_the_compiled_buttons() -> None:
     assert led_slots(buttons(default_settings(), layout)) == {(3, 0): "3-0", (4, 0): "4-0"}
 
 
-def test_led_payloads_are_rgb_commands() -> None:
+def test_led_payloads_set_the_colour_and_turn_the_led_on_or_off() -> None:
     topics = Topics("btn_kitchen")
     assert led_payloads({("5-1", "front"): AMBER, ("5-1", "wall"): 0}, topics) == {
         "buttonplus/btn_kitchen/button/5-1/led/front/rgb/set": "#FFBF00",
+        "buttonplus/btn_kitchen/button/5-1/led/front/on/set": "1",
         "buttonplus/btn_kitchen/button/5-1/led/wall/rgb/set": "#000000",
+        "buttonplus/btn_kitchen/button/5-1/led/wall/on/set": "0",
     }

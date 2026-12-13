@@ -44,7 +44,7 @@ def _inputs(co2: float = 600, door: str = "off", **extra) -> Inputs:
 
 def _leds(settings: DeviceSettings, inputs: Inputs) -> dict[str, str]:
     desired = render(settings, LAYOUT, TOPICS, NOW, inputs).desired
-    return {topic: value for topic, value in desired.items() if "/led/" in topic}
+    return {topic: value for topic, value in desired.items() if "/rgb/set" in topic}
 
 
 def _led(button: str, side: str = "wall") -> str:

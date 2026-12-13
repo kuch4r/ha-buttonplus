@@ -40,23 +40,41 @@ def _output(settings: DeviceSettings, inputs: Inputs) -> dict[str, str]:
     return render(settings, LAYOUT, TOPICS, datetime(2026, 12, 12, 7, 5, tzinfo=UTC), inputs).desired
 
 
+def _colours(settings: DeviceSettings, inputs: Inputs) -> dict[str, str]:
+    return {topic: payload for topic, payload in _output(settings, inputs).items() if topic in (FRONT, WALL)}
+
+
 def test_on_lights_both_sides_in_the_colour() -> None:
     settings = _settings(Indicator(5, HEATING, color=0xFF8000))
-    assert _output(settings, _inputs()) == {FRONT: "#FF8000", WALL: "#FF8000"}
+    assert _colours(settings, _inputs()) == {FRONT: "#FF8000", WALL: "#FF8000"}
 
 
 def test_off_is_dark_without_an_off_colour() -> None:
-    assert _output(_settings(Indicator(5, HEATING)), _inputs("idle")) == {FRONT: "#000000", WALL: "#000000"}
+    assert _colours(_settings(Indicator(5, HEATING)), _inputs("idle")) == {FRONT: "#000000", WALL: "#000000"}
 
 
 def test_off_shows_the_off_colour() -> None:
     settings = _settings(Indicator(5, HEATING, off_color=0x002040))
-    assert _output(settings, _inputs("idle")) == {FRONT: "#002040", WALL: "#002040"}
+    assert _colours(settings, _inputs("idle")) == {FRONT: "#002040", WALL: "#002040"}
 
 
 def test_only_the_chosen_side_is_driven() -> None:
     settings = _settings(Indicator(5, HEATING, color=0x0000FF, sides=("wall",)))
-    assert _output(settings, _inputs()) == {FRONT: "#000000", WALL: "#0000FF"}
+    assert _colours(settings, _inputs()) == {FRONT: "#000000", WALL: "#0000FF"}
+
+
+def test_a_lit_led_is_turned_on_and_a_dark_one_off() -> None:
+    output = _output(_settings(Indicator(5, HEATING, sides=("front",))), _inputs())
+    assert output[TOPICS.led_on_set("5-1", "front")] == "1"
+    assert output[TOPICS.led_on_set("5-1", "wall")] == "0"
+
+
+def test_the_navigation_leds_are_driven_off() -> None:
+    """So no old retained message keeps them lit."""
+    output = _output(_settings(Indicator(5, HEATING)), _inputs())
+    for side in ("front", "wall"):
+        assert output[TOPICS.led_rgb_set("3-0", side)] == "#000000"
+        assert output[TOPICS.led_on_set("4-0", side)] == "0"
 
 
 def test_a_static_label_is_sent_and_compiled_transliterated() -> None:
@@ -98,7 +116,8 @@ def test_indicator_buttons_are_compiled_on_home() -> None:
 def test_indicators_on_missing_or_navigation_buttons_are_left_out(button) -> None:
     settings = _settings(Indicator(button, HEATING))
     assert [b["buttonid"] for b in buttons(settings, LAYOUT)] == ["3-0", "4-0"]
-    assert _output(settings, _inputs()) == {}
+    assert {topic.split("/")[3] for topic in _output(settings, _inputs())} == {"3-0", "4-0"}
+    assert set(_output(settings, _inputs()).values()) == {"#000000", "0"}
 
 
 def test_an_undrawable_label_is_a_problem() -> None:
@@ -120,7 +139,7 @@ def test_the_preview_shows_label_and_led_colours() -> None:
     by_id = {b["buttonid"]: b for b in model["buttons"]}
     assert by_id["5-1"]["label"] == "heat"
     assert by_id["5-1"]["leds"] == {"front": "#FF8000", "wall": "#000000"}
-    assert "leds" not in by_id["3-0"]
+    assert by_id["3-0"]["leds"] == {"front": "#000000", "wall": "#000000"}
 
 
 def test_indicator_output_round_trips_through_dict() -> None:

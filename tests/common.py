@@ -37,6 +37,11 @@ class Clock:
         await asyncio.sleep(0)
 
 
+def without_leds(desired: dict[str, str]) -> dict[str, str]:
+    """Rendered output without the LED topics, which every render has for the compiled buttons."""
+    return {topic: payload for topic, payload in desired.items() if "/led/" not in topic}
+
+
 def centred_clock(text: str, width: int = 100) -> str:
     """The default clock's value: centred with leading spaces."""
     return aligned(text, "", "", width=width, fontsize=5, align="center")
