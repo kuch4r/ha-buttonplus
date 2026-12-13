@@ -42,6 +42,8 @@ def test_rain_is_the_total_amount_rounded_up_then_the_highest_chance() -> None:
 def test_without_a_probability_rain_is_the_amount_alone() -> None:
     assert summary(_hourly(range(13), precipitation=0.25), NOW) == "↓4"
     assert summary(_hourly(range(13), precipitation=0), NOW) == "↓0"
+    assert summary(_hourly(range(1), precipitation=0.02), NOW) == "↓1"
+    assert summary(_hourly(range(3), precipitation=0.1), NOW) == "↓1"  # 0.30000000000000004
 
 
 def test_missing_values_are_left_out() -> None:

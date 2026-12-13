@@ -32,7 +32,7 @@ def summary(forecast: Forecast | None, now: datetime) -> str:
     if (high := _max(entries, "temperature")) is not None:
         parts.append(f"{_round(high, 0)}°")
     if amounts := _values(entries, "precipitation"):
-        parts.append(f"↓{Decimal(_round(sum(amounts), 1)).to_integral_value(ROUND_CEILING)}")
+        parts.append(f"↓{Decimal(_round(sum(amounts), 6)).to_integral_value(ROUND_CEILING)}")
     if (chance := _max(entries, "precipitation_probability")) is not None:
         parts.append(f"{_round(chance, 0)}%")
     if (wind := _max(entries, "wind_speed")) is not None:
