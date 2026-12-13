@@ -74,7 +74,7 @@ export interface General {
   inactivity_timeout: number;
   brightness: Brightness;
   navigation: Navigation;
-  notifications: unknown[]; // edited in the notification rules editor (2.15); round-trips here
+  notifications: NotificationRule[]; // highest priority first
 }
 
 export type ConditionKind = "on" | "equals" | "above" | "below" | "template";
@@ -85,6 +85,23 @@ export interface Condition {
   attribute?: string;
   value?: string | number | null;
   template?: string;
+}
+
+export type TriggerKind = ConditionKind | "update" | "notification";
+
+/** A notification rule's trigger: a condition, any update available, or any HA persistent notification. */
+export interface Trigger extends Omit<Condition, "kind"> {
+  kind: TriggerKind;
+}
+
+export interface NotificationRule {
+  id: string;
+  trigger: Trigger;
+  color: string; // "#RRGGBB"
+  sides: ("front" | "wall")[];
+  buttons: number[]; // none: every button
+  clear: "auto" | "press";
+  text: string;
 }
 
 export interface PressAction {

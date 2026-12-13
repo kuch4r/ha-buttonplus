@@ -1,6 +1,7 @@
 import { LitElement, css, html, nothing } from "lit";
 import { keyed } from "lit/directives/keyed.js";
 import { live } from "lit/directives/live.js";
+import { conditionFields, textField } from "./fields";
 import { num, str } from "./form";
 import {
   ACTION_KINDS,
@@ -15,8 +16,8 @@ import {
 } from "./indicators";
 import type { Condition, ConditionKind, Indicator, PressAction, Settings } from "./types";
 
-/** Entity ids and attribute names; label and compared text stay as typed. */
-const TRIMMED = new Set(["entity", "attribute", "action_entity", "label_entity", "label_attribute"]);
+/** Entity ids and attribute names; label text stays as typed. */
+const TRIMMED = new Set(["action_entity", "label_entity", "label_attribute"]);
 
 const checked = (e: Event): boolean => (e.target as HTMLInputElement).checked;
 
@@ -76,62 +77,7 @@ export class BpButtonsTab extends LitElement {
     change: (value: string) => void,
     opts: { list?: string; placeholder?: string } = {},
   ) {
-    return html`<label
-      >${label}
-      <input
-        name=${name}
-        list=${opts.list ?? nothing}
-        placeholder=${opts.placeholder ?? nothing}
-        .value=${value}
-        ?disabled=${this.disabled}
-        @change=${(e: Event) => {
-          const input = e.target as HTMLInputElement;
-          if (TRIMMED.has(name)) input.value = input.value.trim();
-          change(input.value);
-        }}
-    /></label>`;
-  }
-
-  private _conditionFields(i: Indicator) {
-    const c = i.condition;
-    if (c.kind === "template")
-      return html`<label class="wide"
-        >Template
-        <textarea
-          name="template"
-          rows="3"
-          .value=${c.template ?? ""}
-          ?disabled=${this.disabled}
-          @change=${(e: Event) => this._condition(i, { template: (e.target as HTMLTextAreaElement).value })}
-        ></textarea>
-      </label>`;
-    const entity = this._input("entity", "Entity", c.entity ?? "", (v) => this._condition(i, { entity: v }), {
-      list: "entities",
-    });
-    const attribute = this._input(
-      "attribute",
-      "Attribute",
-      c.attribute ?? "",
-      (v) => this._condition(i, { attribute: v }),
-      { placeholder: "The state" },
-    );
-    if (c.kind === "on") return html`${entity} ${attribute}`;
-    if (c.kind === "equals")
-      return html`${entity} ${attribute}
-      ${this._input("value", "Value", typeof c.value === "string" ? c.value : "", (v) =>
-        this._condition(i, { value: v }),
-      )}`;
-    return html`${entity} ${attribute}
-      <label
-        >Number
-        <input
-          type="number"
-          name="value"
-          step="any"
-          .value=${typeof c.value === "number" && !Number.isNaN(c.value) ? String(c.value) : ""}
-          ?disabled=${this.disabled}
-          @change=${(e: Event) => this._condition(i, { value: num(e) })}
-      /></label>`;
+    return textField(name, label, value, change, { ...opts, trim: TRIMMED.has(name), disabled: this.disabled });
   }
 
   private _actionFields(i: Indicator) {
@@ -172,7 +118,7 @@ export class BpButtonsTab extends LitElement {
           )}
         </select></label
       >
-      ${this._conditionFields(i)}
+      ${conditionFields(i.condition, this.disabled, (patch) => this._condition(i, patch))}
       <label
         >Colour
         <input

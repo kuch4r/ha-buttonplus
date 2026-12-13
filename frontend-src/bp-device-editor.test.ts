@@ -8,6 +8,7 @@ import type { BpButtonsTab } from "./bp-buttons-tab";
 import type { BpDevicePreview } from "./bp-device-preview";
 import type { BpGeneralTab } from "./bp-general-tab";
 import type { BpHomeTab } from "./bp-home-tab";
+import type { BpNotificationsTab } from "./bp-notifications-tab";
 import type { DeviceStatus, HomeAssistant, Settings } from "./types";
 
 const live: DeviceStatus = {
@@ -225,4 +226,18 @@ it("adds an indicator to a button picked in the preview", async () => {
   await settle(el);
   const validated = calls.filter((c) => c.type === "buttonplus/settings/validate").at(-1)!;
   expect((validated.settings as Settings).home!.indicators).toMatchObject([{ button: 5, condition: { kind: "on" } }]);
+});
+
+it("adds a notification rule and validates it", async () => {
+  const { hass, calls } = fakeHass();
+  const { el, root } = await mount(hass);
+  const tab = root.querySelector("bp-notifications-tab") as BpNotificationsTab;
+  expect(tab.buttons).toEqual([3, 4, 5, 6, 7, 8]);
+  tab.shadowRoot!.querySelector<HTMLButtonElement>("button.add")!.click();
+  await settle(el);
+  const validated = calls.filter((c) => c.type === "buttonplus/settings/validate").at(-1)!;
+  expect((validated.settings as Settings).general.notifications).toMatchObject([
+    { id: "rule_1", trigger: { kind: "update" } },
+  ]);
+  expect(tab.settings!.general.notifications).toHaveLength(1);
 });

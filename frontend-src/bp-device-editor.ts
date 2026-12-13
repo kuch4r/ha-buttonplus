@@ -4,6 +4,7 @@ import type { WidgetGeometry } from "./bp-device-preview";
 import "./bp-buttons-tab";
 import "./bp-general-tab";
 import "./bp-home-tab";
+import "./bp-notifications-tab";
 import {
   applySettings,
   errorCode,
@@ -203,6 +204,13 @@ export class BpDeviceEditor extends LitElement {
             ?disabled=${this._applying}
             @settings-changed=${this._changed}
           ></bp-general-tab>
+          <bp-notifications-tab
+            .settings=${this._settings}
+            .buttons=${buttonPositions(connectors)}
+            .entities=${entities}
+            ?disabled=${this._applying}
+            @settings-changed=${this._changed}
+          ></bp-notifications-tab>
           ${this._settings?.home
             ? html`<bp-home-tab
                 .settings=${this._settings}
