@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 from datetime import datetime, timedelta
-from decimal import ROUND_HALF_UP, Decimal
+from decimal import ROUND_CEILING, ROUND_HALF_UP, Decimal
 from typing import Any
 
 from .inputs import Forecast
@@ -23,18 +23,18 @@ def window(forecast: Forecast, now: datetime) -> list[Mapping[str, Any]]:
     return [entry for entry, start in _timed(forecast, now) if start < now + HORIZON and start + period > now]
 
 
-def summary(forecast: Forecast | None, units: Mapping[str, Any], now: datetime) -> str:
-    """E.g. "12° 70% ↑15"; a value no entry has is left out. Rain is the highest
-    probability, or the total amount when the provider gives no probability. Wind is
-    "↑" and the speed in the entity's unit, which takes too much room to show."""
+def summary(forecast: Forecast | None, now: datetime) -> str:
+    """E.g. "12° ↓3 70% ↑15": max temperature, total rain rounded up to a whole number,
+    highest rain chance, max wind. Amounts are in the entity's units, which take too much
+    room to show; a value no entry has is left out."""
     entries = window(forecast, now) if forecast else []
     parts: list[str] = []
     if (high := _max(entries, "temperature")) is not None:
         parts.append(f"{_round(high, 0)}°")
+    if amounts := _values(entries, "precipitation"):
+        parts.append(f"↓{Decimal(_round(sum(amounts), 1)).to_integral_value(ROUND_CEILING)}")
     if (chance := _max(entries, "precipitation_probability")) is not None:
         parts.append(f"{_round(chance, 0)}%")
-    elif amounts := _values(entries, "precipitation"):
-        parts.append(f"{_round(sum(amounts), 1)}{units.get('precipitation_unit') or ''}")
     if (wind := _max(entries, "wind_speed")) is not None:
         parts.append(f"↑{_round(wind, 0)}")
     return " ".join(parts) or PLACEHOLDER

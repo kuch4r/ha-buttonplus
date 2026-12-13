@@ -239,7 +239,7 @@ def test_weather_forecast_summary_for_the_next_12_hours() -> None:
         for h in range(-1, 24)
     )
     inputs = Inputs(
-        states={"weather.home": EntityState("cloudy", {"wind_speed_unit": "km/h"})},
+        states={"weather.home": EntityState("cloudy", {})},
         forecasts={"weather.home": Forecast("hourly", hours)},
     )
     widget = _widget("0", "weather", entity="weather.home", show="forecast")

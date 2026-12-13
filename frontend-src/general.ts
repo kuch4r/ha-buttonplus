@@ -43,7 +43,7 @@ const PROBLEMS: Record<string, string> = {
   undrawable_text: "A widget's label or unit has characters the screen cannot draw.",
   clock_seconds: "A clock shows seconds, but it only updates once a minute.",
   clock_undrawable: "A clock format has characters the screen cannot draw at this font size.",
-  forecast_undrawable: "A weather forecast needs %, ° and unit letters, which this font size cannot draw; use size 4 or smaller.",
+  forecast_undrawable: "A weather forecast needs ↓, % and ↑, which this font size cannot draw; use size 4 or smaller.",
   too_many_display_items: "Too many screen items; the extra ones are left out.",
   nav_button_missing: "A navigation button is not on this device.",
   indicator_button_missing: "An indicator's button is not on this device.",

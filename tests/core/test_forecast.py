@@ -8,7 +8,6 @@ from custom_components.buttonplus.core.forecast import next_change, summary, win
 from custom_components.buttonplus.core.inputs import Forecast
 
 NOW = datetime(2026, 12, 13, 9, 40, tzinfo=UTC)
-UNITS = {"temperature_unit": "°C", "wind_speed_unit": "km/h", "precipitation_unit": "mm"}
 
 
 def _hour(offset: int, **values) -> dict:
@@ -30,17 +29,24 @@ def test_max_temperature_highest_rain_chance_and_wind_in_the_window() -> None:
         _hour(h, temperature=5 + h, precipitation_probability=8 * h, wind_speed=20 - h) for h in range(-3, 20)
     ]
     forecast = Forecast("hourly", tuple(entries))
-    assert summary(forecast, UNITS, NOW) == "17° 96% ↑20"
+    assert summary(forecast, NOW) == "17° 96% ↑20"
 
 
-def test_without_a_probability_rain_is_the_total_amount() -> None:
-    forecast = _hourly(range(13), temperature=7.4, precipitation=0.25, wind_speed=12.5)
-    assert summary(forecast, UNITS, NOW) == "7° 3.3mm ↑13"
+def test_rain_is_the_total_amount_rounded_up_then_the_highest_chance() -> None:
+    forecast = _hourly(
+        range(13), temperature=7.4, precipitation=0.2, precipitation_probability=70, wind_speed=12.5
+    )
+    assert summary(forecast, NOW) == "7° ↓3 70% ↑13"
+
+
+def test_without_a_probability_rain_is_the_amount_alone() -> None:
+    assert summary(_hourly(range(13), precipitation=0.25), NOW) == "↓4"
+    assert summary(_hourly(range(13), precipitation=0), NOW) == "↓0"
 
 
 def test_missing_values_are_left_out() -> None:
-    assert summary(_hourly(range(13), temperature=-0.5), UNITS, NOW) == "-1°"
-    assert summary(_hourly(range(13), wind_speed=3), {}, NOW) == "↑3"
+    assert summary(_hourly(range(13), temperature=-0.5), NOW) == "-1°"
+    assert summary(_hourly(range(13), wind_speed=3), NOW) == "↑3"
 
 
 @pytest.mark.parametrize(
@@ -48,7 +54,7 @@ def test_missing_values_are_left_out() -> None:
     [None, Forecast("hourly", ()), _hourly(range(-30, -20), temperature=5), _hourly(range(13))],
 )
 def test_nothing_to_show_is_the_placeholder(forecast) -> None:
-    assert summary(forecast, UNITS, NOW) == "--"
+    assert summary(forecast, NOW) == "--"
 
 
 def test_twice_daily_uses_the_periods_overlapping_the_next_12_hours() -> None:
@@ -71,7 +77,7 @@ def test_daily_uses_today_and_tomorrow_once_the_window_reaches_it() -> None:
 
 def test_entries_without_a_readable_time_are_skipped() -> None:
     forecast = Forecast("hourly", ({"datetime": "soon", "temperature": 30}, _hour(0, temperature=5)))
-    assert summary(forecast, UNITS, NOW) == "5°"
+    assert summary(forecast, NOW) == "5°"
 
 
 def test_next_change_is_when_an_entry_enters_or_leaves_the_window() -> None:
