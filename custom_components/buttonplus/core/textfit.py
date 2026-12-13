@@ -2,16 +2,17 @@
 
 Firmware 3.1.9 draws a display item's text from the left edge of its box; `align` only
 anchors the box on the screen (tested on the device). So the value is padded instead.
-Widths are estimates: Montserrat (LVGL's default font) advances in em, with the em the panel
-preview uses, 2.5 % of the screen width per font size. Not measured on the device.
+Character widths are Montserrat-like advances in em; the em per font size was measured on
+photos of a firmware 3.1.9 device. Still approximate: a glyph's real width can differ.
 """
 
 from __future__ import annotations
 
-EM_PER_FONTSIZE = 2.5  # % of the screen width
+# The em of each font size, in % of the screen width.
+EM = {1: 4.4, 2: 6.3, 3: 9.75, 4: 14.5, 5: 21.25}
 _DEFAULT = 0.6
 _WIDTHS = {
-    **dict.fromkeys(" ", 0.26),
+    **dict.fromkeys(" ", 0.31),
     **dict.fromkeys(".,:;!|'", 0.24),
     **dict.fromkeys("ijl", 0.25),
     **dict.fromkeys("1frt", 0.36),
@@ -24,9 +25,14 @@ _WIDTHS = {
 }
 
 
+def em(fontsize: int) -> float:
+    """The em of `fontsize` in % of the screen width; above 5 (not measured) it grows like size 5."""
+    return EM.get(fontsize, EM[5] * fontsize / 5)
+
+
 def text_width(text: str, fontsize: int) -> float:
     """Estimated width of `text` in % of the screen width."""
-    return sum(_WIDTHS.get(char, _DEFAULT) for char in text) * EM_PER_FONTSIZE * fontsize
+    return sum(_WIDTHS.get(char, _DEFAULT) for char in text) * em(fontsize)
 
 
 def aligned(value: str, label: str, unit: str, *, width: int, fontsize: int, align: str) -> str:

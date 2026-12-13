@@ -33,12 +33,15 @@ export const itemsOn = (model: PageModel, page: number): PreviewItem[] =>
   model.items.filter((item) => shownOn(item.page, page));
 
 /** Position in % of the screen; the font scales with the screen width. */
+/** The em of each device font size in % of the screen width, as in core/textfit.py. */
+export const FONT_EM: Record<number, number> = { 1: 4.4, 2: 6.3, 3: 9.75, 4: 14.5, 5: 21.25 };
+
 export function itemStyle(item: PreviewItem): Record<string, string> {
   return {
     left: `${item.x}%`,
     top: `${item.y}%`,
     width: `${item.width}%`,
-    "font-size": `${item.fontsize * 2.5}cqw`,
+    "font-size": `${FONT_EM[item.fontsize] ?? (FONT_EM[5] * item.fontsize) / 5}cqw`,
   };
 }
 

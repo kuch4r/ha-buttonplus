@@ -256,7 +256,7 @@ def test_a_forecast_without_data_shows_the_placeholder_and_no_wakeup() -> None:
 
 
 @pytest.mark.parametrize(
-    ("align", "expected"), [("left", "21.5"), ("center", " " * 32 + "21.5"), ("right", " " * 64 + "21.5")]
+    ("align", "expected"), [("left", "21.5"), ("center", " " * 20 + "21.5"), ("right", " " * 40 + "21.5")]
 )
 def test_centred_and_right_values_are_padded_with_spaces(align: str, expected: str) -> None:
     """The device draws text from the box's left edge, so spaces move it to the middle or the end."""
