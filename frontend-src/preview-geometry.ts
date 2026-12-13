@@ -41,7 +41,7 @@ export function itemStyle(item: PreviewItem): Record<string, string> {
     left: `${item.x}%`,
     top: `${item.y}%`,
     width: `${item.width}%`,
-    "font-size": `${FONT_EM[item.fontsize]}cqw`,
+    "font-size": `${FONT_EM[item.fontsize] ?? (FONT_EM[5] * item.fontsize) / 5}cqw`,
   };
 }
 

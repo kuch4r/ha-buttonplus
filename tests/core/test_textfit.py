@@ -65,3 +65,8 @@ def test_widths_match_the_device(text: str, fontsize: int, measured: float) -> N
 def test_a_space_is_about_half_a_digit() -> None:
     """Measured on the device: "8", ten spaces, "8" puts the second 8 about 6 digits along."""
     assert text_width(" " * 10, 1) / text_width("8", 1) == pytest.approx(5.1, abs=0.3)
+
+
+def test_sizes_above_5_grow_like_size_5() -> None:
+    assert text_width("8", 10) == pytest.approx(2 * text_width("8", 5))
+    assert aligned("8", "", "", width=100, fontsize=6, align="center").endswith("8")

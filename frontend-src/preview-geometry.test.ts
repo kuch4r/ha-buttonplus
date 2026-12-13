@@ -48,6 +48,10 @@ describe("items", () => {
     expect(itemsOn(m, 2).map((i) => i.displayitemid)).toEqual(["x"]);
   });
 
+  it("sizes text above 5 like size 5, scaled", () => {
+    expect(itemStyle({ ...model.items[0], fontsize: 10 })["font-size"]).toBe("42.5cqw");
+  });
+
   it("positions in % of the screen", () => {
     expect(itemStyle({ ...model.items[0], x: 10, y: 50, width: 40 })).toEqual({
       left: "10%",

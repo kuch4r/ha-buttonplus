@@ -25,9 +25,14 @@ _WIDTHS = {
 }
 
 
+def em(fontsize: int) -> float:
+    """The em of `fontsize` in % of the screen width; above 5 (not measured) it grows like size 5."""
+    return EM.get(fontsize, EM[5] * fontsize / 5)
+
+
 def text_width(text: str, fontsize: int) -> float:
     """Estimated width of `text` in % of the screen width."""
-    return sum(_WIDTHS.get(char, _DEFAULT) for char in text) * EM[fontsize]
+    return sum(_WIDTHS.get(char, _DEFAULT) for char in text) * em(fontsize)
 
 
 def aligned(value: str, label: str, unit: str, *, width: int, fontsize: int, align: str) -> str:
