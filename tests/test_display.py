@@ -507,6 +507,9 @@ async def test_a_failing_action_is_logged(hass: HomeAssistant, entry, mqtt_mock,
 DOOR_WALL = "buttonplus/btn_kitchen/button/5-1/led/wall/rgb/set"
 
 
+DOOR_TRIGGER = '{"attribute": "", "entity": "binary_sensor.door", "kind": "on"}'
+
+
 def _with_press_rule() -> dict:
     data = default_settings().to_dict()
     data["general"]["notifications"] = [
@@ -538,7 +541,7 @@ async def test_a_press_acknowledges_a_press_rule_and_the_ack_is_stored(
     assert _last(mqtt_mock, DOOR_WALL) == "#000000"
     assert _page_sets(mqtt_mock) == []  # the press only acknowledged
     assert hass_storage[f"buttonplus.notices.{entry.entry_id}"]["data"] == {
-        "door": {"pending": False, "seen": []}
+        "door": {"pending": False, "seen": [], "trigger": DOOR_TRIGGER}
     }
 
 

@@ -4,6 +4,7 @@ Rules are listed highest priority first. Only the first shown rule lights, on ev
 including the navigation buttons. An "auto" rule is shown while its trigger holds. A "press"
 rule latches: a new trigger instance makes it pending, and it stays shown, even after the
 trigger ends, until a press acknowledges it. It is then hidden until the trigger fires anew.
+Editing a rule's trigger starts it fresh, as if the rule were new.
 
 Trigger instances: a condition fires anew when it turns true again; "update" when an update
 entity offers a version not seen before; "notification" when a new persistent notification
@@ -12,6 +13,7 @@ appears. An update installed or a notification dismissed does not re-trigger.
 
 from __future__ import annotations
 
+import json
 from collections.abc import Mapping
 from dataclasses import dataclass, replace
 from typing import Any
@@ -43,13 +45,26 @@ class Notice:
 
     pending: bool = False
     seen: frozenset[str] = frozenset()  # the trigger instances present at the last look
+    trigger: str | None = None  # the trigger this state is for; None in notices stored before
 
     @classmethod
     def from_dict(cls, data: Mapping[str, Any]) -> Notice:
-        return cls(bool(data.get("pending")), frozenset(str(i) for i in data.get("seen", [])))
+        trigger = data.get("trigger")
+        return cls(
+            bool(data.get("pending")),
+            frozenset(str(i) for i in data.get("seen", [])),
+            trigger if isinstance(trigger, str) else None,
+        )
 
     def to_dict(self) -> dict[str, Any]:
-        return {"pending": self.pending, "seen": sorted(self.seen)}
+        data: dict[str, Any] = {"pending": self.pending, "seen": sorted(self.seen)}
+        if self.trigger is not None:
+            data["trigger"] = self.trigger
+        return data
+
+
+def trigger_key(rule: NotificationRule) -> str:
+    return json.dumps(rule.trigger.to_dict(), sort_keys=True)
 
 
 def instances(rule: NotificationRule, inputs: Inputs) -> frozenset[str] | None:
@@ -81,12 +96,15 @@ def advance(
     for rule in rules:
         if rule.clear != "press":
             continue
+        key = trigger_key(rule)
         notice = notices.get(rule.id, Notice())
+        if notice.trigger not in (None, key):
+            notice = Notice()
         present = instances(rule, inputs)
         if present is not None:
             seen = present | _still_offered(rule, notice.seen, present)
             notice = Notice(notice.pending or bool(present - notice.seen), seen)
-        advanced[rule.id] = notice
+        advanced[rule.id] = replace(notice, trigger=key)
     return advanced
 
 
