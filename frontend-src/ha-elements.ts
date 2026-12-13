@@ -16,13 +16,13 @@ export async function loadEntityPicker(timeoutMs = 5000): Promise<boolean> {
   if (hasEntityPicker()) return true;
   const load = (window as unknown as { loadCardHelpers?: () => Promise<CardHelpers> }).loadCardHelpers;
   if (!load) return false;
-  try {
+  const importPicker = async () => {
     const card = (await load()).createCardElement({ type: "entities", entities: [] });
     await (card.constructor as CardClass).getConfigElement?.();
-    await Promise.race([
-      customElements.whenDefined("ha-entity-picker"),
-      new Promise((resolve) => setTimeout(resolve, timeoutMs)),
-    ]);
+    await customElements.whenDefined("ha-entity-picker");
+  };
+  try {
+    await Promise.race([importPicker(), new Promise((resolve) => setTimeout(resolve, timeoutMs))]);
   } catch {
     // The fallback input still works.
   }
