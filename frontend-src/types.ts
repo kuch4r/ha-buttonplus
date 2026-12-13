@@ -26,10 +26,9 @@ export interface PreviewItem {
   y: number;
   width: number;
   fontsize: number;
-  align: "left" | "center" | "right";
   label: string;
   unit: string;
-  value: string;
+  value: string; // padded with spaces for centred or right text, as the device gets it
 }
 
 export interface PreviewButton {

@@ -23,6 +23,7 @@ from .layout import Layout
 from .navigation import HOME_PAGE
 from .notifications import Notice
 from .settings import DeviceSettings, Widget
+from .textfit import aligned
 from .topics import Topics, button_id
 
 PLACEHOLDER = "--"
@@ -92,7 +93,15 @@ def render(
         else:
             result = inputs.template(template_source(widget))
             text = PLACEHOLDER if result is None else result
-        desired[topic] = drawable(text, charset(widget.fontsize))[0]
+        glyphs = charset(widget.fontsize)
+        desired[topic] = aligned(
+            drawable(text, glyphs)[0],
+            widget.options.get("label", ""),
+            drawable(widget.options.get("unit", ""), glyphs)[0],
+            width=widget.width,
+            fontsize=widget.fontsize,
+            align=widget.align,
+        )
     desired |= _button_output(settings, layout, topics, inputs, notices or {})
     return Render(desired, next_wakeup, frozenset(volatile))
 

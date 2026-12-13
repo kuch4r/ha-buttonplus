@@ -7,7 +7,7 @@ from pathlib import Path
 from custom_components.buttonplus.core.layout import parse_layout
 from custom_components.buttonplus.core.preview import page_model
 from custom_components.buttonplus.core.settings import default_settings
-from tests.common import load_device_config
+from tests.common import centred_clock, load_device_config
 
 NOW = datetime(2026, 12, 12, 7, 5, 42, tzinfo=UTC)
 REFERENCE = parse_layout({"connectors": [{"connector": i, "type": t} for i, t in enumerate([0, 3, 1, 1], 1)]})
@@ -26,11 +26,10 @@ def test_home_items_carry_their_live_value() -> None:
             "y": 0,
             "width": 100,
             "fontsize": 5,
-            "align": "center",
             "slot": "home/clock",
             "label": "",
             "unit": "",
-            "value": "07:05",
+            "value": centred_clock("07:05"),
         }
     ]
 

@@ -315,7 +315,7 @@ export class BpDevicePreview extends LitElement {
     }
     .item {
       position: absolute;
-      white-space: nowrap;
+      white-space: pre;
       overflow: hidden;
       line-height: 1.1;
     }

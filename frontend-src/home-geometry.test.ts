@@ -87,7 +87,7 @@ describe("toPercent", () => {
 
 describe("draft geometry in the preview", () => {
   it("moves Home items to the draft's place and leaves others alone", () => {
-    const item = { displayitemid: "0", page: 1, x: 0, y: 0, width: 100, fontsize: 5, align: "center" as const };
+    const item = { displayitemid: "0", page: 1, x: 0, y: 0, width: 100, fontsize: 5 };
     const texts = { label: "", unit: "", value: "" };
     const model = {
       connectors: [],

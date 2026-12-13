@@ -79,7 +79,7 @@ def test_a_feature_page_becomes_display_items_on_its_page() -> None:
         "page": 2,
         "boxtype": 0,
         "fontsize": 1,
-        "align": 1,
+        "align": 0,
         "width": 20,
         "label": "A",
         "unit": "",
