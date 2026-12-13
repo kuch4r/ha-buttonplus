@@ -34,7 +34,9 @@ it("offers the state and the entity's attributes with their current values", () 
   expect(options(host)).toEqual([
     ["", "State (now heat)", true],
     ["current_temperature", "Current temperature (now 21.5)", false],
+    ["friendly_name", "Friendly name (now Living)", false],
     ["hvac_action", "Hvac action (now heating)", false],
+    ["icon", "Icon (now mdi:x)", false],
   ]);
 });
 

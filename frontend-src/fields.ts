@@ -55,8 +55,6 @@ export function entityField(
     })} <datalist id=${list}>${[...suggestions].sort().map((id) => html`<option value=${id}></option>`)}</datalist>`;
 }
 
-const HIDDEN_ATTRIBUTES = new Set(["friendly_name", "icon", "entity_picture", "supported_features", "attribution"]);
-
 const words = (key: string): string => {
   const text = key.replace(/_/g, " ");
   return text.charAt(0).toUpperCase() + text.slice(1);
@@ -78,9 +76,7 @@ export function attributeField(
 ) {
   const entity = ctx.hass?.states?.[entityId];
   const unit = entity?.attributes.unit_of_measurement;
-  const keys = Object.keys(entity?.attributes ?? {})
-    .filter((k) => !HIDDEN_ATTRIBUTES.has(k))
-    .sort();
+  const keys = Object.keys(entity?.attributes ?? {}).sort();
   const options: [string, string][] = [
     ["", entity ? `State (now ${shown(entity.state)}${unit ? ` ${unit}` : ""})` : "State"],
     ...keys.map((k): [string, string] => [k, `${words(k)} (now ${shown(entity!.attributes[k])})`]),
