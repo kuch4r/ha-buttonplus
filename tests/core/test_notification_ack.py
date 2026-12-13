@@ -152,6 +152,50 @@ def test_render_lights_a_pending_rule_only(pending, colour) -> None:
 
 
 def test_notices_round_trip_through_dict() -> None:
-    notice = Notice(True, frozenset({"update.a@1", "update.b@2"}))
+    notice = Notice(True, frozenset({"update.a@1", "update.b@2"}), '{"kind": "update"}')
     assert Notice.from_dict(notice.to_dict()) == notice
-    assert notice.to_dict() == {"pending": True, "seen": ["update.a@1", "update.b@2"]}
+    assert notice.to_dict() == {
+        "pending": True,
+        "seen": ["update.a@1", "update.b@2"],
+        "trigger": '{"kind": "update"}',
+    }
+    assert Notice.from_dict({"pending": True, "seen": []}) == Notice(True)
+
+
+def test_a_changed_trigger_starts_the_rule_fresh() -> None:
+    """An acknowledgement belongs to the trigger it was given for, not to the rule's name."""
+    notices = _run(DOOR_RULE, _door("on"), "ack")
+    window = NotificationRule("door", Condition("on", "binary_sensor.window"), clear="press")
+    inputs = Inputs(states={"binary_sensor.window": EntityState("on", {})})
+    assert advance((window,), notices, inputs)["door"].pending is True
+
+
+def test_an_unchanged_trigger_keeps_the_acknowledgement() -> None:
+    notices = _run(DOOR_RULE, _door("on"), "ack")
+    recoloured = NotificationRule("door", DOOR, color=0x00FF00, clear="press")
+    assert advance((recoloured,), notices, _door("on"))["door"].pending is False
+
+
+def test_a_changed_trigger_is_forgotten_while_its_input_is_unknown() -> None:
+    notices = _run(DOOR_RULE, _door("on"), "ack")
+    window = NotificationRule("door", Condition("on", "binary_sensor.window"), clear="press")
+    notices = advance((window,), notices, Inputs())
+    assert notices["door"] == Notice(trigger=notices["door"].trigger)
+    inputs = Inputs(states={"binary_sensor.window": EntityState("on", {})})
+    assert advance((window,), notices, inputs)["door"].pending is True
+
+
+def test_a_stored_notice_without_its_trigger_adopts_the_current_one() -> None:
+    """Notices stored before triggers were recorded keep their acknowledgement."""
+    notices = advance((DOOR_RULE,), {"door": Notice(False, frozenset({"on"}))}, _door("on"))
+    assert notices["door"].pending is False
+    assert notices["door"].trigger is not None
+
+
+def test_a_threshold_saved_as_an_int_or_a_float_is_the_same_trigger() -> None:
+    """The panel's JSON turns 1000.0 into 1000."""
+    co2 = Inputs(states={"sensor.co2": EntityState("1200", {})})
+    as_float = NotificationRule("co2", Condition("above", "sensor.co2", value=1000.0), clear="press")
+    as_int = NotificationRule("co2", Condition("above", "sensor.co2", value=1000), clear="press")
+    notices = acknowledge(advance((as_float,), {}, co2), "co2")
+    assert advance((as_int,), notices, co2)["co2"].pending is False
