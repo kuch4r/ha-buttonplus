@@ -34,24 +34,18 @@ async function mount(selected?: string) {
   el.entities = ["sensor.t", "weather.home"];
   const emitted: Settings[] = [];
   const selections: string[] = [];
-  el.addEventListener("settings-changed", (e) =>
-    emitted.push((e as CustomEvent).detail.settings),
-  );
-  el.addEventListener("widget-selected", (e) =>
-    selections.push((e as CustomEvent).detail.id),
-  );
+  el.addEventListener("settings-changed", (e) => emitted.push((e as CustomEvent).detail.settings));
+  el.addEventListener("widget-selected", (e) => selections.push((e as CustomEvent).detail.id));
   document.body.append(el);
   await el.updateComplete;
   const root = el.shadowRoot!;
-  const field = <T extends HTMLElement = HTMLInputElement>(name: string) =>
-    root.querySelector<T>(`[name="${name}"]`);
+  const field = <T extends HTMLElement = HTMLInputElement>(name: string) => root.querySelector<T>(`[name="${name}"]`);
   const change = (name: string, value: string) => {
     const input = field<HTMLInputElement>(name)!;
     input.value = value;
     input.dispatchEvent(new Event("change"));
   };
-  const temp = () =>
-    emitted.at(-1)!.home!.widgets.find((w) => w.id === "temp")!;
+  const temp = () => emitted.at(-1)!.home!.widgets.find((w) => w.id === "temp")!;
   return { el, root, emitted, selections, field, change, temp };
 }
 
@@ -59,12 +53,11 @@ afterEach(() => document.body.replaceChildren());
 
 it("lists the widgets and selects one", async () => {
   const { root, selections, field } = await mount();
-  const buttons = [
-    ...root.querySelectorAll<HTMLButtonElement>("button.widget"),
-  ];
-  expect(
-    buttons.map((b) => b.textContent!.replace(/\s+/g, " ").trim()),
-  ).toEqual(["clock · Clock", "temp · Entity value · sensor.t"]);
+  const buttons = [...root.querySelectorAll<HTMLButtonElement>("button.widget")];
+  expect(buttons.map((b) => b.textContent!.replace(/\s+/g, " ").trim())).toEqual([
+    "clock · Clock",
+    "temp · Entity value · sensor.t",
+  ]);
   expect(field("x")).toBeNull();
   buttons[1].click();
   expect(selections).toEqual(["temp"]);
@@ -115,7 +108,7 @@ it("drops an unfinished edit when another widget is selected", async () => {
 
 it("edits entity options; emptied options are removed", async () => {
   const { field, change, temp } = await mount("temp");
-  expect(field("entity")!.getAttribute("list")).toBe("entities");
+  expect(field("entity")!.getAttribute("list")).toBe("entity-entities");
   change("entity", " sensor.outdoor ");
   expect(temp().options).toEqual({
     entity: "sensor.outdoor",
@@ -150,14 +143,11 @@ it("shows the fields of each source", async () => {
 });
 
 it("suggests only weather entities for a weather widget", async () => {
-  const { el, root, field, change, emitted } = await mount("clock");
+  const { el, root, change, emitted } = await mount("clock");
   change("source", "weather");
   el.settings = emitted.at(-1)!;
   await el.updateComplete;
-  expect(field("entity")!.getAttribute("list")).toBe("weather-entities");
-  const options = [...root.querySelectorAll("#weather-entities option")].map(
-    (o) => o.getAttribute("value"),
-  );
+  const options = [...root.querySelectorAll("#entity-entities option")].map((o) => o.getAttribute("value"));
   expect(options).toEqual(["weather.home"]);
 });
 
@@ -168,16 +158,12 @@ it("switches a weather widget to the 12-hour forecast and back", async () => {
   await el.updateComplete;
   expect(field<HTMLSelectElement>("show")!.value).toBe("condition");
   change("show", "forecast");
-  expect(
-    emitted.at(-1)!.home!.widgets.find((w) => w.id === "clock")!.options,
-  ).toEqual({ show: "forecast" });
+  expect(emitted.at(-1)!.home!.widgets.find((w) => w.id === "clock")!.options).toEqual({ show: "forecast" });
   el.settings = emitted.at(-1)!;
   await el.updateComplete;
   expect(field<HTMLSelectElement>("show")!.value).toBe("forecast");
   change("show", "condition");
-  expect(
-    emitted.at(-1)!.home!.widgets.find((w) => w.id === "clock")!.options,
-  ).toEqual({});
+  expect(emitted.at(-1)!.home!.widgets.find((w) => w.id === "clock")!.options).toEqual({});
 });
 
 it("adds a widget in a free place and selects it", async () => {
@@ -218,11 +204,7 @@ it("disables every field while applying", async () => {
   const { el, root } = await mount("temp");
   el.disabled = true;
   await el.updateComplete;
-  const fields = [
-    ...root.querySelectorAll<HTMLInputElement>(
-      "input, select, textarea, button.remove",
-    ),
-  ];
+  const fields = [...root.querySelectorAll<HTMLInputElement>("input, select, textarea, button.remove")];
   expect(fields.length).toBeGreaterThan(5);
   expect(fields.every((f) => f.disabled)).toBe(true);
 });

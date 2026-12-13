@@ -2,6 +2,7 @@ import { LitElement, css, html } from "lit";
 import { keyed } from "lit/directives/keyed.js";
 import "./bp-device-editor";
 import { errorMessage, listDevices } from "./api";
+import { loadEntityPicker } from "./ha-elements";
 import type { Device, HomeAssistant } from "./types";
 
 export class ButtonPlusPanel extends LitElement {
@@ -34,7 +35,8 @@ export class ButtonPlusPanel extends LitElement {
 
   private async _load(): Promise<void> {
     try {
-      this._devices = await listDevices(this.hass);
+      const [devices] = await Promise.all([listDevices(this.hass), loadEntityPicker()]);
+      this._devices = devices;
       if (this._devices.length) this._selected = this._devices[0].entry_id;
     } catch (err) {
       this._error = errorMessage(err);

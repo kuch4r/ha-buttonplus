@@ -1,7 +1,7 @@
 import { LitElement, css, html, nothing } from "lit";
 import { keyed } from "lit/directives/keyed.js";
 import { live } from "lit/directives/live.js";
-import { conditionFields, textField } from "./fields";
+import { conditionFields, textField, type EntityContext } from "./fields";
 import { str } from "./form";
 import { withSide } from "./indicators";
 import {
@@ -16,7 +16,7 @@ import {
   triggerOfKind,
   withButton,
 } from "./notifications";
-import type { Condition, NotificationRule, Settings, TriggerKind } from "./types";
+import type { Condition, HomeAssistant, NotificationRule, Settings, TriggerKind } from "./types";
 
 const checked = (e: Event): boolean => (e.target as HTMLInputElement).checked;
 
@@ -32,6 +32,7 @@ export class BpNotificationsTab extends LitElement {
     settings: { attribute: false },
     buttons: { attribute: false },
     entities: { attribute: false },
+    hass: { attribute: false },
     disabled: { type: Boolean },
     _selected: { state: true },
     _clash: { state: true },
@@ -40,6 +41,7 @@ export class BpNotificationsTab extends LitElement {
   declare settings?: Settings;
   declare buttons: number[];
   declare entities: string[];
+  declare hass?: HomeAssistant;
   declare disabled: boolean;
   declare _selected?: string;
   declare _clash?: string;
@@ -126,7 +128,7 @@ export class BpNotificationsTab extends LitElement {
           )}
         </select></label
       >
-      ${conditionFields(r.trigger, this.disabled, (patch) => this._trigger(r, patch))}
+      ${conditionFields(r.trigger, this._ctx, (patch) => this._trigger(r, patch))}
       <label
         >Colour
         <input
@@ -166,6 +168,10 @@ export class BpNotificationsTab extends LitElement {
         Remove rule
       </button>
     </fieldset>`;
+  }
+
+  private get _ctx(): EntityContext {
+    return { hass: this.hass, entities: this.entities, disabled: this.disabled };
   }
 
   render() {
@@ -215,7 +221,6 @@ export class BpNotificationsTab extends LitElement {
         <button class="add" ?disabled=${this.disabled} @click=${this._add}>Add a rule</button>
       </fieldset>
       ${selected ? keyed(selected.id, this._inspector(selected)) : nothing}
-      <datalist id="entities">${this.entities.map((e) => html`<option value=${e}></option>`)}</datalist>
     `;
   }
 

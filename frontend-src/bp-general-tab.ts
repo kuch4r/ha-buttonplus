@@ -1,7 +1,8 @@
 import { LitElement, css, html } from "lit";
+import { entityField } from "./fields";
 import { num, str } from "./form";
 import { navigationWith, withBrightness, withGeneral } from "./general";
-import type { Brightness, BrightnessMode, Navigation, Settings } from "./types";
+import type { Brightness, BrightnessMode, HomeAssistant, Navigation, Settings } from "./types";
 
 const MODES: [BrightnessMode, string][] = [
   ["lux", "Light sensor"],
@@ -14,16 +15,21 @@ export class BpGeneralTab extends LitElement {
   static properties = {
     settings: { attribute: false },
     buttons: { attribute: false },
+    entities: { attribute: false },
+    hass: { attribute: false },
     disabled: { type: Boolean },
   };
 
   declare settings?: Settings;
   declare buttons: number[];
+  declare entities: string[];
+  declare hass?: HomeAssistant;
   declare disabled: boolean;
 
   constructor() {
     super();
     this.buttons = [];
+    this.entities = [];
     this.disabled = false;
   }
 
@@ -86,16 +92,15 @@ export class BpGeneralTab extends LitElement {
   private _modeFields(b: Brightness) {
     switch (b.mode) {
       case "lux":
-        return html`<label
-            >Illuminance sensor
-            <input
-              name="sensor"
-              placeholder="The device's own sensor"
-              .value=${b.sensor ?? ""}
-              ?disabled=${this.disabled}
-              @change=${(e: Event) => this._brightness({ sensor: str(e).trim() || null })}
-          /></label>
-          ${this._number("dark_lux", "Dark at (lx)", 0.1)} ${this._number("bright_lux", "Bright at (lx)", 0.1)}`;
+        return html`${entityField(
+          "sensor",
+          "Illuminance sensor",
+          b.sensor ?? "",
+          (v) => this._brightness({ sensor: v || null }),
+          { hass: this.hass, entities: this.entities, disabled: this.disabled },
+          { domains: ["sensor"], deviceClasses: ["illuminance"], placeholder: "The device's own sensor" },
+        )}
+        ${this._number("dark_lux", "Dark at (lx)", 0.1)} ${this._number("bright_lux", "Bright at (lx)", 0.1)}`;
       case "sun":
         return html`${this._number("low_elevation", "Darkest below (°)", 0.1)}
         ${this._number("high_elevation", "Brightest above (°)", 0.1)}`;
@@ -137,9 +142,11 @@ export class BpGeneralTab extends LitElement {
           </select></label
         >
         ${this._number("minimum", "Minimum (%)")} ${this._number("maximum", "Maximum (%)")} ${this._modeFields(b)}
-        ${b.mode === "time" || b.night_off
-          ? html`${this._time("day_start", "Day starts")} ${this._time("night_start", "Night starts")}`
-          : ""}
+        ${
+          b.mode === "time" || b.night_off
+            ? html`${this._time("day_start", "Day starts")} ${this._time("night_start", "Night starts")}`
+            : ""
+        }
         ${this._number("hysteresis", "Ignore changes below (points)")}
         <label class="check"
           ><input

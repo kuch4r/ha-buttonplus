@@ -201,6 +201,8 @@ export class BpDeviceEditor extends LitElement {
           <bp-general-tab
             .settings=${this._settings}
             .buttons=${buttonPositions(connectors)}
+            .entities=${entities}
+            .hass=${this.hass}
             ?disabled=${this._applying}
             @settings-changed=${this._changed}
           ></bp-general-tab>
@@ -208,6 +210,7 @@ export class BpDeviceEditor extends LitElement {
             .settings=${this._settings}
             .buttons=${buttonPositions(connectors)}
             .entities=${entities}
+            .hass=${this.hass}
             ?disabled=${this._applying}
             @settings-changed=${this._changed}
           ></bp-notifications-tab>
@@ -216,6 +219,7 @@ export class BpDeviceEditor extends LitElement {
                 .settings=${this._settings}
                 .selected=${this._selected}
                 .entities=${entities}
+                .hass=${this.hass}
                 ?disabled=${this._applying}
                 @settings-changed=${this._changed}
                 @widget-selected=${this._select}
@@ -228,6 +232,7 @@ export class BpDeviceEditor extends LitElement {
                 .navigation=${navPositions(connectors, this._settings.general.navigation)}
                 .selected=${this._button}
                 .entities=${entities}
+                .hass=${this.hass}
                 ?disabled=${this._applying}
                 @settings-changed=${this._changed}
                 @button-selected=${this._selectButton}
