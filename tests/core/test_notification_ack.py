@@ -190,3 +190,12 @@ def test_a_stored_notice_without_its_trigger_adopts_the_current_one() -> None:
     notices = advance((DOOR_RULE,), {"door": Notice(False, frozenset({"on"}))}, _door("on"))
     assert notices["door"].pending is False
     assert notices["door"].trigger is not None
+
+
+def test_a_threshold_saved_as_an_int_or_a_float_is_the_same_trigger() -> None:
+    """The panel's JSON turns 1000.0 into 1000."""
+    co2 = Inputs(states={"sensor.co2": EntityState("1200", {})})
+    as_float = NotificationRule("co2", Condition("above", "sensor.co2", value=1000.0), clear="press")
+    as_int = NotificationRule("co2", Condition("above", "sensor.co2", value=1000), clear="press")
+    notices = acknowledge(advance((as_float,), {}, co2), "co2")
+    assert advance((as_int,), notices, co2)["co2"].pending is False

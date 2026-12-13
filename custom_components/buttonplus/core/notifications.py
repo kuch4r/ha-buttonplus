@@ -64,7 +64,10 @@ class Notice:
 
 
 def trigger_key(rule: NotificationRule) -> str:
-    return json.dumps(rule.trigger.to_dict(), sort_keys=True)
+    data = rule.trigger.to_dict()
+    if rule.trigger.kind in ("above", "below"):
+        data["value"] = float(data["value"])  # 1000 and 1000.0 are the same threshold
+    return json.dumps(data, sort_keys=True)
 
 
 def instances(rule: NotificationRule, inputs: Inputs) -> frozenset[str] | None:
