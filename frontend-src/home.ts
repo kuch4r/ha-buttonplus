@@ -4,8 +4,7 @@ import type { HomeSettings, Settings } from "./types";
 
 /** Draft edits of the Home widgets. Every helper returns a new settings object. */
 
-export type WidgetSource =
-  "clock" | "entity" | "weather" | "template" | "notification";
+export type WidgetSource = "clock" | "entity" | "weather" | "template" | "notification";
 
 export const SOURCES: [WidgetSource, string][] = [
   ["clock", "Clock"],
@@ -31,60 +30,38 @@ export const STARTER_LAYOUTS = starters as StarterLayout[];
 
 const NEW_SIZE = { width: 50, fontsize: 2 };
 
-const home = (settings: Settings): HomeSettings =>
-  settings.home ?? { widgets: [], indicators: [] };
+const home = (settings: Settings): HomeSettings => settings.home ?? { widgets: [], indicators: [] };
 
-export const withWidgets = (
-  settings: Settings,
-  widgets: HomeWidget[],
-): Settings => ({
+export const withWidgets = (settings: Settings, widgets: HomeWidget[]): Settings => ({
   ...settings,
   home: { ...home(settings), widgets },
 });
 
-const mapWidget = (
-  settings: Settings,
-  id: string,
-  change: (w: HomeWidget) => HomeWidget,
-): Settings =>
+const mapWidget = (settings: Settings, id: string, change: (w: HomeWidget) => HomeWidget): Settings =>
   withWidgets(
     settings,
     home(settings).widgets.map((w) => (w.id === id ? change(w) : w)),
   );
 
-export const patchWidget = (
-  settings: Settings,
-  id: string,
-  patch: Partial<HomeWidget>,
-): Settings => mapWidget(settings, id, (w) => ({ ...w, ...patch }));
+export const patchWidget = (settings: Settings, id: string, patch: Partial<HomeWidget>): Settings =>
+  mapWidget(settings, id, (w) => ({ ...w, ...patch }));
 
 /** An empty value removes the option, so the backend default applies. */
-export const withOption = (
-  settings: Settings,
-  id: string,
-  key: string,
-  value: unknown,
-): Settings =>
+export const withOption = (settings: Settings, id: string, key: string, value: unknown): Settings =>
   mapWidget(settings, id, (w) => {
     const { [key]: _, ...rest } = w.options;
     return {
       ...w,
-      options:
-        value === "" || value === undefined ? rest : { ...rest, [key]: value },
+      options: value === "" || value === undefined ? rest : { ...rest, [key]: value },
     };
   });
 
 /** A new source keeps the geometry and the label; other options belong to the old source. */
-export const withSource = (
-  settings: Settings,
-  id: string,
-  source: WidgetSource,
-): Settings =>
+export const withSource = (settings: Settings, id: string, source: WidgetSource): Settings =>
   mapWidget(settings, id, (w) => ({
     ...w,
     source,
-    options:
-      typeof w.options.label === "string" ? { label: w.options.label } : {},
+    options: typeof w.options.label === "string" ? { label: w.options.label } : {},
   }));
 
 export const removeWidget = (settings: Settings, id: string): Settings =>
@@ -116,10 +93,7 @@ export function freeSpot(
 }
 
 /** Adds a widget in the first free place, or at the top left (flagged as overlapping) when full. */
-export function addWidget(
-  settings: Settings,
-  source: WidgetSource,
-): { settings: Settings; id: string } {
+export function addWidget(settings: Settings, source: WidgetSource): { settings: Settings; id: string } {
   const widgets = home(settings).widgets;
   const id = uniqueId(
     source,
@@ -142,7 +116,5 @@ export function addWidget(
 }
 
 /** Replaces the widgets; indicators stay. */
-export const withStarter = (
-  settings: Settings,
-  layout: StarterLayout,
-): Settings => withWidgets(settings, structuredClone(layout.widgets));
+export const withStarter = (settings: Settings, layout: StarterLayout): Settings =>
+  withWidgets(settings, structuredClone(layout.widgets));

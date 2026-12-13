@@ -2,7 +2,7 @@
 import { afterEach, expect, it } from "vitest";
 import "./bp-buttons-tab";
 import type { BpButtonsTab } from "./bp-buttons-tab";
-import type { Indicator, Settings } from "./types";
+import type { HomeAssistant, Indicator, Settings } from "./types";
 
 const heating: Indicator = {
   button: 5,
@@ -28,6 +28,9 @@ async function mount(selected?: number) {
   el.navigation = [3, 4];
   el.selected = selected;
   el.entities = ["climate.living", "script.night", "scene.movie", "light.lamp"];
+  el.hass = {
+    states: { "sensor.t": { state: "21", attributes: { battery: 80, friendly_name: "T" } } },
+  } as unknown as HomeAssistant;
   const emitted: Settings[] = [];
   const selections: number[] = [];
   el.addEventListener("settings-changed", (e) => emitted.push((e as CustomEvent).detail.settings));
@@ -163,8 +166,9 @@ it("edits colours, LED sides and the label", async () => {
   expect(field("label_attribute")).toBeNull();
   await change("label_entity", "sensor.t");
   expect(shown().label_entity).toBe("sensor.t");
-  await change("label_attribute", "unit");
-  expect(shown().label_attribute).toBe("unit");
+  expect(field<HTMLSelectElement>("label_attribute")!.value).toBe("");
+  await change("label_attribute", "battery");
+  expect(shown().label_attribute).toBe("battery");
 });
 
 it("edits the press action with fields for its kind", async () => {
@@ -175,8 +179,8 @@ it("edits the press action with fields for its kind", async () => {
   await change("action", "run");
   await change("action_entity", "script.night");
   expect(shown().action).toEqual({ kind: "run", entity: "script.night" });
-  const runnable = [...root.querySelectorAll("#runnable option")].map((o) => o.getAttribute("value"));
-  expect(runnable).toEqual(["script.night", "scene.movie"]);
+  const runnable = [...root.querySelectorAll("#action_entity-entities option")].map((o) => o.getAttribute("value"));
+  expect(runnable).toEqual(["scene.movie", "script.night"]);
   await change("action", "page");
   await change("page", "2");
   expect(shown().action).toEqual({ kind: "page", page: 2 });

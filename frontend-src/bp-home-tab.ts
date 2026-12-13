@@ -1,5 +1,6 @@
 import { LitElement, css, html, nothing } from "lit";
 import { keyed } from "lit/directives/keyed.js";
+import { attributeField, entityField, type EntityContext } from "./fields";
 import { num, str } from "./form";
 import {
   SOURCES,
@@ -14,7 +15,7 @@ import {
   type WidgetSource,
 } from "./home";
 import { STEP, snap, type HomeWidget } from "./home-geometry";
-import type { Settings } from "./types";
+import type { HomeAssistant, Settings } from "./types";
 
 const CLOCK_FORMATS = ["time", "time_12h", "date", "weekday"];
 const ALIGNMENTS: [HomeWidget["align"], string][] = [
@@ -23,8 +24,7 @@ const ALIGNMENTS: [HomeWidget["align"], string][] = [
   ["right", "Right"],
 ];
 
-const sourceName = (source: string): string =>
-  SOURCES.find(([s]) => s === source)?.[1] ?? source;
+const sourceName = (source: string): string => SOURCES.find(([s]) => s === source)?.[1] ?? source;
 
 /**
  * Home widgets: a starter layout, the widget list, and an inspector for the selected widget.
@@ -35,6 +35,7 @@ export class BpHomeTab extends LitElement {
     settings: { attribute: false },
     selected: { attribute: false },
     entities: { attribute: false },
+    hass: { attribute: false },
     disabled: { type: Boolean },
     _starter: { state: true },
   };
@@ -42,6 +43,7 @@ export class BpHomeTab extends LitElement {
   declare settings?: Settings;
   declare selected?: string;
   declare entities: string[];
+  declare hass?: HomeAssistant;
   declare disabled: boolean;
   declare _starter: string;
 
@@ -99,20 +101,12 @@ export class BpHomeTab extends LitElement {
   }
 
   /** Typed positions and widths land on the same 5 % grid as dragging; NaN stays for the backend to refuse. */
-  private _snapped(
-    name: "x" | "y" | "width" | "fontsize",
-    value: number,
-  ): number {
+  private _snapped(name: "x" | "y" | "width" | "fontsize", value: number): number {
     if (name === "fontsize") return value;
     return name === "width" ? Math.max(STEP, snap(value)) : snap(value);
   }
 
-  private _number(
-    w: HomeWidget,
-    name: "x" | "y" | "width" | "fontsize",
-    label: string,
-    step: number,
-  ) {
+  private _number(w: HomeWidget, name: "x" | "y" | "width" | "fontsize", label: string, step: number) {
     return html`<label
       >${label}
       <input
@@ -123,30 +117,48 @@ export class BpHomeTab extends LitElement {
         ?disabled=${this.disabled}
         @change=${(e: Event) => {
           const value = this._snapped(name, num(e));
-          if (!Number.isNaN(value))
-            (e.target as HTMLInputElement).value = String(value);
+          if (!Number.isNaN(value)) (e.target as HTMLInputElement).value = String(value);
           this._patch(w, { [name]: value });
         }}
     /></label>`;
   }
 
-  private _text(
-    w: HomeWidget,
-    key: string,
-    label: string,
-    opts: { entity?: boolean; list?: string; placeholder?: string } = {},
-  ) {
+  private _text(w: HomeWidget, key: string, label: string, opts: { list?: string; placeholder?: string } = {}) {
     const value = w.options[key];
     return html`<label
       >${label}
       <input
         name=${key}
-        list=${opts.list ?? (opts.entity ? "entities" : nothing)}
+        list=${opts.list ?? nothing}
         placeholder=${opts.placeholder ?? nothing}
         .value=${typeof value === "string" ? value : ""}
         ?disabled=${this.disabled}
-        @change=${(e: Event) => this._option(w, key, opts.entity ? str(e).trim() : str(e))}
+        @change=${(e: Event) => this._option(w, key, str(e))}
     /></label>`;
+  }
+
+  private get _ctx(): EntityContext {
+    return { hass: this.hass, entities: this.entities, disabled: this.disabled };
+  }
+
+  private _entity(w: HomeWidget, label: string, domains?: string[]) {
+    const value = w.options.entity;
+    return entityField(
+      "entity",
+      label,
+      typeof value === "string" ? value : "",
+      (v) => this._option(w, "entity", v),
+      this._ctx,
+      {
+        domains,
+      },
+    );
+  }
+
+  private _attribute(w: HomeWidget) {
+    const entity = typeof w.options.entity === "string" ? w.options.entity : "";
+    const value = typeof w.options.attribute === "string" ? w.options.attribute : "";
+    return attributeField("attribute", "Shows", entity, value, (v) => this._option(w, "attribute", v), this._ctx);
   }
 
   private _round(w: HomeWidget) {
@@ -196,18 +208,14 @@ export class BpHomeTab extends LitElement {
     const label = this._text(w, "label", "Label");
     switch (w.source) {
       case "clock":
-        return html`${this._text(w, "format", "Format", { list: "formats", placeholder: "time" })}
-        ${label}`;
+        return html`${this._text(w, "format", "Format", { list: "formats", placeholder: "time" })} ${label}`;
       case "entity":
-        return html`${this._text(w, "entity", "Entity", { entity: true })}
-        ${this._text(w, "attribute", "Attribute", { placeholder: "The state" })}
-        ${label} ${this._text(w, "unit", "Unit")} ${this._round(w)}`;
+        return html`${this._entity(w, "Entity")} ${this._attribute(w)} ${label} ${this._text(w, "unit", "Unit")}
+        ${this._round(w)}`;
       case "weather":
-        return html`${this._text(w, "entity", "Weather entity", { entity: true, list: "weather-entities" })}
-        ${this._weatherShow(w)} ${label}`;
+        return html`${this._entity(w, "Weather entity", ["weather"])} ${this._weatherShow(w)} ${label}`;
       case "template":
-        return html`${this._template(w)} ${label}
-        ${this._text(w, "unit", "Unit")}`;
+        return html`${this._template(w)} ${label} ${this._text(w, "unit", "Unit")}`;
       default:
         return label;
     }
@@ -226,10 +234,8 @@ export class BpHomeTab extends LitElement {
           ${SOURCES.map(([s, name]) => html`<option value=${s} .selected=${w.source === s}>${name}</option>`)}
         </select></label
       >
-      ${this._number(w, "x", "Left (%)", 5)}
-      ${this._number(w, "y", "Top (%)", 5)}
-      ${this._number(w, "width", "Width (%)", 5)}
-      ${this._number(w, "fontsize", "Font size (1-10)", 1)}
+      ${this._number(w, "x", "Left (%)", 5)} ${this._number(w, "y", "Top (%)", 5)}
+      ${this._number(w, "width", "Width (%)", 5)} ${this._number(w, "fontsize", "Font size (1-10)", 1)}
       <label
         >Align
         <select
@@ -241,11 +247,7 @@ export class BpHomeTab extends LitElement {
         </select></label
       >
       ${this._options(w)}
-      <button
-        class="remove"
-        ?disabled=${this.disabled}
-        @click=${() => this._emit(removeWidget(this.settings!, w.id))}
-      >
+      <button class="remove" ?disabled=${this.disabled} @click=${() => this._emit(removeWidget(this.settings!, w.id))}>
         Remove widget
       </button>
     </fieldset>`;
@@ -260,25 +262,14 @@ export class BpHomeTab extends LitElement {
         <legend>Home screen</legend>
         <label
           >Starter layout
-          <select
-            name="starter"
-            ?disabled=${this.disabled}
-            @change=${(e: Event) => (this._starter = str(e))}
-          >
+          <select name="starter" ?disabled=${this.disabled} @change=${(e: Event) => (this._starter = str(e))}>
             <option value="" .selected=${this._starter === ""}>Choose…</option>
             ${STARTER_LAYOUTS.map(
-              (l) =>
-                html`<option value=${l.id} .selected=${this._starter === l.id}>
-                  ${l.name}
-                </option>`,
+              (l) => html`<option value=${l.id} .selected=${this._starter === l.id}>${l.name}</option>`,
             )}
           </select></label
         >
-        <button
-          class="use-starter"
-          ?disabled=${this.disabled || !this._starter}
-          @click=${this._useStarter}
-        >
+        <button class="use-starter" ?disabled=${this.disabled || !this._starter} @click=${this._useStarter}>
           Replace the widgets
         </button>
         <ul class="widgets">
@@ -293,9 +284,7 @@ export class BpHomeTab extends LitElement {
                 >
                   ${w.id} ·
                   ${sourceName(w.source)}${
-                    typeof w.options.entity === "string" && w.options.entity
-                      ? ` · ${w.options.entity}`
-                      : ""
+                    typeof w.options.entity === "string" && w.options.entity ? ` · ${w.options.entity}` : ""
                   }
                 </button>
               </li>`,
@@ -310,15 +299,7 @@ export class BpHomeTab extends LitElement {
         >
       </fieldset>
       ${selected ? keyed(selected.id, this._inspector(selected)) : nothing}
-      <datalist id="entities">
-        ${this.entities.map((e) => html`<option value=${e}></option>`)}
-      </datalist>
-      <datalist id="weather-entities">
-        ${this.entities.filter((e) => e.startsWith("weather.")).map((e) => html`<option value=${e}></option>`)}
-      </datalist>
-      <datalist id="formats">
-        ${CLOCK_FORMATS.map((f) => html`<option value=${f}></option>`)}
-      </datalist>
+      <datalist id="formats">${CLOCK_FORMATS.map((f) => html`<option value=${f}></option>`)}</datalist>
     `;
   }
 
@@ -383,5 +364,4 @@ export class BpHomeTab extends LitElement {
   `;
 }
 
-if (!customElements.get("bp-home-tab"))
-  customElements.define("bp-home-tab", BpHomeTab);
+if (!customElements.get("bp-home-tab")) customElements.define("bp-home-tab", BpHomeTab);

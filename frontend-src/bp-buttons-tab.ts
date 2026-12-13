@@ -1,7 +1,7 @@
 import { LitElement, css, html, nothing } from "lit";
 import { keyed } from "lit/directives/keyed.js";
 import { live } from "lit/directives/live.js";
-import { conditionFields, textField } from "./fields";
+import { attributeField, conditionFields, entityField, textField, type EntityContext } from "./fields";
 import { num, str } from "./form";
 import {
   ACTION_KINDS,
@@ -14,10 +14,25 @@ import {
   removeIndicator,
   withSide,
 } from "./indicators";
-import type { Condition, ConditionKind, Indicator, PressAction, Settings } from "./types";
+import type { Condition, ConditionKind, Indicator, PressAction, Settings, HomeAssistant } from "./types";
 
 /** Entity ids and attribute names; label text stays as typed. */
-const TRIMMED = new Set(["action_entity", "label_entity", "label_attribute"]);
+/** Entities `homeassistant.toggle` can switch. */
+const TOGGLEABLE = [
+  "automation",
+  "climate",
+  "cover",
+  "fan",
+  "group",
+  "humidifier",
+  "input_boolean",
+  "light",
+  "lock",
+  "media_player",
+  "siren",
+  "switch",
+  "valve",
+];
 
 const checked = (e: Event): boolean => (e.target as HTMLInputElement).checked;
 
@@ -32,6 +47,7 @@ export class BpButtonsTab extends LitElement {
     navigation: { attribute: false },
     selected: { attribute: false },
     entities: { attribute: false },
+    hass: { attribute: false },
     disabled: { type: Boolean },
   };
 
@@ -40,6 +56,7 @@ export class BpButtonsTab extends LitElement {
   declare navigation: number[];
   declare selected?: number;
   declare entities: string[];
+  declare hass?: HomeAssistant;
   declare disabled: boolean;
 
   constructor() {
@@ -70,6 +87,10 @@ export class BpButtonsTab extends LitElement {
     this._patch(i, { action: { ...i.action, ...patch } });
   }
 
+  private get _ctx(): EntityContext {
+    return { hass: this.hass, entities: this.entities, disabled: this.disabled };
+  }
+
   private _input(
     name: string,
     label: string,
@@ -77,20 +98,34 @@ export class BpButtonsTab extends LitElement {
     change: (value: string) => void,
     opts: { list?: string; placeholder?: string } = {},
   ) {
-    return textField(name, label, value, change, { ...opts, trim: TRIMMED.has(name), disabled: this.disabled });
+    return textField(name, label, value, change, { ...opts, disabled: this.disabled });
   }
 
   private _actionFields(i: Indicator) {
     const a = i.action;
     if (a.kind === "toggle")
-      return this._input("action_entity", "Entity to toggle", a.entity ?? "", (v) => this._action(i, { entity: v }), {
-        list: "entities",
-        placeholder: "The condition's entity",
-      });
+      return entityField(
+        "action_entity",
+        "Entity to toggle",
+        a.entity ?? "",
+        (v) => this._action(i, { entity: v }),
+        this._ctx,
+        {
+          domains: TOGGLEABLE,
+          placeholder: "The condition's entity",
+        },
+      );
     if (a.kind === "run")
-      return this._input("action_entity", "Script or scene", a.entity ?? "", (v) => this._action(i, { entity: v }), {
-        list: "runnable",
-      });
+      return entityField(
+        "action_entity",
+        "Script or scene",
+        a.entity ?? "",
+        (v) => this._action(i, { entity: v }),
+        this._ctx,
+        {
+          domains: ["script", "scene"],
+        },
+      );
     if (a.kind === "page")
       return html`<label
         >Page
@@ -118,7 +153,7 @@ export class BpButtonsTab extends LitElement {
           )}
         </select></label
       >
-      ${conditionFields(i.condition, this.disabled, (patch) => this._condition(i, patch))}
+      ${conditionFields(i.condition, this._ctx, (patch) => this._condition(i, patch))}
       <label
         >Colour
         <input
@@ -137,17 +172,19 @@ export class BpButtonsTab extends LitElement {
           @change=${(e: Event) => this._patch(i, { off_color: checked(e) ? "#202020" : null })}
         />Colour while off</label
       >
-      ${i.off_color !== null
-        ? html`<label
-            >Off colour
-            <input
-              type="color"
-              name="off_color"
-              .value=${i.off_color.toLowerCase()}
-              ?disabled=${this.disabled}
-              @change=${(e: Event) => this._patch(i, { off_color: str(e).toUpperCase() })}
-          /></label>`
-        : nothing}
+      ${
+        i.off_color !== null
+          ? html`<label
+              >Off colour
+              <input
+                type="color"
+                name="off_color"
+                .value=${i.off_color.toLowerCase()}
+                ?disabled=${this.disabled}
+                @change=${(e: Event) => this._patch(i, { off_color: str(e).toUpperCase() })}
+            /></label>`
+          : nothing
+      }
       ${(["front", "wall"] as const).map(
         (side) =>
           html`<label class="check"
@@ -161,19 +198,28 @@ export class BpButtonsTab extends LitElement {
           >`,
       )}
       ${this._input("label", "Label", i.label, (v) => this._patch(i, { label: v }))}
-      ${this._input("label_entity", "Label from entity", i.label_entity, (v) => this._patch(i, { label_entity: v }), {
-        list: "entities",
-        placeholder: "Static label",
-      })}
-      ${i.label_entity
-        ? this._input(
-            "label_attribute",
-            "Label attribute",
-            i.label_attribute,
-            (v) => this._patch(i, { label_attribute: v }),
-            { placeholder: "The state" },
-          )
-        : nothing}
+      ${entityField(
+        "label_entity",
+        "Label from entity",
+        i.label_entity,
+        (v) => this._patch(i, { label_entity: v }),
+        this._ctx,
+        {
+          placeholder: "Static label",
+        },
+      )}
+      ${
+        i.label_entity
+          ? attributeField(
+              "label_attribute",
+              "Label shows",
+              i.label_entity,
+              i.label_attribute,
+              (v) => this._patch(i, { label_attribute: v }),
+              this._ctx,
+            )
+          : nothing
+      }
       <label
         >On press
         <select
@@ -255,12 +301,6 @@ export class BpButtonsTab extends LitElement {
         </ul>
       </fieldset>
       ${selected !== undefined ? keyed(selected, this._inspector(selected)) : nothing}
-      <datalist id="entities">${this.entities.map((e) => html`<option value=${e}></option>`)}</datalist>
-      <datalist id="runnable">
-        ${this.entities
-          .filter((e) => e.startsWith("script.") || e.startsWith("scene."))
-          .map((e) => html`<option value=${e}></option>`)}
-      </datalist>
     `;
   }
 
