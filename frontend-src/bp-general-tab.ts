@@ -98,7 +98,7 @@ export class BpGeneralTab extends LitElement {
           b.sensor ?? "",
           (v) => this._brightness({ sensor: v || null }),
           { hass: this.hass, entities: this.entities, disabled: this.disabled },
-          { domains: ["sensor"], placeholder: "The device's own sensor" },
+          { domains: ["sensor"], deviceClasses: ["illuminance"], placeholder: "The device's own sensor" },
         )}
         ${this._number("dark_lux", "Dark at (lx)", 0.1)} ${this._number("bright_lux", "Bright at (lx)", 0.1)}`;
       case "sun":

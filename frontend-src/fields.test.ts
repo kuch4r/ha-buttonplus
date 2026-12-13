@@ -79,6 +79,21 @@ it("falls back to an input suggesting the filtered entities, sorted", () => {
   expect(changed).toEqual(["weather.home"]);
 });
 
+it("falls back to suggesting only entities of the given device classes", () => {
+  const states = {
+    "sensor.lux": { state: "120", attributes: { device_class: "illuminance" } },
+    "sensor.t": { state: "21.5", attributes: { device_class: "temperature" } },
+  };
+  const own = { ...ctx, hass: { states } as unknown as HomeAssistant, entities: Object.keys(states) };
+  const host = mount(
+    entityField("sensor", "Illuminance sensor", "", () => {}, own, {
+      domains: ["sensor"],
+      deviceClasses: ["illuminance"],
+    }),
+  );
+  expect([...host.querySelectorAll("datalist option")].map((o) => o.getAttribute("value"))).toEqual(["sensor.lux"]);
+});
+
 it("uses HA's entity picker once it is loaded", () => {
   customElements.define("ha-entity-picker", class extends HTMLElement {});
   const changed: string[] = [];
@@ -93,6 +108,7 @@ it("uses HA's entity picker once it is loaded", () => {
   expect(picker.hasAttribute("allow-custom-entity")).toBe(true);
   expect(picker.value).toBe("script.night");
   expect(picker.includeDomains).toEqual(["script", "scene"]);
+  expect(picker.includeDeviceClasses).toBeUndefined();
   expect(picker.hass).toBe(hass);
   const outer: Event[] = [];
   host.addEventListener("value-changed", (e) => outer.push(e));

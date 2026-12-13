@@ -14,6 +14,8 @@ export interface EntityContext {
 export interface EntityFieldOptions {
   /** Only these domains are offered; any entity id can still be typed. */
   domains?: string[];
+  /** Only entities with one of these device classes, e.g. illuminance sensors. */
+  deviceClasses?: string[];
   placeholder?: string;
 }
 
@@ -35,6 +37,7 @@ export function entityField(
         .label=${label}
         .placeholder=${opts.placeholder}
         .includeDomains=${opts.domains}
+        .includeDeviceClasses=${opts.deviceClasses}
         .disabled=${ctx.disabled}
         allow-custom-entity
         @value-changed=${(e: CustomEvent<{ value?: string }>) => {
@@ -43,9 +46,12 @@ export function entityField(
         }}
       ></ha-entity-picker>
     </div>`;
-  const suggestions = opts.domains
-    ? ctx.entities.filter((id) => opts.domains!.includes(id.split(".")[0]))
-    : ctx.entities;
+  const suggestions = ctx.entities.filter(
+    (id) =>
+      (!opts.domains || opts.domains.includes(id.split(".")[0])) &&
+      (!opts.deviceClasses ||
+        opts.deviceClasses.includes(String(ctx.hass?.states?.[id]?.attributes.device_class ?? ""))),
+  );
   const list = `${name}-entities`;
   return html`${textField(name, label, value, change, {
       list,
