@@ -34,7 +34,6 @@ export function entityField(
         .value=${value}
         .label=${label}
         .placeholder=${opts.placeholder}
-        .helper=${opts.placeholder}
         .includeDomains=${opts.domains}
         .disabled=${ctx.disabled}
         allow-custom-entity
