@@ -206,7 +206,7 @@ export class BpDevicePreview extends LitElement {
       @pointerdown=${editable ? (e: PointerEvent) => this._start(e, item, "move") : nothing}
       @keydown=${editable ? (e: KeyboardEvent) => this._key(e, item) : nothing}
     >
-      ${itemText(item)}
+      <span class="text">${itemText(item)}</span>
       ${editable
         ? html`<span class="handle" @pointerdown=${(e: PointerEvent) => this._start(e, item, "resize")}></span>`
         : nothing}
@@ -318,6 +318,9 @@ export class BpDevicePreview extends LitElement {
       white-space: nowrap;
       overflow: hidden;
       line-height: 1.1;
+    }
+    .text {
+      white-space: pre;
     }
     .item.editable {
       cursor: move;

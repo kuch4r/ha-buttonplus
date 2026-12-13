@@ -11,7 +11,7 @@ from custom_components.buttonplus.core.layout import parse_layout
 from custom_components.buttonplus.core.render import PLACEHOLDER, render
 from custom_components.buttonplus.core.settings import DeviceSettings, default_settings
 from custom_components.buttonplus.core.topics import Topics
-from tests.common import load_device_config
+from tests.common import centred_clock, load_device_config
 
 LAYOUT = parse_layout(load_device_config("reference_3.1.9-V2")["info"])
 TOPICS = Topics("btn_kitchen")
@@ -32,14 +32,14 @@ def _widget(widget_id: str, source: str, **options) -> dict:
         "y": 0,
         "width": 50,
         "fontsize": 3,
-        "align": "center",
+        "align": "left",
         "options": options,
     }
 
 
 def test_default_clock_shows_hours_and_minutes() -> None:
     result = render(default_settings(), LAYOUT, TOPICS, NOW)
-    assert result.desired == {TOPICS.item_value_set("0"): "07:05"}
+    assert result.desired == {TOPICS.item_value_set("0"): centred_clock("07:05")}
 
 
 def test_clock_is_volatile() -> None:
@@ -57,7 +57,7 @@ def test_the_clock_changes_once_per_minute() -> None:
     same_minute = render(default_settings(), LAYOUT, TOPICS, NOW + timedelta(seconds=10))
     next_minute = render(default_settings(), LAYOUT, TOPICS, first.next_wakeup)
     assert same_minute.desired == first.desired
-    assert next_minute.desired == {TOPICS.item_value_set("0"): "07:06"}
+    assert next_minute.desired == {TOPICS.item_value_set("0"): centred_clock("07:06")}
 
 
 def test_clock_format_option() -> None:
@@ -95,7 +95,7 @@ def test_next_render_is_in_the_future_during_the_repeated_hour() -> None:
     second_0130 = datetime(2026, 10, 25, 1, 30, 30, tzinfo=DUBLIN, fold=1)
     result = render(default_settings(), LAYOUT, TOPICS, second_0130)
     assert result.next_wakeup == datetime(2026, 10, 25, 1, 31, tzinfo=UTC)
-    assert result.desired == {TOPICS.item_value_set("0"): "01:30"}
+    assert result.desired == {TOPICS.item_value_set("0"): centred_clock("01:30")}
 
 
 VALUE = TOPICS.item_value_set("0")
@@ -253,3 +253,30 @@ def test_a_forecast_without_data_shows_the_placeholder_and_no_wakeup() -> None:
     result = render(_with_widgets(widget), LAYOUT, TOPICS, NOW)
     assert result.desired[TOPICS.item_value_set("0")] == PLACEHOLDER
     assert result.next_wakeup is None
+
+
+@pytest.mark.parametrize(
+    ("align", "expected"), [("left", "21.5"), ("center", " " * 32 + "21.5"), ("right", " " * 64 + "21.5")]
+)
+def test_centred_and_right_values_are_padded_with_spaces(align: str, expected: str) -> None:
+    """The device draws text from the box's left edge, so spaces move it to the middle or the end."""
+    widget = {
+        **_widget("t", "entity", entity="sensor.t", unit="°C"),
+        "width": 100,
+        "fontsize": 2,
+        "align": align,
+    }
+    inputs = Inputs(states={"sensor.t": EntityState("21.5", {})})
+    assert (
+        render(_with_widgets(widget), LAYOUT, TOPICS, NOW, inputs).desired[TOPICS.item_value_set("0")]
+        == expected
+    )
+
+
+def test_a_labelled_value_is_not_padded() -> None:
+    widget = {**_widget("t", "entity", entity="sensor.t", label="Kitchen"), "width": 100, "align": "center"}
+    inputs = Inputs(states={"sensor.t": EntityState("21.5", {})})
+    assert (
+        render(_with_widgets(widget), LAYOUT, TOPICS, NOW, inputs).desired[TOPICS.item_value_set("0")]
+        == "21.5"
+    )

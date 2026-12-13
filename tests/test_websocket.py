@@ -7,6 +7,7 @@ from homeassistant.core import HomeAssistant
 from pytest_homeassistant_custom_component.common import async_fire_time_changed
 
 from custom_components.buttonplus.runtime.applier import ApplyError
+from tests.common import centred_clock
 from tests.test_display import ENTITY_SETTINGS, entry, settings  # noqa: F401
 
 APPLY = "custom_components.buttonplus.runtime.applier.Applier.async_apply"
@@ -186,7 +187,7 @@ async def test_preview_pushes_a_page_model_when_the_draft_or_time_changes(
     assert msg["success"]
     event = (await client.receive_json())["event"]
     assert event["connectors"] == [0, 3, 1, 1]
-    assert [(i["width"], i["value"]) for i in event["items"]] == [(100, "07:05")]
+    assert [(i["width"], i["value"]) for i in event["items"]] == [(100, centred_clock("07:05"))]
 
     narrow = {"home": {"widgets": [{**SETTINGS["home"]["widgets"][0], "width": 50}]}}
     with patch(APPLY):
@@ -199,13 +200,13 @@ async def test_preview_pushes_a_page_model_when_the_draft_or_time_changes(
             }
         )
         event = (await client.receive_json())["event"]
-        assert [(i["width"], i["value"]) for i in event["items"]] == [(50, "07:05")]
+        assert [(i["width"], i["value"]) for i in event["items"]] == [(50, centred_clock("07:05", 50))]
         assert (await client.receive_json())["success"]
 
     freezer.move_to("2026-12-12 07:06:00+00:00")
     async_fire_time_changed(hass)
     event = (await client.receive_json())["event"]
-    assert [(i["width"], i["value"]) for i in event["items"]] == [(50, "07:06")]
+    assert [(i["width"], i["value"]) for i in event["items"]] == [(50, centred_clock("07:06", 50))]
 
 
 async def test_preview_ends_when_the_device_reloads(

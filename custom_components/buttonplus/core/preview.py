@@ -10,7 +10,7 @@ from collections.abc import Mapping
 from datetime import datetime
 from typing import Any
 
-from .compiler import _ALIGN, buttons, display_items, slot_map
+from .compiler import buttons, display_items, slot_map
 from .inputs import Inputs
 from .layout import Layout
 from .notifications import Notice
@@ -18,7 +18,6 @@ from .render import render
 from .settings import DeviceSettings
 from .topics import LED_SIDES, Topics
 
-_ALIGN_NAME = {code: name for name, code in _ALIGN.items()}
 _ITEM_FIELDS = ("displayitemid", "page", "x", "y", "width", "fontsize", "label", "unit")
 _BUTTON_FIELDS = ("buttonid", "position", "page", "label", "toplabel", "svg")
 _TOPICS = Topics("preview")
@@ -44,7 +43,6 @@ def page_model(
             {
                 **{key: item[key] for key in _ITEM_FIELDS},
                 "slot": slots[item["displayitemid"]],  # e.g. home/<widget id>, for the editor
-                "align": _ALIGN_NAME[item["align"]],
                 "value": values.get(_TOPICS.item_value_set(item["displayitemid"]), ""),
             }
             for item in display_items(settings, layout)

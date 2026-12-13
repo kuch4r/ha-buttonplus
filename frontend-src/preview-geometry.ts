@@ -39,7 +39,6 @@ export function itemStyle(item: PreviewItem): Record<string, string> {
     top: `${item.y}%`,
     width: `${item.width}%`,
     "font-size": `${item.fontsize * 2.5}cqw`,
-    "text-align": item.align,
   };
 }
 

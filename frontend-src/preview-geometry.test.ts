@@ -49,17 +49,16 @@ describe("items", () => {
   });
 
   it("positions in % of the screen", () => {
-    expect(itemStyle({ ...model.items[0], x: 10, y: 50, width: 40, align: "right" })).toEqual({
+    expect(itemStyle({ ...model.items[0], x: 10, y: 50, width: 40 })).toEqual({
       left: "10%",
       top: "50%",
       width: "40%",
       "font-size": "12.5cqw",
-      "text-align": "right",
     });
   });
 
   it("joins label, value and unit", () => {
-    expect(itemText(model.items[0])).toBe("07:05");
+    expect(itemText(model.items[0]).trimStart()).toBe("07:05"); // centred with spaces
     expect(itemText({ ...model.items[0], label: "Temp", value: "21.5", unit: "°C" })).toBe("Temp 21.5 °C");
   });
 });

@@ -29,7 +29,7 @@ LATCHED = NotificationRule("bell", Condition("on", "binary_sensor.bell"), clear=
 
 
 def _settings(*rules: NotificationRule, fontsize: int = 2) -> DeviceSettings:
-    line = Widget(id="line", source="notification", x=0, y=60, width=100, fontsize=fontsize, align="center")
+    line = Widget(id="line", source="notification", x=0, y=60, width=100, fontsize=fontsize, align="left")
     return DeviceSettings(general=General(notifications=rules), home=HomeSettings(widgets=(line,)))
 
 

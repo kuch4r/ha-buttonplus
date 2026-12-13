@@ -23,7 +23,7 @@ from custom_components.buttonplus.core.topics import Press
 from custom_components.buttonplus.runtime.display import _number
 from custom_components.buttonplus.runtime.press_router import press_signal
 from custom_components.buttonplus.runtime.publisher import Publisher
-from tests.common import load_device_config
+from tests.common import centred_clock, load_device_config
 
 CLOCK = "buttonplus/btn_kitchen/displayitem/0/value/set"
 SENSOR = "buttonplus/btn_kitchen/sensor/sens1"
@@ -104,7 +104,7 @@ async def test_clock_is_published_when_the_device_is_seen(
 ) -> None:
     async_fire_mqtt_message(hass, SENSOR, "21.486")
     await _settle(hass, entry)
-    assert _clock_publishes(mqtt_mock) == [(CLOCK, "", 0, True), (CLOCK, "07:05", 0, False)]
+    assert _clock_publishes(mqtt_mock) == [(CLOCK, "", 0, True), (CLOCK, centred_clock("07:05"), 0, False)]
 
 
 async def test_clock_is_published_once_per_minute(hass: HomeAssistant, entry, mqtt_mock, freezer) -> None:
@@ -114,7 +114,10 @@ async def test_clock_is_published_once_per_minute(hass: HomeAssistant, entry, mq
         await _tick(hass, freezer, 10)
         async_fire_mqtt_message(hass, SENSOR, "21.486")
     await _settle(hass, entry)
-    assert [args[1] for args in _clock_publishes(mqtt_mock)] == ["", "07:05", "07:06", "07:07"]
+    assert [args[1] for args in _clock_publishes(mqtt_mock)] == [
+        "",
+        *map(centred_clock, ("07:05", "07:06", "07:07")),
+    ]
 
 
 async def test_nothing_is_published_without_applied_settings(
@@ -374,7 +377,7 @@ async def test_nothing_is_rendered_before_ha_has_started(
     hass.set_state(CoreState.running)
     hass.bus.async_fire(EVENT_HOMEASSISTANT_STARTED)
     await _settle(hass, entry)
-    assert _clock_publishes(mqtt_mock) == [(CLOCK, "", 0, True), (CLOCK, "07:05", 0, False)]
+    assert _clock_publishes(mqtt_mock) == [(CLOCK, "", 0, True), (CLOCK, centred_clock("07:05"), 0, False)]
 
 
 @pytest.mark.parametrize(
@@ -473,7 +476,7 @@ async def test_a_minute_tick_publishes_only_what_changed(
     await _tick(hass, freezer, 60)
     await _settle(hass, entry)
     published = [c.args[:2] for c in mqtt_mock.async_publish.call_args_list if c.args[0] in (CLOCK, DATE)]
-    assert published == [(CLOCK, "07:06")]
+    assert published == [(CLOCK, centred_clock("07:06"))]
 
 
 def _with_action(action: dict) -> dict:

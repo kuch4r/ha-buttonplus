@@ -28,8 +28,9 @@ __all__ = ["HOME_PAGE", "Problem"]
 OWNED_SECTIONS = ("buttons", "displayitems")  # brokers: one owned entry, see owned_brokers
 # 1.12.3 fixed reboots with more than about 20 display items; 3.x limits are not measured yet.
 MAX_DISPLAY_ITEMS = 20
-# Only align 1 (centre) is in a real config so far; 0/2 for left/right is an assumption.
-_ALIGN = {"left": 0, "center": 1, "right": 2}
+# `align` anchors the box on the screen, x/y offset it from there (firmware 3.1.9); text is always
+# drawn from the box's left edge. Top left keeps x/y the box's corner; render pads the text.
+TOP_LEFT = 0
 _CHEVRON = {Nav.PREVIOUS: "19,4 11,12 19,20", Nav.NEXT: "11,4 19,12 11,20"}
 
 
@@ -234,7 +235,7 @@ def items_for(the_pages: list[Page], layout: Layout) -> list[dict[str, Any]]:
             "page": page.number,
             "boxtype": 0,
             "fontsize": item.fontsize,
-            "align": _ALIGN[item.align],
+            "align": TOP_LEFT,
             "width": item.width,
             "label": drawable(item.label)[0],
             "unit": drawable(item.unit, charset(item.fontsize))[0],

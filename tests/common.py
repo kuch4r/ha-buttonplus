@@ -7,6 +7,8 @@ import json
 from pathlib import Path
 from typing import Any
 
+from custom_components.buttonplus.core.textfit import aligned
+
 FIXTURES = Path(__file__).parent / "fixtures"
 
 
@@ -33,3 +35,8 @@ class Clock:
     async def sleep(self, seconds: float) -> None:
         self.now += seconds
         await asyncio.sleep(0)
+
+
+def centred_clock(text: str, width: int = 100) -> str:
+    """The default clock's value: centred with leading spaces."""
+    return aligned(text, "", "", width=width, fontsize=5, align="center")

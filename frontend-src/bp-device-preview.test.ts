@@ -169,3 +169,8 @@ it("selects any button of the layout, also one with nothing on it, when editable
   await el.updateComplete;
   expect(root.querySelector(".button.selectable, .button.selected")).toBeNull();
 });
+
+it("draws an item's text as the device gets it: its leading spaces and nothing more", async () => {
+  const root = await mount();
+  expect(root.querySelector(".item .text")!.textContent).toBe(model.items[0].value);
+});

@@ -48,7 +48,7 @@ def test_widget_fields_map_onto_a_display_item() -> None:
         "page": HOME_PAGE,
         "boxtype": 0,
         "fontsize": 3,
-        "align": 2,
+        "align": 0,
         "width": 50,
         "label": "Kitchen",
         "unit": "°C",

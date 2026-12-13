@@ -19,7 +19,7 @@ EVENING = datetime(2026, 12, 12, 19, 5, 42, tzinfo=UTC)  # a Saturday
 
 def _clock(fontsize: int = 3, **options) -> DeviceSettings:
     widget = Widget(
-        id="clock", source="clock", x=0, y=0, width=100, fontsize=fontsize, align="center", options=options
+        id="clock", source="clock", x=0, y=0, width=100, fontsize=fontsize, align="left", options=options
     )
     return DeviceSettings(general=default_settings().general, home=HomeSettings(widgets=(widget,)))
 
