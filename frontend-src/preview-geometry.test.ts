@@ -53,7 +53,7 @@ describe("items", () => {
       left: "10%",
       top: "50%",
       width: "40%",
-      "font-size": "12.5cqw",
+      "font-size": "21.25cqw",
     });
   });
 
