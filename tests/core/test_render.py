@@ -228,3 +228,28 @@ def test_values_are_transliterated_for_the_font() -> None:
 def test_a_template_with_surrounding_whitespace_finds_its_result() -> None:
     inputs = Inputs(templates={TEMPLATE: "3 / 4"})
     assert _value(_source("template", template=f"  {TEMPLATE}\n"), inputs) == "3 / 4"
+
+
+def test_weather_forecast_summary_for_the_next_12_hours() -> None:
+    from custom_components.buttonplus.core.inputs import Forecast
+
+    start = NOW.replace(minute=0, second=0)
+    hours = tuple(
+        {"datetime": (start + timedelta(hours=h)).isoformat(), "temperature": 10 + h % 3, "wind_speed": 15}
+        for h in range(-1, 24)
+    )
+    inputs = Inputs(
+        states={"weather.home": EntityState("cloudy", {"wind_speed_unit": "km/h"})},
+        forecasts={"weather.home": Forecast("hourly", hours)},
+    )
+    widget = _widget("0", "weather", entity="weather.home", show="forecast")
+    result = render(_with_widgets(widget), LAYOUT, TOPICS, NOW, inputs)
+    assert result.desired[TOPICS.item_value_set("0")] == "12° 15km/h"
+    assert result.next_wakeup == start + timedelta(hours=1)  # the current hour leaves the window
+
+
+def test_a_forecast_without_data_shows_the_placeholder_and_no_wakeup() -> None:
+    widget = _widget("0", "weather", entity="weather.home", show="forecast")
+    result = render(_with_widgets(widget), LAYOUT, TOPICS, NOW)
+    assert result.desired[TOPICS.item_value_set("0")] == PLACEHOLDER
+    assert result.next_wakeup is None

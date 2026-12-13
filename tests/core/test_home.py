@@ -123,3 +123,25 @@ def test_template_widgets_require_their_template() -> None:
 def test_a_template_must_be_text() -> None:
     with pytest.raises(SettingsError, match="template"):
         Widget.from_dict({**_widget("t", source="template").to_dict(), "options": {"template": 1}})
+
+
+def test_a_forecast_widget_requires_the_forecast() -> None:
+    from custom_components.buttonplus.core.compiler import requirements
+
+    settings = _home(
+        _widget("f", source="weather", options={"entity": "weather.home", "show": "forecast"}),
+        _widget("c", source="weather", y=20, options={"entity": "weather.other"}),
+    )
+    assert requirements(settings).forecasts == {"weather.home"}
+
+
+def test_weather_show_must_be_a_known_choice() -> None:
+    with pytest.raises(SettingsError):
+        Widget.from_dict({**_widget("w", source="weather").to_dict(), "options": {"show": "rain"}})
+
+
+@pytest.mark.parametrize(("fontsize", "problems"), [(4, []), (5, ["forecast_undrawable"])])
+def test_a_forecast_needs_a_font_with_letters(fontsize: int, problems: list[str]) -> None:
+    widget = _widget("f", source="weather", options={"entity": "weather.home", "show": "forecast"})
+    widget = Widget.from_dict(widget.to_dict() | {"fontsize": fontsize})
+    assert [p.code for p in validate(_home(widget), LAYOUT) if p.code.startswith("forecast")] == problems

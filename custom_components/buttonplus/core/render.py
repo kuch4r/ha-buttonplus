@@ -12,7 +12,7 @@ from datetime import UTC, datetime, timedelta
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Any
 
-from . import notifications
+from . import forecast, notifications
 from .clock import clock_format, template_source
 from .compiler import buttons, shown_indicators, slot_map
 from .compositor import compose, led_payloads, led_slots
@@ -75,9 +75,15 @@ def render(
         if widget.source == "clock":
             text = now.strftime(clock_format(widget))
             volatile.add(topic)
-            next_wakeup = _next_minute(now)
+            next_wakeup = min(filter(None, (next_wakeup, _next_minute(now))))
         elif widget.source == "entity":
             text = entity_value(widget, inputs)
+        elif widget.source == "weather" and widget.options.get("show") == "forecast":
+            entity = widget.options.get("entity", "")
+            state = inputs.state(entity)
+            text = forecast.summary(inputs.forecast(entity), state.attributes if state else {}, now)
+            change = forecast.next_change(inputs.forecast(entity), now)
+            next_wakeup = min(filter(None, (next_wakeup, change)), default=None)
         elif widget.source == "weather":
             text = weather_value(widget, inputs)
         elif widget.source == "notification":
