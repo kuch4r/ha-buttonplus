@@ -16,7 +16,7 @@ from ..settings import HomeSettings, Indicator, Widget
 # %c, %X, %T, %r include seconds; %s is seconds since the epoch.
 _DIRECTIVE = re.compile(r"%(?:%|[-_0^#]*\d*[EO]?([A-Za-z]))")  # flags, width, E/O modifier
 _SUB_MINUTE = frozenset("SfcXTrs")
-FORECAST_SAMPLE = "-12° 70% 2.5mm 15km/h m/s mph in"
+FORECAST_SAMPLE = "-12° 70% 2.5mm ↑15 in"
 # Every weekday, morning and evening, so names and AM/PM are all checked against the font;
 # with a zone, as rendered, so %Z and %z produce text too.
 _SAMPLES = tuple(

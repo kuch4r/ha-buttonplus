@@ -244,7 +244,7 @@ def test_weather_forecast_summary_for_the_next_12_hours() -> None:
     )
     widget = _widget("0", "weather", entity="weather.home", show="forecast")
     result = render(_with_widgets(widget), LAYOUT, TOPICS, NOW, inputs)
-    assert result.desired[TOPICS.item_value_set("0")] == "12° 15km/h"
+    assert result.desired[TOPICS.item_value_set("0")] == "12° ↑15"
     assert result.next_wakeup == start + timedelta(hours=1)  # the current hour leaves the window
 
 

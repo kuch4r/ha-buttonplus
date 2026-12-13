@@ -30,17 +30,17 @@ def test_max_temperature_highest_rain_chance_and_wind_in_the_window() -> None:
         _hour(h, temperature=5 + h, precipitation_probability=8 * h, wind_speed=20 - h) for h in range(-3, 20)
     ]
     forecast = Forecast("hourly", tuple(entries))
-    assert summary(forecast, UNITS, NOW) == "17° 96% 20km/h"
+    assert summary(forecast, UNITS, NOW) == "17° 96% ↑20"
 
 
 def test_without_a_probability_rain_is_the_total_amount() -> None:
     forecast = _hourly(range(13), temperature=7.4, precipitation=0.25, wind_speed=12.5)
-    assert summary(forecast, UNITS, NOW) == "7° 3.3mm 13km/h"
+    assert summary(forecast, UNITS, NOW) == "7° 3.3mm ↑13"
 
 
 def test_missing_values_are_left_out() -> None:
     assert summary(_hourly(range(13), temperature=-0.5), UNITS, NOW) == "-1°"
-    assert summary(_hourly(range(13), wind_speed=3), {}, NOW) == "3"
+    assert summary(_hourly(range(13), wind_speed=3), {}, NOW) == "↑3"
 
 
 @pytest.mark.parametrize(

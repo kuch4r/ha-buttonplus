@@ -24,8 +24,9 @@ def window(forecast: Forecast, now: datetime) -> list[Mapping[str, Any]]:
 
 
 def summary(forecast: Forecast | None, units: Mapping[str, Any], now: datetime) -> str:
-    """E.g. "12° 70% 15km/h"; a value no entry has is left out. Rain is the highest
-    probability, or the total amount when the provider gives no probability."""
+    """E.g. "12° 70% ↑15"; a value no entry has is left out. Rain is the highest
+    probability, or the total amount when the provider gives no probability. Wind is
+    "↑" and the speed in the entity's unit, which takes too much room to show."""
     entries = window(forecast, now) if forecast else []
     parts: list[str] = []
     if (high := _max(entries, "temperature")) is not None:
@@ -35,7 +36,7 @@ def summary(forecast: Forecast | None, units: Mapping[str, Any], now: datetime) 
     elif amounts := _values(entries, "precipitation"):
         parts.append(f"{_round(sum(amounts), 1)}{units.get('precipitation_unit') or ''}")
     if (wind := _max(entries, "wind_speed")) is not None:
-        parts.append(f"{_round(wind, 0)}{units.get('wind_speed_unit') or ''}")
+        parts.append(f"↑{_round(wind, 0)}")
     return " ".join(parts) or PLACEHOLDER
 
 
