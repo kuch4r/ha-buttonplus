@@ -9,7 +9,7 @@ from custom_components.buttonplus.core.layout import parse_layout
 from custom_components.buttonplus.core.render import render
 from custom_components.buttonplus.core.settings import DeviceSettings, HomeSettings, Widget, default_settings
 from custom_components.buttonplus.core.topics import Topics
-from tests.common import load_device_config
+from tests.common import load_device_config, without_leds
 
 LAYOUT = parse_layout(load_device_config("reference_3.1.9-V2")["info"])
 TOPICS = Topics("btn_kitchen")
@@ -37,7 +37,7 @@ def _clock(fontsize: int = 3, **options) -> DeviceSettings:
 )
 def test_formats(fmt: str | None, shown: str) -> None:
     settings = _clock() if fmt is None else _clock(format=fmt)
-    assert render(settings, LAYOUT, TOPICS, EVENING).desired == {VALUE: shown}
+    assert without_leds(render(settings, LAYOUT, TOPICS, EVENING).desired) == {VALUE: shown}
 
 
 @pytest.mark.parametrize("fmt", ["%H:%M:%S", "%T", "%X", "%c", "%r", "%s", "%-S", "%02S", "%OS", "%_3S"])
@@ -67,4 +67,4 @@ def test_default_settings_are_valid() -> None:
 def test_characters_with_a_plain_form_are_sent_transliterated() -> None:
     settings = _clock(fontsize=5, format="%H\u2013%M")  # en dash
     assert validate(settings, LAYOUT) == []
-    assert render(settings, LAYOUT, TOPICS, EVENING).desired == {VALUE: "19-05"}
+    assert without_leds(render(settings, LAYOUT, TOPICS, EVENING).desired) == {VALUE: "19-05"}

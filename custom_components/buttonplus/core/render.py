@@ -109,14 +109,11 @@ def _button_output(
     settings: DeviceSettings, layout: Layout, topics: Topics, inputs: Inputs, notices: Mapping[str, Notice]
 ) -> dict[str, str]:
     """LEDs and indicator labels. Labels are always sent, so a cleared retained label never
-    blanks the one compiled into the device config. Without notification rules, only
-    indicator LEDs are driven; with them, every LED, so a cleared rule turns its LEDs off."""
+    blanks the one compiled into the device config. Every LED of every compiled button is
+    driven, unlit ones off, so no LED keeps a colour from an old retained message."""
     shown = shown_indicators(settings, layout)
     rules = settings.general.notifications
     slots = led_slots(buttons(settings, layout))
-    if not rules:
-        positions = {(i.button, HOME_PAGE) for i in shown}
-        slots = {key: button for key, button in slots.items() if key in positions}
     layers = led_layers(shown, inputs) + notifications.led_layers(
         notifications.shown_rule(rules, inputs, notices), layout
     )

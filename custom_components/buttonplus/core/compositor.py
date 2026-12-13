@@ -59,6 +59,9 @@ def compose(layers: Iterable[LedLayer], slots: Mapping[tuple[int, int], str]) ->
 
 
 def led_payloads(composed: Mapping[tuple[str, str], int], topics: Topics) -> dict[str, str]:
-    return {
-        topics.led_rgb_set(button, side): color_payload(color) for (button, side), color in composed.items()
-    }
+    """The colour and on/off of every LED: the device keeps an LED that is off dark whatever its colour."""
+    payloads: dict[str, str] = {}
+    for (button, side), color in composed.items():
+        payloads[topics.led_rgb_set(button, side)] = color_payload(color)
+        payloads[topics.led_on_set(button, side)] = "0" if color == OFF else "1"
+    return payloads

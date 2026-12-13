@@ -64,6 +64,12 @@ class Topics:
             raise ValueError(f"LED side must be one of {LED_SIDES}, got {side!r}")
         return f"{self.base}/button/{button}/led/{side}/rgb/set"
 
+    def led_on_set(self, button: str, side: str) -> str:
+        """`1` or `0`; a colour alone leaves an LED that is off dark."""
+        if side not in LED_SIDES:
+            raise ValueError(f"LED side must be one of {LED_SIDES}, got {side!r}")
+        return f"{self.base}/button/{button}/led/{side}/on/set"
+
     def item_value_set(self, item: str) -> str:
         return f"{self.base}/displayitem/{item}/value/set"
 

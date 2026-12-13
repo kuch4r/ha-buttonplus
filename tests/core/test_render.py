@@ -11,7 +11,7 @@ from custom_components.buttonplus.core.layout import parse_layout
 from custom_components.buttonplus.core.render import PLACEHOLDER, render
 from custom_components.buttonplus.core.settings import DeviceSettings, default_settings
 from custom_components.buttonplus.core.topics import Topics
-from tests.common import centred_clock, load_device_config
+from tests.common import centred_clock, load_device_config, without_leds
 
 LAYOUT = parse_layout(load_device_config("reference_3.1.9-V2")["info"])
 TOPICS = Topics("btn_kitchen")
@@ -39,7 +39,7 @@ def _widget(widget_id: str, source: str, **options) -> dict:
 
 def test_default_clock_shows_hours_and_minutes() -> None:
     result = render(default_settings(), LAYOUT, TOPICS, NOW)
-    assert result.desired == {TOPICS.item_value_set("0"): centred_clock("07:05")}
+    assert without_leds(result.desired) == {TOPICS.item_value_set("0"): centred_clock("07:05")}
 
 
 def test_clock_is_volatile() -> None:
@@ -57,12 +57,14 @@ def test_the_clock_changes_once_per_minute() -> None:
     same_minute = render(default_settings(), LAYOUT, TOPICS, NOW + timedelta(seconds=10))
     next_minute = render(default_settings(), LAYOUT, TOPICS, first.next_wakeup)
     assert same_minute.desired == first.desired
-    assert next_minute.desired == {TOPICS.item_value_set("0"): centred_clock("07:06")}
+    assert without_leds(next_minute.desired) == {TOPICS.item_value_set("0"): centred_clock("07:06")}
 
 
 def test_clock_format_option() -> None:
     settings = _with_widgets(_widget("date", "clock", format="%d.%m"))
-    assert render(settings, LAYOUT, TOPICS, NOW).desired == {TOPICS.item_value_set("0"): "12.12"}
+    assert without_leds(render(settings, LAYOUT, TOPICS, NOW).desired) == {
+        TOPICS.item_value_set("0"): "12.12"
+    }
 
 
 def test_clock_uses_its_display_item_slot() -> None:
@@ -78,7 +80,7 @@ def test_without_a_clock_there_is_no_wakeup() -> None:
 def test_no_display_no_output() -> None:
     no_display = parse_layout({"connectors": [{"connector": 1, "type": 1}]})
     result = render(default_settings(), no_display, TOPICS, NOW)
-    assert result.desired == {}
+    assert without_leds(result.desired) == {}
     assert result.next_wakeup is None
 
 
@@ -95,7 +97,7 @@ def test_next_render_is_in_the_future_during_the_repeated_hour() -> None:
     second_0130 = datetime(2026, 10, 25, 1, 30, 30, tzinfo=DUBLIN, fold=1)
     result = render(default_settings(), LAYOUT, TOPICS, second_0130)
     assert result.next_wakeup == datetime(2026, 10, 25, 1, 31, tzinfo=UTC)
-    assert result.desired == {TOPICS.item_value_set("0"): centred_clock("01:30")}
+    assert without_leds(result.desired) == {TOPICS.item_value_set("0"): centred_clock("01:30")}
 
 
 VALUE = TOPICS.item_value_set("0")
@@ -211,7 +213,7 @@ def test_an_empty_template_result_stays_empty() -> None:
 def test_a_failing_template_shows_the_placeholder_and_the_rest_renders() -> None:
     settings = _with_widgets(_widget("t", "template", template=TEMPLATE), {**_widget("c", "clock"), "y": 50})
     inputs = Inputs(template_errors={TEMPLATE: "boom"})
-    assert render(settings, LAYOUT, TOPICS, NOW, inputs).desired == {
+    assert without_leds(render(settings, LAYOUT, TOPICS, NOW, inputs).desired) == {
         TOPICS.item_value_set("0"): PLACEHOLDER,
         TOPICS.item_value_set("1"): "07:05",
     }
