@@ -16,8 +16,7 @@ import {
 } from "./indicators";
 import type { Condition, ConditionKind, Indicator, PressAction, Settings, HomeAssistant } from "./types";
 
-/** Entity ids and attribute names; label text stays as typed. */
-/** Entities `homeassistant.toggle` can switch. */
+/** Domains with a `toggle` service, which `homeassistant.toggle` calls; locks have none. */
 const TOGGLEABLE = [
   "automation",
   "climate",
@@ -27,8 +26,9 @@ const TOGGLEABLE = [
   "humidifier",
   "input_boolean",
   "light",
-  "lock",
   "media_player",
+  "remote",
+  "script",
   "siren",
   "switch",
   "valve",
