@@ -129,6 +129,17 @@ it("renames a rule and keeps it selected", async () => {
   expect(root.querySelector(".inspector legend")!.textContent).toBe("Rule air");
 });
 
+it("refuses a name another rule has", async () => {
+  const { root, click, change, field, emitted } = await mount();
+  await click('button.rule[data-id="co2"]');
+  await change("id", "updates");
+  expect(emitted).toEqual([]);
+  expect(field("id")!.value).toBe("co2");
+  expect(root.querySelector(".clash")!.textContent).toMatch(/already called updates/);
+  await change("id", "air");
+  expect(root.querySelector(".clash")).toBeNull();
+});
+
 it("removes a rule", async () => {
   const { root, click, rules } = await mount();
   await click('button.rule[data-id="updates"]');

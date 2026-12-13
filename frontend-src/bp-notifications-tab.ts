@@ -34,6 +34,7 @@ export class BpNotificationsTab extends LitElement {
     entities: { attribute: false },
     disabled: { type: Boolean },
     _selected: { state: true },
+    _clash: { state: true },
   };
 
   declare settings?: Settings;
@@ -41,6 +42,7 @@ export class BpNotificationsTab extends LitElement {
   declare entities: string[];
   declare disabled: boolean;
   declare _selected?: string;
+  declare _clash?: string;
 
   constructor() {
     super();
@@ -66,7 +68,14 @@ export class BpNotificationsTab extends LitElement {
     this._emit(addRule(this.settings!));
   }
 
-  private _rename(r: NotificationRule, id: string): void {
+  /** Names identify rules, so a name another rule has is refused and the field shows the old one again. */
+  private _rename(r: NotificationRule, id: string, input: HTMLInputElement): void {
+    if (id !== r.id && ruleById(this.settings!, id)) {
+      this._clash = id;
+      input.value = r.id;
+      return;
+    }
+    this._clash = undefined;
     this._selected = id;
     this._patch(r, { id });
   }
@@ -93,7 +102,18 @@ export class BpNotificationsTab extends LitElement {
   private _inspector(r: NotificationRule) {
     return html`<fieldset class="inspector">
       <legend>Rule ${r.id}</legend>
-      ${textField("id", "Name", r.id, (v) => this._rename(r, v), { trim: true, disabled: this.disabled })}
+      <label
+        >Name
+        <input
+          name="id"
+          .value=${r.id}
+          ?disabled=${this.disabled}
+          @change=${(e: Event) => {
+            const input = e.target as HTMLInputElement;
+            this._rename(r, input.value.trim(), input);
+          }}
+      /></label>
+      ${this._clash ? html`<p class="note clash">Another rule is already called ${this._clash}.</p>` : nothing}
       <label
         >Lights when
         <select
@@ -166,7 +186,10 @@ export class BpNotificationsTab extends LitElement {
                   class="rule"
                   data-id=${r.id}
                   aria-pressed=${r === selected ? "true" : "false"}
-                  @click=${() => (this._selected = r.id)}
+                  @click=${() => {
+                    this._selected = r.id;
+                    this._clash = undefined;
+                  }}
                 >
                   ${r.id} · ${triggerSummary(r)}
                 </button>
