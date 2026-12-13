@@ -2,7 +2,8 @@
   "domain": "buttonplus",
   "name": "Button+",
   "after_dependencies": [
-    "frontend"
+    "frontend",
+    "weather"
   ],
   "codeowners": [
     "@kuch4r"

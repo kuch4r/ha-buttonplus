@@ -1,6 +1,6 @@
 """What a device needs from HA to render. No HA imports.
 
-Forecasts and time granularity join in later steps.
+Time granularity joins in a later step.
 """
 
 from __future__ import annotations
@@ -14,6 +14,7 @@ class Requirements:
     domains: frozenset[str] = frozenset()  # every entity of the domain, including ones added later
     templates: frozenset[str] = frozenset()  # template sources; HA renders them, the core sees results
     notifications: bool = False  # HA persistent notifications
+    forecasts: frozenset[str] = frozenset()  # weather entities whose forecast is followed
 
     def __or__(self, other: Requirements) -> Requirements:
         return Requirements(
@@ -21,7 +22,8 @@ class Requirements:
             self.domains | other.domains,
             self.templates | other.templates,
             self.notifications or other.notifications,
+            self.forecasts | other.forecasts,
         )
 
     def __bool__(self) -> bool:
-        return bool(self.entities or self.domains or self.templates or self.notifications)
+        return bool(self.entities or self.domains or self.templates or self.notifications or self.forecasts)

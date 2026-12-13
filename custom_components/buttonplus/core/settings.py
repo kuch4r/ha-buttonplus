@@ -15,6 +15,7 @@ from .topics import LED_SIDES
 __all__ = ["Brightness", "SettingsError"]
 
 WIDGET_SOURCES = ("clock", "entity", "weather", "template", "notification")
+WEATHER_SHOWS = ("condition", "forecast")  # forecast: max temperature, rain, wind over the next 12 h
 _ENTITY_ID = re.compile(r"(?!.+__)(?!_)[\da-z_]+(?<!_)\.(?!_)[\da-z_]+(?<!_)")
 _HEX_COLOR = re.compile(r"#[0-9A-Fa-f]{6}")
 RULE_ONLY = ("update", "notification")  # any update entity has an update; any persistent notification
@@ -60,6 +61,8 @@ class Widget:
                 raise SettingsError(f"Widget {key} must be text, got {widget.options[key]!r}")
         if widget.options.get("round") is not None:
             _int(widget.options["round"], 0, sys.maxsize)
+        if "show" in widget.options:
+            _choice(widget.options["show"], WEATHER_SHOWS)
         return widget
 
     def to_dict(self) -> dict[str, Any]:

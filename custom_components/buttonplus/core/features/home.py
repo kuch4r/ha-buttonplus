@@ -16,6 +16,7 @@ from ..settings import HomeSettings, Indicator, Widget
 # %c, %X, %T, %r include seconds; %s is seconds since the epoch.
 _DIRECTIVE = re.compile(r"%(?:%|[-_0^#]*\d*[EO]?([A-Za-z]))")  # flags, width, E/O modifier
 _SUB_MINUTE = frozenset("SfcXTrs")
+FORECAST_SAMPLE = "-12° 70% 2.5mm 15km/h m/s mph in"
 # Every weekday, morning and evening, so names and AM/PM are all checked against the font;
 # with a zone, as rendered, so %Z and %z produce text too.
 _SAMPLES = tuple(
@@ -29,7 +30,8 @@ class Home:
     def validate(self, config: HomeSettings, layout: Layout) -> list[Problem]:
         clocks = [w for w in config.widgets if w.source == "clock"]
         return (
-            [Problem("clock_seconds", w.id) for w in clocks if _shows_seconds(w)]
+            [Problem("forecast_undrawable", w.id) for w in config.widgets if _forecast_undrawable(w)]
+            + [Problem("clock_seconds", w.id) for w in clocks if _shows_seconds(w)]
             + [Problem("clock_undrawable", w.id) for w in clocks if _clock_undrawable(w)]
             + [
                 Problem("indicator_button_missing", indicator_ref(i))
@@ -51,6 +53,9 @@ class Home:
     def requirements(self, config: HomeSettings) -> Requirements:
         return indicators.requirements(config.indicators) | Requirements(
             entities=frozenset(w.options["entity"] for w in config.widgets if w.options.get("entity")),
+            forecasts=frozenset(
+                w.options["entity"] for w in config.widgets if _forecast(w) and w.options.get("entity")
+            ),
             templates=frozenset(
                 source for w in config.widgets if w.source == "template" and (source := template_source(w))
             ),
@@ -73,6 +78,15 @@ class Home:
                 for w in config.widgets
             )
         )
+
+
+def _forecast(widget: Widget) -> bool:
+    return widget.source == "weather" and widget.options.get("show") == "forecast"
+
+
+def _forecast_undrawable(widget: Widget) -> bool:
+    """The summary needs °, % and unit letters; the large fonts lack % and most letters."""
+    return _forecast(widget) and bool(drawable(FORECAST_SAMPLE, charset(widget.fontsize))[1])
 
 
 def _shows_seconds(widget: Widget) -> bool:
