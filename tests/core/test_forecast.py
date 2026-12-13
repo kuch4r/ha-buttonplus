@@ -30,16 +30,21 @@ def test_max_temperature_highest_rain_chance_and_wind_in_the_window() -> None:
         _hour(h, temperature=5 + h, precipitation_probability=8 * h, wind_speed=20 - h) for h in range(-3, 20)
     ]
     forecast = Forecast("hourly", tuple(entries))
-    assert summary(forecast, UNITS, NOW) == "17° 96% 20km/h"
+    assert summary(forecast, UNITS, NOW) == "17C 96% 20km/h"
 
 
 def test_without_a_probability_rain_is_the_total_amount() -> None:
     forecast = _hourly(range(13), temperature=7.4, precipitation=0.25, wind_speed=12.5)
-    assert summary(forecast, UNITS, NOW) == "7° 3.3mm 13km/h"
+    assert summary(forecast, UNITS, NOW) == "7C 3.3mm 13km/h"
+
+
+def test_temperature_unit_letter_without_the_degree_sign() -> None:
+    forecast = _hourly(range(13), temperature=60.2)
+    assert summary(forecast, {"temperature_unit": "°F"}, NOW) == "60F"
 
 
 def test_missing_values_are_left_out() -> None:
-    assert summary(_hourly(range(13), temperature=-0.5), UNITS, NOW) == "-1°"
+    assert summary(_hourly(range(13), temperature=-0.5), UNITS, NOW) == "-1C"
     assert summary(_hourly(range(13), wind_speed=3), {}, NOW) == "3"
 
 
@@ -71,7 +76,7 @@ def test_daily_uses_today_and_tomorrow_once_the_window_reaches_it() -> None:
 
 def test_entries_without_a_readable_time_are_skipped() -> None:
     forecast = Forecast("hourly", ({"datetime": "soon", "temperature": 30}, _hour(0, temperature=5)))
-    assert summary(forecast, UNITS, NOW) == "5°"
+    assert summary(forecast, UNITS, NOW) == "5C"
 
 
 def test_next_change_is_when_an_entry_enters_or_leaves_the_window() -> None:

@@ -51,7 +51,7 @@ def test_widget_fields_map_onto_a_display_item() -> None:
         "align": 2,
         "width": 50,
         "label": "Kitchen",
-        "unit": "°C",
+        "unit": "C",
         "round": 1,
         "topics": [],
     }

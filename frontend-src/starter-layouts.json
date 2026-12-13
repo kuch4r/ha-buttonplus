@@ -4,7 +4,7 @@
     "name": "Big clock + 4 values",
     "widgets": [
       { "id": "clock", "source": "clock", "x": 0, "y": 0, "width": 100, "fontsize": 5, "align": "center", "options": {} },
-      { "id": "temp", "source": "entity", "x": 0, "y": 60, "width": 25, "fontsize": 3, "align": "center", "options": { "label": "Temp", "unit": "°C", "round": 1 } },
+      { "id": "temp", "source": "entity", "x": 0, "y": 60, "width": 25, "fontsize": 3, "align": "center", "options": { "label": "Temp", "unit": "C", "round": 1 } },
       { "id": "hum", "source": "entity", "x": 25, "y": 60, "width": 25, "fontsize": 3, "align": "center", "options": { "label": "Humidity", "unit": "%", "round": 0 } },
       { "id": "co2", "source": "entity", "x": 50, "y": 60, "width": 25, "fontsize": 3, "align": "center", "options": { "label": "CO2", "unit": "ppm", "round": 0 } },
       { "id": "pm25", "source": "entity", "x": 75, "y": 60, "width": 25, "fontsize": 3, "align": "center", "options": { "label": "PM2.5", "unit": "µg/m³", "round": 0 } }
@@ -16,8 +16,8 @@
     "widgets": [
       { "id": "clock", "source": "clock", "x": 0, "y": 0, "width": 100, "fontsize": 4, "align": "center", "options": {} },
       { "id": "weather", "source": "weather", "x": 0, "y": 40, "width": 100, "fontsize": 2, "align": "center", "options": { "show": "forecast" } },
-      { "id": "inside", "source": "entity", "x": 0, "y": 60, "width": 50, "fontsize": 3, "align": "center", "options": { "label": "Inside", "unit": "°C", "round": 1 } },
-      { "id": "outside", "source": "entity", "x": 50, "y": 60, "width": 50, "fontsize": 3, "align": "center", "options": { "label": "Outside", "unit": "°C", "round": 1 } }
+      { "id": "inside", "source": "entity", "x": 0, "y": 60, "width": 50, "fontsize": 3, "align": "center", "options": { "label": "Inside", "unit": "C", "round": 1 } },
+      { "id": "outside", "source": "entity", "x": 50, "y": 60, "width": 50, "fontsize": 3, "align": "center", "options": { "label": "Outside", "unit": "C", "round": 1 } }
     ]
   },
   {

@@ -127,7 +127,7 @@ def problems_for(the_pages: list[Page], layout: Layout) -> list[Problem]:
 
 
 def _undrawable(item: ItemPlan) -> bool:
-    """Assumed: labels use the small font, units the item's font size (°C/°F/AM/PM are in the large set)."""
+    """Assumed: labels use the small font, units the item's font size (C/F/AM/PM are in the large set)."""
     return bool(drawable(item.label)[1] or drawable(item.unit, charset(item.fontsize))[1])
 
 

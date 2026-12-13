@@ -23,7 +23,7 @@
     "align": 1,
     "width": 25,
     "label": "Temp",
-    "unit": "°C",
+    "unit": "C",
     "round": 1,
     "topics": []
   },

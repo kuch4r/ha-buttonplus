@@ -15,7 +15,8 @@ LAYOUT = parse_layout(load_device_config("reference_3.1.9-V2")["info"])
     ("text", "expected"),
     [
         ("Kitchen 21.5 %", "Kitchen 21.5 %"),
-        ("Temperatur °C, Größe", "Temperatur °C, Größe"),
+        ("Temperatur °C, Größe", "Temperatur C, Größe"),
+        ("21.5 °F", "21.5 F"),
         ("Łódź, żółw, Kraków", "Lodz, zolw, Krakow"),
         ("Señor – “quoted”…", 'Senor - "quoted"...'),
         ("m²", "m2"),
@@ -27,13 +28,19 @@ def test_small_font_text_is_kept_or_transliterated(text: str, expected: str) -> 
     assert drawable(text) == (expected, "")
 
 
+def test_the_degree_sign_is_left_out_without_a_warning() -> None:
+    """The device draws no degree sign, at any font size (seen on the real device)."""
+    assert "°" not in SMALL and "°" not in LARGE
+    assert drawable("°") == ("", "")
+
+
 def test_characters_without_a_transliteration_are_dropped_and_reported() -> None:
     assert drawable("🔥 Hot ☀") == (" Hot ", "🔥☀")
 
 
 def test_large_fonts_draw_far_fewer_characters() -> None:
     assert charset(LARGE_FONT_FROM - 1) is SMALL and charset(LARGE_FONT_FROM) is LARGE
-    assert drawable("21:05 PM °C", LARGE) == ("21:05 PM °C", "")
+    assert drawable("21:05 PM °C", LARGE) == ("21:05 PM C", "")
     assert drawable("kWh", LARGE) == ("", "kWh")
 
 
@@ -45,7 +52,7 @@ def _settings(**options) -> DeviceSettings:
 def test_compiled_label_and_unit_are_transliterated() -> None:
     settings = _settings(entity="sensor.t", label="Łazienka", unit="°C")
     item = display_items(settings, LAYOUT)[0]
-    assert (item["label"], item["unit"]) == ("Lazienka", "°C")
+    assert (item["label"], item["unit"]) == ("Lazienka", "C")
     assert validate(settings, LAYOUT) == []
 
 

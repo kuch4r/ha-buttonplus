@@ -174,7 +174,7 @@ def test_an_unavailable_entity_keeps_its_attribute() -> None:
 def test_unit_and_label_are_static_on_the_display_item() -> None:
     settings, inputs = _entity(unit="°C", label="Outside")
     item = display_items(settings, LAYOUT)[0]
-    assert (item["label"], item["unit"]) == ("Outside", "°C")
+    assert (item["label"], item["unit"]) == ("Outside", "C")
     assert _value(settings, inputs) == "21.486"
 
 
@@ -244,7 +244,7 @@ def test_weather_forecast_summary_for_the_next_12_hours() -> None:
     )
     widget = _widget("0", "weather", entity="weather.home", show="forecast")
     result = render(_with_widgets(widget), LAYOUT, TOPICS, NOW, inputs)
-    assert result.desired[TOPICS.item_value_set("0")] == "12° 15km/h"
+    assert result.desired[TOPICS.item_value_set("0")] == "12 15km/h"
     assert result.next_wakeup == start + timedelta(hours=1)  # the current hour leaves the window
 
 

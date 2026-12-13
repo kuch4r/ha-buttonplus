@@ -3,6 +3,7 @@
 Source: firmware 1.12.2 release notes ("Added these symbols: ... (for small font sizes),
 APM°FC/ for larger font sizes"). Not measured on 3.x yet; the font size from which the large
 set applies and its base characters are assumptions to settle on the real device.
+The degree sign is listed there but the 3.x device does not draw it, so it is left out ("°C" -> "C").
 """
 
 from __future__ import annotations
@@ -10,8 +11,8 @@ from __future__ import annotations
 import string
 import unicodedata
 
-SMALL = frozenset(string.printable[:-5]) | frozenset("°³€$£øØÅåæÆéèêàâïîôöùûüçäüßÄÖÜë↑↓")
-LARGE = frozenset(string.digits + " :.,-") | frozenset("APM°FC/")
+SMALL = frozenset(string.printable[:-5]) | frozenset("³€$£øØÅåæÆéèêàâïîôöùûüçäüßÄÖÜë↑↓")
+LARGE = frozenset(string.digits + " :.,-") | frozenset("APMFC/")
 LARGE_FONT_FROM = 5
 
 _REPLACE = {
@@ -34,6 +35,7 @@ _REPLACE = {
     "µ": "u",  # HA's PM unit is µg/m³
     "μ": "u",
     "\u00a0": " ",
+    "°": "",
 }
 
 
@@ -51,10 +53,12 @@ def drawable(text: str, glyphs: frozenset[str] = SMALL) -> tuple[str, str]:
             continue
         if unicodedata.combining(char):  # an accent with no composed form: draw the base letter only
             continue
-        plain = _REPLACE.get(char) or "".join(
-            c for c in unicodedata.normalize("NFKD", char) if not unicodedata.combining(c)
-        )
-        if plain and all(c in glyphs for c in plain):
+        if char in _REPLACE:
+            plain = _REPLACE[char]
+        else:
+            decomposed = unicodedata.normalize("NFKD", char)
+            plain = "".join(c for c in decomposed if not unicodedata.combining(c)) or char
+        if all(c in glyphs for c in plain):
             out.append(plain)
         else:
             missing.append(char)

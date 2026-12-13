@@ -31,7 +31,7 @@ def _widget(wid: str, **changes) -> Widget:
 
 def _clock_and_four_values() -> DeviceSettings:
     values = [
-        ("temp", "Temp", "sensor.kitchen_temperature", "°C", 1),
+        ("temp", "Temp", "sensor.kitchen_temperature", "C", 1),
         ("hum", "Humidity", "sensor.kitchen_humidity", "%", 0),
         ("co2", "CO2", "sensor.kitchen_co2", "ppm", 0),
         ("pm25", "PM2.5", "sensor.kitchen_pm25", "µg/m³", 0),
