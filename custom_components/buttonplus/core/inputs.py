@@ -23,11 +23,20 @@ class Notification:
 
 
 @dataclass(frozen=True)
+class Forecast:
+    """A weather entity's forecast, in the entity's units: the finest kind its provider offers."""
+
+    kind: str  # "hourly", "twice_daily" or "daily"
+    entries: tuple[Mapping[str, Any], ...]
+
+
+@dataclass(frozen=True)
 class Inputs:
     states: Mapping[str, EntityState] = field(default_factory=dict)
     templates: Mapping[str, str] = field(default_factory=dict)  # source -> rendered result
     template_errors: Mapping[str, str] = field(default_factory=dict)  # source -> error message
     notifications: Mapping[str, Notification] = field(default_factory=dict)
+    forecasts: Mapping[str, Forecast] = field(default_factory=dict)  # weather entity -> forecast
 
     def state(self, entity_id: str) -> EntityState | None:
         return self.states.get(entity_id)
@@ -35,6 +44,10 @@ class Inputs:
     def template(self, source: str) -> str | None:
         """The rendered result; None while it has none or its last render failed."""
         return self.templates.get(source)
+
+    def forecast(self, entity_id: str) -> Forecast | None:
+        """None while the entity has sent no forecast, or offers none."""
+        return self.forecasts.get(entity_id)
 
     def domain(self, domain: str) -> dict[str, EntityState]:
         prefix = f"{domain}."

@@ -101,3 +101,9 @@ def test_referenced_entities_add_action_targets_and_the_lux_sensor() -> None:
     timed = replace(settings, general=replace(base.general, brightness=replace(lux, mode="time")))
     assert "sensor.lux" not in referenced_entities(timed)
     assert referenced_entities(default_settings()) == frozenset()
+
+
+def test_forecasts_combine_and_count() -> None:
+    a = Requirements(forecasts=frozenset({"weather.a"}))
+    assert a
+    assert (a | Requirements(forecasts=frozenset({"weather.b"}))).forecasts == {"weather.a", "weather.b"}

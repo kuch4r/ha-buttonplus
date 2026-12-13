@@ -110,6 +110,10 @@ Companion to `SPEC.md` and `ARCHITECTURE.md`.
 | 2.14a | Panel: Home widget inspector, starter layouts | Form tests; starter layouts pass backend validation |
 | 2.14b | Panel: button (indicator) inspector | Form tests |
 | 2.15 | Panel: notification rules editor | Form tests |
+| 2.16a | Input collector: forecast subscription (moved from 3.5), finest kind the provider offers: hourly, else twice-daily, else daily | Each provider kind; provider without forecasts; entity that loads later |
+| 2.16b | Weather widget forecast summary: max temperature, rain, wind on one line, next 12 h | Hourly window; twice-daily and daily fallbacks; rain with and without probability |
+| 2.16c | Panel: weather "Show" field, starter layout with the summary | Form tests; starter layout passes backend validation |
+| 2.17 | Panel: HA entity picker with domain filters; attribute picked from the entity's attributes | Form tests |
 | 2.R | Real-device checklist | Preview vs photo of the device; LED behaviour |
 
 ## Milestone 3 - Thermostat and Weather
@@ -120,7 +124,7 @@ Companion to `SPEC.md` and `ARCHITECTURE.md`.
 | 3.2 | Thermostat `plan` + `render` (temps, status, PM2.5, CO2 thresholds) | Golden file; rendered slots |
 | 3.3 | Thermostat presses: +, -, off/on, mode cycle, optimistic pending target | Three fast presses = three steps; pending dropped on confirm; clamped |
 | 3.4 | Thermostat LEDs | Heating, off, window open |
-| 3.5 | Input collector: forecast subscription | Daily and twice-daily providers; provider without forecasts |
+| 3.5 | (Done in 2.16a: forecast subscription) | |
 | 3.6 | Weather `plan` + `render` (today/tomorrow, max, night min, rain) | Rain rule with and without probability |
 | 3.7 | Panel: Thermostat and Weather forms, add/remove/reorder pages, same feature twice | Form tests; two thermostat pages compile to two device pages |
 | 3.R | Real-device checklist | |
