@@ -76,7 +76,10 @@ export function withDraftGeometry(model: PageModel, widgets: readonly HomeWidget
     items: model.items.map((item) => {
       const id = widgetId(item.slot);
       const widget = id === undefined ? undefined : byId.get(id);
-      return widget ? { ...item, x: widget.x, y: widget.y, width: widget.width } : item;
+      if (!widget) return item;
+      // The spaces that centre the value fit the saved width; a resized box drops them until Apply.
+      const value = widget.width === item.width ? item.value : item.value.trimStart();
+      return { ...item, x: widget.x, y: widget.y, width: widget.width, value };
     }),
   };
 }

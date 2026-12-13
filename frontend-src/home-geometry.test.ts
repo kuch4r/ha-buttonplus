@@ -105,4 +105,11 @@ describe("draft geometry in the preview", () => {
     expect(widgetId("home/a")).toBe("a");
     expect(widgetId("other/a")).toBeUndefined();
   });
+
+  it("drops the centring spaces of a resized widget until Apply", () => {
+    const item = { displayitemid: "0", page: 1, x: 0, y: 0, width: 100, fontsize: 5, label: "", unit: "" };
+    const model = { connectors: [], buttons: [], items: [{ ...item, slot: "home/a", value: "    07:05" }] };
+    expect(withDraftGeometry(model, [widget("a", 10, 0, 100, 5)]).items[0].value).toBe("    07:05");
+    expect(withDraftGeometry(model, [widget("a", 0, 0, 50, 5)]).items[0].value).toBe("07:05");
+  });
 });
