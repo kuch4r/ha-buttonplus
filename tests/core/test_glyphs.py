@@ -32,6 +32,8 @@ def test_the_degree_sign_is_left_out_without_a_warning() -> None:
     """The device draws no degree sign, at any font size (seen on the real device)."""
     assert "°" not in SMALL and "°" not in LARGE
     assert drawable("°") == ("", "")
+    assert drawable("21 ℃ 70 ℉") == ("21 C 70 F", "")
+    assert drawable("℃", LARGE) == ("C", "")
 
 
 def test_characters_without_a_transliteration_are_dropped_and_reported() -> None:
