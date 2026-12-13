@@ -80,8 +80,7 @@ def render(
             text = entity_value(widget, inputs)
         elif widget.source == "weather" and widget.options.get("show") == "forecast":
             entity = widget.options.get("entity", "")
-            state = inputs.state(entity)
-            text = forecast.summary(inputs.forecast(entity), state.attributes if state else {}, now)
+            text = forecast.summary(inputs.forecast(entity), now)
             change = forecast.next_change(inputs.forecast(entity), now)
             next_wakeup = min(filter(None, (next_wakeup, change)), default=None)
         elif widget.source == "weather":
