@@ -52,6 +52,17 @@ export class BpPagesTab extends LitElement {
     this.disabled = false;
   }
 
+  protected updated(): void {
+    const active = this.settings && featurePages(this.settings).find((p) => p.id === this.selectedPage);
+    if (active?.type !== "thermostat") return;
+    for (const [role] of THERMOSTAT_ROLES) {
+      const select = this.shadowRoot?.querySelector<HTMLSelectElement>(`select[name="btn_${role}"]`);
+      if (!select) continue;
+      const cur = active.config.buttons[role];
+      select.value = cur === null ? "" : String(cur);
+    }
+  }
+
   private _emit(settings: Settings): void {
     this.dispatchEvent(new CustomEvent("settings-changed", { detail: { settings }, bubbles: true, composed: true }));
   }
@@ -138,7 +149,6 @@ export class BpPagesTab extends LitElement {
                 >${label}
                 <select
                   name=${`btn_${role}`}
-                  .value=${cur === null ? "" : String(cur)}
                   ?disabled=${this.disabled}
                   @change=${(e: Event) => assign(role, (e.target as HTMLSelectElement).value)}
                 >

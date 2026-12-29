@@ -112,6 +112,19 @@ describe("bp-pages-tab", () => {
             buttons: { up: 2, down: null, power: null, mode: null },
           },
         },
+        {
+          id: "thermostat_2",
+          type: "thermostat",
+          config: {
+            entity: "climate.bedroom",
+            step: 0.5,
+            window_sensors: [],
+            vacation_presets: ["away"],
+            pm25_entity: "",
+            co2_entity: "",
+            buttons: { up: 3, down: null, power: null, mode: null },
+          },
+        },
       ],
     };
     const el = await mount(current, "thermostat");
@@ -121,8 +134,15 @@ describe("bp-pages-tab", () => {
     });
     const upSelect = el.shadowRoot!.querySelector<HTMLSelectElement>('select[name="btn_up"]')!;
     expect(upSelect.value).toBe("2");
-    upSelect.value = "";
-    upSelect.dispatchEvent(new Event("change"));
+    el.selectedPage = "thermostat_2";
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelector<HTMLSelectElement>('select[name="btn_up"]')!.value).toBe("3");
+    el.selectedPage = "thermostat";
+    await el.updateComplete;
+    const backSelect = el.shadowRoot!.querySelector<HTMLSelectElement>('select[name="btn_up"]')!;
+    expect(backSelect.value).toBe("2");
+    backSelect.value = "";
+    backSelect.dispatchEvent(new Event("change"));
     await el.updateComplete;
     const page = current.pages![0];
     expect(page.type === "thermostat" && page.config.buttons.up).toBeNull();
