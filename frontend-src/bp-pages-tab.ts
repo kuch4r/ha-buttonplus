@@ -136,6 +136,7 @@ export class BpPagesTab extends LitElement {
                 >${label}
                 <select
                   name=${`btn_${role}`}
+                  .value=${cfg.buttons[role] === null ? "" : String(cfg.buttons[role])}
                   ?disabled=${this.disabled}
                   @change=${(e: Event) => assign(role, (e.target as HTMLSelectElement).value)}
                 >

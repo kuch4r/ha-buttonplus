@@ -62,9 +62,12 @@ describe("bp-pages-tab", () => {
       expect(first.config.buttons.up).toBe(5);
     }
 
-    // Add a second Thermostat and a Weather page
+    // Add a second Thermostat and verify its button selector resets instead of keeping page 1's value
     addButtons[0].click();
     await el.updateComplete;
+    expect(el.shadowRoot!.querySelector<HTMLSelectElement>('select[name="btn_up"]')!.value).toBe("");
+
+    // Add a Weather page
     addButtons[1].click();
     await el.updateComplete;
     expect(current.pages?.map((p) => p.id)).toEqual(["thermostat", "thermostat_2", "weather"]);
