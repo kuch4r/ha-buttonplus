@@ -206,3 +206,18 @@ def test_thermostat_render_values_and_placeholders() -> None:
     assert empty_desired[TOPICS.item_value_set(slots["t1/status"])].strip() == PLACEHOLDER
     assert empty_desired[TOPICS.item_value_set(slots["t1/pm25"])] == PLACEHOLDER
     assert empty_desired[TOPICS.item_value_set(slots["t1/co2"])] == PLACEHOLDER
+
+
+def test_thermostat_renders_range_mode_setpoints() -> None:
+    settings = _with_thermostats(_thermostat_page("t1", entity="climate.kitchen"))
+    slots = slot_map(settings, LAYOUT)
+    inputs = Inputs(
+        states={
+            "climate.kitchen": EntityState(
+                "heat_cool",
+                {"current_temperature": 21.0, "target_temp_low": 19.5, "target_temp_high": 23.0},
+            )
+        }
+    )
+    desired = render(settings, LAYOUT, TOPICS, NOW, inputs).desired
+    assert desired[TOPICS.item_value_set(slots["t1/target"])] == "19.5-23.0"

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Collection
+from collections.abc import Collection, Mapping
 from decimal import ROUND_HALF_UP, Decimal
 from enum import StrEnum
 from typing import Any
@@ -180,7 +180,7 @@ class Thermostat:
         )
         values: dict[str, str] = {
             "current": _format_number(live.attributes.get("current_temperature") if live else None, 1),
-            "target": _format_number(live.attributes.get("temperature") if live else None, 1),
+            "target": _format_target(live.attributes if live else None),
             "status": STATUS_LABELS[status] if status is not None else PLACEHOLDER,
         }
         if config.pm25_entity:
@@ -188,6 +188,19 @@ class Thermostat:
         if config.co2_entity:
             values["co2"] = _sensor_number(config.co2_entity, inputs, 0)
         return values
+
+
+def _format_target(attributes: Mapping[str, Any] | None) -> str:
+    if attributes is None:
+        return PLACEHOLDER
+    single = _format_number(attributes.get("temperature"), 1)
+    if single != PLACEHOLDER:
+        return single
+    low = _format_number(attributes.get("target_temp_low"), 1)
+    high = _format_number(attributes.get("target_temp_high"), 1)
+    if low != PLACEHOLDER and high != PLACEHOLDER:
+        return f"{low}-{high}"
+    return low if low != PLACEHOLDER else high
 
 
 def _sensor_number(entity_id: str, inputs: Inputs, places: int) -> str:
