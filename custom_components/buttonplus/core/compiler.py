@@ -187,10 +187,15 @@ def buttons(settings: DeviceSettings, layout: Layout) -> list[dict[str, Any]]:
     ]
     for page in pages(settings):
         if isinstance(page.config, ThermostatSettings):
-            compiled += [
-                _button(button_id(pos, page.number), page.number, label=THERMOSTAT_BUTTON_LABELS[role])
+            assigned = {
+                pos: THERMOSTAT_BUTTON_LABELS[role]
                 for role, pos in page.config.buttons.assigned()
                 if pos in layout.buttons and pos not in used_by_nav
+            }
+            compiled += [
+                _button(button_id(pos, page.number), page.number, label=assigned.get(pos, ""))
+                for pos in layout.buttons
+                if pos not in used_by_nav
             ]
     if settings.general.notifications:
         order = page_order(settings)

@@ -85,7 +85,10 @@ def test_off_lights_power_button_red() -> None:
 
 
 def test_window_open_lights_wall_leds_blue() -> None:
-    page = _thermostat_page(window_sensors=("binary_sensor.window",))
+    page = _thermostat_page(
+        window_sensors=("binary_sensor.window",),
+        buttons=ThermostatButtons(up=5, down=6),
+    )
     inputs = Inputs(
         states={
             "climate.kitchen": EntityState("heat", {"hvac_action": "heating"}),
@@ -93,6 +96,7 @@ def test_window_open_lights_wall_leds_blue() -> None:
         }
     )
     desired = render(_settings(page), LAYOUT, TOPICS, NOW, inputs).desired
+    # Both assigned (5, 6) and unassigned (7, 8) non-nav buttons get the blue wall light.
     for pos in (5, 6, 7, 8):
         btn = button_id(pos, 2)
         assert desired[TOPICS.led_rgb_set(btn, "wall")] == color_payload(COLOR_WINDOW_OPEN)
