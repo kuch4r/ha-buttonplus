@@ -184,7 +184,7 @@ class Thermostat:
             "status": STATUS_LABELS[status] if status is not None else PLACEHOLDER,
         }
         if config.pm25_entity:
-            values["pm25"] = _sensor_number(config.pm25_entity, inputs, 0)
+            values["pm25"] = _pm25_number(config.pm25_entity, inputs)
         if config.co2_entity:
             values["co2"] = _sensor_number(config.co2_entity, inputs, 0)
         return values
@@ -203,6 +203,18 @@ def _format_target(attributes: Mapping[str, Any] | None) -> str:
     return low if low != PLACEHOLDER else high
 
 
+_MG_PER_M3 = frozenset({"mg/m³", "mg/m3"})
+
+
+def _pm25_number(entity_id: str, inputs: Inputs) -> str:
+    state = inputs.state(entity_id)
+    if state is None or state.state in _NO_STATE:
+        return PLACEHOLDER
+    unit = state.attributes.get("unit_of_measurement")
+    scale = 1000 if isinstance(unit, str) and unit.strip().lower() in _MG_PER_M3 else 1
+    return _format_number(state.state, 0, scale=scale)
+
+
 def _sensor_number(entity_id: str, inputs: Inputs, places: int) -> str:
     state = inputs.state(entity_id)
     if state is None or state.state in _NO_STATE:
@@ -210,14 +222,14 @@ def _sensor_number(entity_id: str, inputs: Inputs, places: int) -> str:
     return _format_number(state.state, places)
 
 
-def _format_number(value: Any, places: int) -> str:
+def _format_number(value: Any, places: int, *, scale: int = 1) -> str:
     if value is None or isinstance(value, bool):
         return PLACEHOLDER
     try:
         number = Decimal(str(value))
         if not number.is_finite():
             return PLACEHOLDER
-        return str(number.quantize(Decimal(1).scaleb(-places), ROUND_HALF_UP))
+        return str((number * scale).quantize(Decimal(1).scaleb(-places), ROUND_HALF_UP))
     except ArithmeticError:
         return PLACEHOLDER
 

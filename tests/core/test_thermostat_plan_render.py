@@ -221,3 +221,16 @@ def test_thermostat_renders_range_mode_setpoints() -> None:
     )
     desired = render(settings, LAYOUT, TOPICS, NOW, inputs).desired
     assert desired[TOPICS.item_value_set(slots["t1/target"])] == "19.5-23.0"
+
+
+def test_thermostat_converts_mg_per_m3_pm25_to_micrograms() -> None:
+    settings = _with_thermostats(_thermostat_page("t1", entity="climate.kitchen", pm25_entity="sensor.pm25"))
+    slots = slot_map(settings, LAYOUT)
+    inputs = Inputs(
+        states={
+            "climate.kitchen": EntityState("heat", {"current_temperature": 21.0, "temperature": 22.0}),
+            "sensor.pm25": EntityState("0.035", {"unit_of_measurement": "mg/m³"}),
+        }
+    )
+    desired = render(settings, LAYOUT, TOPICS, NOW, inputs).desired
+    assert desired[TOPICS.item_value_set(slots["t1/pm25"])] == "35"
