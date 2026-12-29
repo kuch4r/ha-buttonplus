@@ -38,7 +38,7 @@
     "width": 50,
     "label": "Target",
     "unit": "°",
-    "round": 1,
+    "round": null,
     "topics": []
   },
   {

@@ -110,7 +110,6 @@ class Thermostat:
                 align="left",
                 label="Target",
                 unit="°",
-                round=1,
             ),
             ItemPlan(slot="status", x=50, y=50, width=50, fontsize=2, align="right"),
         ]
