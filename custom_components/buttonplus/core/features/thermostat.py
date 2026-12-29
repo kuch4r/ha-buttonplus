@@ -222,19 +222,31 @@ class Thermostat:
 
 
 def reconcile_local(config: ThermostatSettings, inputs: Inputs, local: Mapping[str, Any]) -> dict[str, Any]:
-    """Drop optimistic pending_target once the climate entity confirms it or goes unavailable."""
+    """Drop optimistic pending_target once confirmed, overridden externally, or unavailable."""
     updated = dict(local)
-    pending = updated.get("pending_target")
+    pending = _float(updated.get("pending_target"))
     if pending is None:
         return updated
     climate = inputs.state(config.entity)
     if climate is None or climate.state in _NO_STATE:
         updated.pop("pending_target", None)
+        updated.pop("base_target", None)
         return updated
     confirmed = _float(climate.attributes.get("temperature"))
-    if confirmed is not None and abs(confirmed - pending) < 1e-6:
+    base = _float(updated.get("base_target"))
+    if confirmed is not None and _target_settled(confirmed, base, pending):
         updated.pop("pending_target", None)
+        updated.pop("base_target", None)
     return updated
+
+
+def _target_settled(confirmed: float, base: float | None, pending: float) -> bool:
+    if abs(confirmed - pending) < 1e-6:
+        return True
+    if base is None or abs(confirmed - base) < 1e-6:
+        return False
+    lo, hi = (base, pending) if base <= pending else (pending, base)
+    return confirmed < lo - 1e-6 or confirmed > hi + 1e-6
 
 
 def _step_target(
@@ -244,9 +256,10 @@ def _step_target(
     climate: EntityState,
     local: Mapping[str, Any],
 ) -> list[Action]:
+    live_temp = _float(climate.attributes.get("temperature"))
     base = _float(local.get("pending_target"))
     if base is None:
-        base = _float(climate.attributes.get("temperature"))
+        base = live_temp
     if base is None:
         return []
     delta = config.step if role == "up" else -config.step
@@ -257,8 +270,9 @@ def _step_target(
         target = max(low, target)
     if high is not None:
         target = min(high, target)
+    origin = local.get("base_target") if "pending_target" in local else live_temp
     return [
-        SetLocal(page_ref, {**local, "pending_target": target}),
+        SetLocal(page_ref, {**local, "pending_target": target, "base_target": origin}),
         CallService("climate", "set_temperature", config.entity, {"temperature": target}),
     ]
 

@@ -71,7 +71,7 @@ def test_three_fast_up_presses_advance_three_steps_optimistically() -> None:
     for expected in (20.5, 21.0, 21.5):
         actions = _press(settings, "5-2", inputs, local)
         assert actions == [
-            SetLocal("thermo", {"pending_target": expected}),
+            SetLocal("thermo", {"pending_target": expected, "base_target": 20.0}),
             CallService("climate", "set_temperature", CLIMATE, {"temperature": expected}),
         ]
         local["thermo"] = actions[0].value
@@ -85,23 +85,28 @@ def test_down_press_decrements_and_clamps_to_min_and_max() -> None:
     settings = _settings(step=1.0)
     low = _inputs("heat", {"temperature": 16.5, "min_temp": 16.0, "max_temp": 25.0})
     assert _press(settings, "6-2", low) == [
-        SetLocal("thermo", {"pending_target": 16.0}),
+        SetLocal("thermo", {"pending_target": 16.0, "base_target": 16.5}),
         CallService("climate", "set_temperature", CLIMATE, {"temperature": 16.0}),
     ]
     high = _inputs("heat", {"temperature": 24.5, "min_temp": 16.0, "max_temp": 25.0})
     assert _press(settings, "5-2", high) == [
-        SetLocal("thermo", {"pending_target": 25.0}),
+        SetLocal("thermo", {"pending_target": 25.0, "base_target": 24.5}),
         CallService("climate", "set_temperature", CLIMATE, {"temperature": 25.0}),
     ]
 
 
 def test_pending_target_dropped_on_confirm_or_unavailable() -> None:
     cfg = _settings().pages[0].config
-    local = {"pending_target": 21.5}
+    local = {"pending_target": 21.5, "base_target": 20.0}
     # Not yet confirmed
-    assert reconcile_local(cfg, _inputs("heat", {"temperature": 20.0}), local) == {"pending_target": 21.5}
+    assert reconcile_local(cfg, _inputs("heat", {"temperature": 20.0}), local) == local
+    # Intermediate step while rapid presses are in flight stays pending
+    assert reconcile_local(cfg, _inputs("heat", {"temperature": 20.5}), local) == local
     # Confirmed by climate state
     assert reconcile_local(cfg, _inputs("heat", {"temperature": 21.5}), local) == {}
+    # Rounded by thermostat (e.g. integer-only step) or changed externally drops pending
+    assert reconcile_local(cfg, _inputs("heat", {"temperature": 22.0}), local) == {}
+    assert reconcile_local(cfg, _inputs("heat", {"temperature": 18.0}), local) == {}
     # Unavailable climate drops pending
     assert reconcile_local(cfg, _inputs("unavailable", {}), local) == {}
 
