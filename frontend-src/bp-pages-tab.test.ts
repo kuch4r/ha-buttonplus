@@ -93,4 +93,38 @@ describe("bp-pages-tab", () => {
     await el.updateComplete;
     expect(current.pages?.map((p) => p.id)).toEqual(["thermostat", "weather"]);
   });
+
+  it("keeps a navigation-reserved thermostat button visible so it can be cleared", async () => {
+    let current = base();
+    current = {
+      ...current,
+      pages: [
+        {
+          id: "thermostat",
+          type: "thermostat",
+          config: {
+            entity: "climate.kitchen",
+            step: 0.5,
+            window_sensors: [],
+            vacation_presets: ["away"],
+            pm25_entity: "",
+            co2_entity: "",
+            buttons: { up: 2, down: null, power: null, mode: null },
+          },
+        },
+      ],
+    };
+    const el = await mount(current, "thermostat");
+    el.addEventListener("settings-changed", (e) => {
+      current = (e as CustomEvent<{ settings: Settings }>).detail.settings;
+      el.settings = current;
+    });
+    const upSelect = el.shadowRoot!.querySelector<HTMLSelectElement>('select[name="btn_up"]')!;
+    expect(upSelect.value).toBe("2");
+    upSelect.value = "";
+    upSelect.dispatchEvent(new Event("change"));
+    await el.updateComplete;
+    const page = current.pages![0];
+    expect(page.type === "thermostat" && page.config.buttons.up).toBeNull();
+  });
 });

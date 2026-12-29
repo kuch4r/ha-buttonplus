@@ -130,25 +130,31 @@ export class BpPagesTab extends LitElement {
         })}
         <div class="roles">
           <h4>Buttons</h4>
-          ${THERMOSTAT_ROLES.map(
-            ([role, label]) => html`
+          ${THERMOSTAT_ROLES.map(([role, label]) => {
+            const cur = cfg.buttons[role];
+            const conflict = cur !== null && !assignable.includes(cur);
+            return html`
               <label
                 >${label}
                 <select
                   name=${`btn_${role}`}
-                  .value=${cfg.buttons[role] === null ? "" : String(cfg.buttons[role])}
+                  .value=${cur === null ? "" : String(cur)}
                   ?disabled=${this.disabled}
                   @change=${(e: Event) => assign(role, (e.target as HTMLSelectElement).value)}
                 >
-                  <option value="" ?selected=${cfg.buttons[role] === null}>None</option>
+                  <option value="" ?selected=${cur === null}>None</option>
+                  ${conflict
+                    ? html`<option value=${String(cur)} ?selected=${true}>
+                        Button ${cur} (reserved for navigation)
+                      </option>`
+                    : nothing}
                   ${assignable.map(
-                    (b) =>
-                      html`<option value=${String(b)} ?selected=${cfg.buttons[role] === b}>Button ${b}</option>`,
+                    (b) => html`<option value=${String(b)} ?selected=${cur === b}>Button ${b}</option>`,
                   )}
                 </select>
               </label>
-            `,
-          )}
+            `;
+          })}
         </div>
       </div>
     `;
