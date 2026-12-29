@@ -158,3 +158,23 @@ def test_press_when_climate_unavailable_does_nothing() -> None:
         assert _press(settings, btn, Inputs()) == []
         assert _press(settings, btn, _inputs("unavailable")) == []
     assert THERMOSTAT.on_press(settings.pages[0].config, "thermo", "up", Inputs(), {}) == []
+
+
+def test_range_mode_steps_both_setpoints_and_reconciles() -> None:
+    settings = _settings(step=0.5)
+    inputs = _inputs(
+        "heat_cool",
+        {"target_temp_low": 19.0, "target_temp_high": 22.0, "min_temp": 18.5, "max_temp": 22.5},
+    )
+    actions = _press(settings, "5-2", inputs)
+    assert actions == [
+        SetLocal("thermo", {"pending_range": (19.5, 22.5), "base_range": (19.0, 22.0)}),
+        CallService(
+            "climate", "set_temperature", CLIMATE, {"target_temp_low": 19.5, "target_temp_high": 22.5}
+        ),
+    ]
+    local = {"thermo": actions[0].value}
+    rendered = render(settings, LAYOUT, TOPICS, NOW, inputs, local=local).desired
+    assert rendered[TOPICS.item_value_set("2")] == "19.5-22.5"
+    confirmed = _inputs("heat_cool", {"target_temp_low": 19.5, "target_temp_high": 22.5})
+    assert reconcile_local(settings.pages[0].config, confirmed, local["thermo"]) == {}

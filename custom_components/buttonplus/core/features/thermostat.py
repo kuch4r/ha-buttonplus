@@ -184,11 +184,13 @@ class Thermostat:
             vacation_presets=config.vacation_presets,
         )
         pending = local.get("pending_target") if local else None
-        target = (
-            _format_number(pending, 1)
-            if pending is not None
-            else _format_target(live.attributes if live else None)
-        )
+        pending_range = local.get("pending_range") if local else None
+        if pending is not None:
+            target = _format_number(pending, 1)
+        elif isinstance(pending_range, (list, tuple)) and len(pending_range) == 2:
+            target = f"{_format_number(pending_range[0], 1)}-{_format_number(pending_range[1], 1)}"
+        else:
+            target = _format_target(live.attributes if live else None)
         values: dict[str, str] = {
             "current": _format_number(live.attributes.get("current_temperature") if live else None, 1),
             "target": target,
@@ -222,21 +224,37 @@ class Thermostat:
 
 
 def reconcile_local(config: ThermostatSettings, inputs: Inputs, local: Mapping[str, Any]) -> dict[str, Any]:
-    """Drop optimistic pending_target once confirmed, overridden externally, or unavailable."""
+    """Drop optimistic pending target(s) once confirmed, overridden externally, or unavailable."""
     updated = dict(local)
     pending = _float(updated.get("pending_target"))
-    if pending is None:
+    pending_range = updated.get("pending_range")
+    if pending is None and pending_range is None:
         return updated
     climate = inputs.state(config.entity)
     if climate is None or climate.state in _NO_STATE:
-        updated.pop("pending_target", None)
-        updated.pop("base_target", None)
+        for key in ("pending_target", "base_target", "pending_range", "base_range"):
+            updated.pop(key, None)
         return updated
-    confirmed = _float(climate.attributes.get("temperature"))
-    base = _float(updated.get("base_target"))
-    if confirmed is not None and _target_settled(confirmed, base, pending):
-        updated.pop("pending_target", None)
-        updated.pop("base_target", None)
+    if pending is not None:
+        confirmed = _float(climate.attributes.get("temperature"))
+        base = _float(updated.get("base_target"))
+        if confirmed is not None and _target_settled(confirmed, base, pending):
+            updated.pop("pending_target", None)
+            updated.pop("base_target", None)
+    if isinstance(pending_range, (list, tuple)) and len(pending_range) == 2:
+        c_low = _float(climate.attributes.get("target_temp_low"))
+        c_high = _float(climate.attributes.get("target_temp_high"))
+        b_range = updated.get("base_range")
+        b_low = _float(b_range[0]) if isinstance(b_range, (list, tuple)) and len(b_range) == 2 else None
+        b_high = _float(b_range[1]) if isinstance(b_range, (list, tuple)) and len(b_range) == 2 else None
+        if (
+            c_low is not None
+            and c_high is not None
+            and _target_settled(c_low, b_low, float(pending_range[0]))
+            and _target_settled(c_high, b_high, float(pending_range[1]))
+        ):
+            updated.pop("pending_range", None)
+            updated.pop("base_range", None)
     return updated
 
 
@@ -260,20 +278,56 @@ def _step_target(
     base = _float(local.get("pending_target"))
     if base is None:
         base = live_temp
-    if base is None:
-        return []
     delta = config.step if role == "up" else -config.step
-    target = round(base + delta, 4)
-    low = _float(climate.attributes.get("min_temp"))
-    high = _float(climate.attributes.get("max_temp"))
-    if low is not None:
-        target = max(low, target)
-    if high is not None:
-        target = min(high, target)
-    origin = local.get("base_target") if "pending_target" in local else live_temp
+    min_temp = _float(climate.attributes.get("min_temp"))
+    max_temp = _float(climate.attributes.get("max_temp"))
+    if base is not None:
+        target = round(base + delta, 4)
+        if min_temp is not None:
+            target = max(min_temp, target)
+        if max_temp is not None:
+            target = min(max_temp, target)
+        origin = local.get("base_target") if "pending_target" in local else live_temp
+        return [
+            SetLocal(page_ref, {**local, "pending_target": target, "base_target": origin}),
+            CallService("climate", "set_temperature", config.entity, {"temperature": target}),
+        ]
+    return _step_range(config, page_ref, delta, climate, local, min_temp, max_temp)
+
+
+def _step_range(
+    config: ThermostatSettings,
+    page_ref: str,
+    delta: float,
+    climate: EntityState,
+    local: Mapping[str, Any],
+    min_temp: float | None,
+    max_temp: float | None,
+) -> list[Action]:
+    live_low = _float(climate.attributes.get("target_temp_low"))
+    live_high = _float(climate.attributes.get("target_temp_high"))
+    p_range = local.get("pending_range")
+    if isinstance(p_range, (list, tuple)) and len(p_range) == 2:
+        low, high = float(p_range[0]), float(p_range[1])
+    elif live_low is not None and live_high is not None:
+        low, high = live_low, live_high
+    else:
+        return []
+    if min_temp is not None:
+        delta = max(delta, min_temp - low)
+    if max_temp is not None:
+        delta = min(delta, max_temp - high)
+    new_low = round(low + delta, 4)
+    new_high = round(high + delta, 4)
+    origin = local.get("base_range") if "pending_range" in local else (live_low, live_high)
     return [
-        SetLocal(page_ref, {**local, "pending_target": target, "base_target": origin}),
-        CallService("climate", "set_temperature", config.entity, {"temperature": target}),
+        SetLocal(page_ref, {**local, "pending_range": (new_low, new_high), "base_range": origin}),
+        CallService(
+            "climate",
+            "set_temperature",
+            config.entity,
+            {"target_temp_low": new_low, "target_temp_high": new_high},
+        ),
     ]
 
 
