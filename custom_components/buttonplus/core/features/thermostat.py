@@ -238,7 +238,7 @@ def reconcile_local(config: ThermostatSettings, inputs: Inputs, local: Mapping[s
     if pending is not None:
         confirmed = _float(climate.attributes.get("temperature"))
         base = _float(updated.get("base_target"))
-        if confirmed is not None and _target_settled(confirmed, base, pending):
+        if confirmed is None or _target_settled(confirmed, base, pending):
             updated.pop("pending_target", None)
             updated.pop("base_target", None)
     if isinstance(pending_range, (list, tuple)) and len(pending_range) == 2:
@@ -247,24 +247,28 @@ def reconcile_local(config: ThermostatSettings, inputs: Inputs, local: Mapping[s
         b_range = updated.get("base_range")
         b_low = _float(b_range[0]) if isinstance(b_range, (list, tuple)) and len(b_range) == 2 else None
         b_high = _float(b_range[1]) if isinstance(b_range, (list, tuple)) and len(b_range) == 2 else None
+        p_low, p_high = float(pending_range[0]), float(pending_range[1])
         if (
-            c_low is not None
-            and c_high is not None
-            and _target_settled(c_low, b_low, float(pending_range[0]))
-            and _target_settled(c_high, b_high, float(pending_range[1]))
+            c_low is None
+            or c_high is None
+            or (abs(c_low - p_low) < 1e-6 and abs(c_high - p_high) < 1e-6)
+            or _target_diverged(c_low, b_low, p_low)
+            or _target_diverged(c_high, b_high, p_high)
         ):
             updated.pop("pending_range", None)
             updated.pop("base_range", None)
     return updated
 
 
-def _target_settled(confirmed: float, base: float | None, pending: float) -> bool:
-    if abs(confirmed - pending) < 1e-6:
-        return True
-    if base is None or abs(confirmed - base) < 1e-6:
+def _target_diverged(confirmed: float, base: float | None, pending: float) -> bool:
+    if base is None or abs(confirmed - base) < 1e-6 or abs(confirmed - pending) < 1e-6:
         return False
     lo, hi = (base, pending) if base <= pending else (pending, base)
     return confirmed < lo - 1e-6 or confirmed > hi + 1e-6
+
+
+def _target_settled(confirmed: float, base: float | None, pending: float) -> bool:
+    return abs(confirmed - pending) < 1e-6 or _target_diverged(confirmed, base, pending)
 
 
 def _step_target(

@@ -178,3 +178,9 @@ def test_range_mode_steps_both_setpoints_and_reconciles() -> None:
     assert rendered[TOPICS.item_value_set("2")] == "19.5-22.5"
     confirmed = _inputs("heat_cool", {"target_temp_low": 19.5, "target_temp_high": 22.5})
     assert reconcile_local(settings.pages[0].config, confirmed, local["thermo"]) == {}
+    # Partial rounding on one bound drops pending_range
+    partial = _inputs("heat_cool", {"target_temp_low": 19.0, "target_temp_high": 23.0})
+    assert reconcile_local(settings.pages[0].config, partial, local["thermo"]) == {}
+    # Switching from range mode to single setpoint drops pending_range
+    single = _inputs("heat", {"temperature": 21.0})
+    assert reconcile_local(settings.pages[0].config, single, local["thermo"]) == {}
