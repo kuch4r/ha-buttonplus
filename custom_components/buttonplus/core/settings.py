@@ -24,7 +24,7 @@ PRESS_ACTIONS = ("none", "toggle", "run", "page")
 RUNNABLE = ("script", "scene")
 CONDITIONS = ("on", "equals", "above", "below", "template")
 ALIGNMENTS = ("left", "center", "right")
-PAGE_TYPES = ("thermostat",)
+PAGE_TYPES = ("thermostat", "weather")
 
 
 @dataclass(frozen=True)
@@ -409,12 +409,40 @@ class ThermostatSettings:
 
 
 @dataclass(frozen=True)
+class WeatherSettings:
+    """Weather page configuration."""
+
+    entity: str = ""
+    temperature_entity: str = ""
+    rain_threshold: int = 50
+
+    @classmethod
+    def from_dict(cls, data: dict[str, Any]) -> WeatherSettings:
+        data = _dict(data)
+        for key in ("entity", "temperature_entity"):
+            if not isinstance(data.get(key, ""), str):
+                raise SettingsError(f"Weather {key} must be text, got {data[key]!r}")
+        return cls(
+            entity=data.get("entity", ""),
+            temperature_entity=data.get("temperature_entity", ""),
+            rain_threshold=_int(data.get("rain_threshold", 50), 0, 100),
+        )
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "entity": self.entity,
+            "temperature_entity": self.temperature_entity,
+            "rain_threshold": self.rain_threshold,
+        }
+
+
+@dataclass(frozen=True)
 class FeaturePage:
     """One enabled feature page after Home."""
 
     id: str
     type: str
-    config: ThermostatSettings
+    config: ThermostatSettings | WeatherSettings
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> FeaturePage:
@@ -423,7 +451,13 @@ class FeaturePage:
         if page_id == "home" or "/" in page_id:
             raise SettingsError(f"Invalid feature page id: {page_id!r}")
         page_type = _choice(data.get("type"), PAGE_TYPES)
-        return cls(id=page_id, type=page_type, config=ThermostatSettings.from_dict(data.get("config", {})))
+        cfg_data = data.get("config", {})
+        config: ThermostatSettings | WeatherSettings = (
+            WeatherSettings.from_dict(cfg_data)
+            if page_type == "weather"
+            else ThermostatSettings.from_dict(cfg_data)
+        )
+        return cls(id=page_id, type=page_type, config=config)
 
     def to_dict(self) -> dict[str, Any]:
         return {"id": self.id, "type": self.type, "config": self.config.to_dict()}

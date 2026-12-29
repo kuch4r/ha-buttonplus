@@ -17,13 +17,14 @@ from .clock import clock_format, template_source
 from .compiler import buttons, pages, shown_indicators, slot_map
 from .compositor import compose, led_payloads, led_slots
 from .features.thermostat import THERMOSTAT
+from .features.weather import WEATHER
 from .glyphs import charset, drawable
 from .indicators import has_label, label_text, led_layers
 from .inputs import Inputs
 from .layout import Layout
 from .navigation import HOME_PAGE
 from .notifications import Notice
-from .settings import DeviceSettings, ThermostatSettings, Widget
+from .settings import DeviceSettings, ThermostatSettings, WeatherSettings, Widget
 from .textfit import aligned
 from .topics import Topics, button_id
 
@@ -107,20 +108,25 @@ def render(
         if isinstance(page.config, ThermostatSettings):
             page_local = local.get(page.ref) if local else None
             slot_values = THERMOSTAT.render_slots(page.config, inputs, page_local)
-            for item_plan in page.feature.plan(page.config, layout).items:
-                item = slots.get(f"{page.ref}/{item_plan.slot}")
-                if item is None:
-                    continue
-                glyphs = charset(item_plan.fontsize)
-                text = slot_values.get(item_plan.slot, PLACEHOLDER)
-                desired[topics.item_value_set(item)] = aligned(
-                    drawable(text, glyphs)[0],
-                    item_plan.label,
-                    drawable(item_plan.unit, glyphs)[0],
-                    width=item_plan.width,
-                    fontsize=item_plan.fontsize,
-                    align=item_plan.align,
-                )
+        elif isinstance(page.config, WeatherSettings):
+            slot_values = WEATHER.render_slots(page.config, inputs, now)
+            next_wakeup = min(filter(None, (next_wakeup, _next_midnight(now))))
+        else:
+            continue
+        for item_plan in page.feature.plan(page.config, layout).items:
+            item = slots.get(f"{page.ref}/{item_plan.slot}")
+            if item is None:
+                continue
+            glyphs = charset(item_plan.fontsize)
+            text = slot_values.get(item_plan.slot, PLACEHOLDER)
+            desired[topics.item_value_set(item)] = aligned(
+                drawable(text, glyphs)[0],
+                item_plan.label,
+                drawable(item_plan.unit, glyphs)[0],
+                width=item_plan.width,
+                fontsize=item_plan.fontsize,
+                align=item_plan.align,
+            )
     desired |= _button_output(settings, layout, topics, inputs, notices or {})
     return Render(desired, next_wakeup, frozenset(volatile))
 
@@ -158,6 +164,12 @@ def _next_minute(now: datetime) -> datetime:
     """In UTC, so a local hour repeated at a DST change is neither skipped nor in the past."""
     utc = now.astimezone(UTC).replace(second=0, microsecond=0)
     return utc + timedelta(minutes=1)
+
+
+def _next_midnight(now: datetime) -> datetime:
+    """Next local midnight in UTC, so Weather Today/Tomorrow columns roll over at day change."""
+    next_day = (now + timedelta(days=1)).replace(hour=0, minute=0, second=0, microsecond=0)
+    return next_day.astimezone(UTC)
 
 
 def entity_value(widget: Widget, inputs: Inputs) -> str:
