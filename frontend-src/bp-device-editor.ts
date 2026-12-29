@@ -6,7 +6,7 @@ import "./bp-general-tab";
 import "./bp-home-tab";
 import "./bp-notifications-tab";
 import "./bp-pages-tab";
-import { pageNumber } from "./pages";
+import { previewPageNumber } from "./pages";
 import {
   applySettings,
   errorCode,
@@ -264,7 +264,7 @@ export class BpDeviceEditor extends LitElement {
         </section>
         <bp-device-preview
           .model=${this._previewModel()}
-          .page=${this._settings ? pageNumber(this._settings, this._page) : 1}
+          .page=${previewPageNumber(this._model, this._page)}
           ?editable=${this._page === "home" && !!this._settings?.home && !this._applying}
           .selected=${this._selected}
           .selectedButton=${this._button}

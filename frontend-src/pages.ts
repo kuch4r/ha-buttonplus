@@ -1,5 +1,6 @@
 import type {
   FeaturePage,
+  PageModel,
   PageType,
   Settings,
   ThermostatButtons,
@@ -129,4 +130,14 @@ export function pageNumber(settings: Settings, id: string): number {
   if (id === "home") return 1;
   const idx = featurePages(settings).findIndex((p) => p.id === id);
   return idx >= 0 ? 2 + idx : 1;
+}
+
+/**
+ * Resolve the page number in the saved preview model by slot prefix (`<id>/...`).
+ * Avoids showing another feature when pages are reordered or added before Apply.
+ */
+export function previewPageNumber(model: PageModel | undefined, id: string): number {
+  if (id === "home") return 1;
+  const item = model?.items.find((i) => i.slot.startsWith(`${id}/`));
+  return item ? item.page : -1;
 }

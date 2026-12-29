@@ -7,9 +7,10 @@ import {
   newPageId,
   pageNumber,
   patchPageConfig,
+  previewPageNumber,
   removePage,
 } from "./pages";
-import type { Settings } from "./types";
+import type { PageModel, Settings } from "./types";
 
 const base = (): Settings => structuredClone(defaultFixture) as Settings;
 
@@ -93,5 +94,20 @@ describe("feature page management", () => {
       expect(page.config.buttons.up).toBeNull();
       expect(page.config.buttons.down).toBe(5);
     }
+  });
+
+  it("resolves preview page numbers from the saved model slots", () => {
+    const model: PageModel = {
+      connectors: [],
+      buttons: [],
+      items: [
+        { displayitemid: "0", slot: "home/clock", page: 1, x: 0, y: 0, width: 100, fontsize: 16, label: "", unit: "", value: "12:00" },
+        { displayitemid: "1", slot: "thermostat/target", page: 2, x: 0, y: 0, width: 100, fontsize: 16, label: "", unit: "", value: "21" },
+        { displayitemid: "2", slot: "weather/current", page: 3, x: 0, y: 0, width: 100, fontsize: 16, label: "", unit: "", value: "15" },
+      ],
+    };
+    expect(previewPageNumber(model, "home")).toBe(1);
+    expect(previewPageNumber(model, "weather")).toBe(3);
+    expect(previewPageNumber(model, "thermostat_2")).toBe(-1);
   });
 });
