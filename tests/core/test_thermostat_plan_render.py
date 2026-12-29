@@ -90,6 +90,10 @@ def test_malformed_thermostat_settings_refused() -> None:
         DeviceSettings.from_dict(
             {**default_settings().to_dict(), "pages": [{"id": "home", "type": "thermostat", "config": {}}]}
         )
+    with pytest.raises(SettingsError):
+        DeviceSettings.from_dict(
+            {**default_settings().to_dict(), "pages": [{"id": "home/x", "type": "thermostat", "config": {}}]}
+        )
     page_dict = _thermostat_page("dup").to_dict()
     with pytest.raises(SettingsError):
         DeviceSettings.from_dict({**default_settings().to_dict(), "pages": [page_dict, page_dict]})

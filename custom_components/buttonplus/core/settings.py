@@ -420,8 +420,8 @@ class FeaturePage:
     def from_dict(cls, data: dict[str, Any]) -> FeaturePage:
         data = _dict(data)
         page_id = _str(data.get("id"))
-        if page_id == "home":
-            raise SettingsError("Feature page id cannot be 'home'")
+        if page_id == "home" or "/" in page_id:
+            raise SettingsError(f"Invalid feature page id: {page_id!r}")
         page_type = _choice(data.get("type"), PAGE_TYPES)
         return cls(id=page_id, type=page_type, config=ThermostatSettings.from_dict(data.get("config", {})))
 
