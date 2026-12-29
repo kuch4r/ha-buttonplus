@@ -39,6 +39,47 @@ describe("feature page management", () => {
     expect(s.pages?.map((p) => p.id)).toEqual(["thermostat"]);
   });
 
+  it("remaps Home page shortcuts when pages are reordered or removed", () => {
+    let s = addPage(addPage(base(), "thermostat"), "weather");
+    s = {
+      ...s,
+      home: {
+        ...s.home!,
+        indicators: [
+          {
+            button: 5,
+            condition: { kind: "on", entity: "" },
+            color: "#ffffff",
+            sides: ["front"],
+            off_color: null,
+            label: "Thermostat",
+            label_entity: "",
+            label_attribute: "",
+            action: { kind: "page", page: 2 },
+          },
+          {
+            button: 6,
+            condition: { kind: "on", entity: "" },
+            color: "#ffffff",
+            sides: ["front"],
+            off_color: null,
+            label: "Weather",
+            label_entity: "",
+            label_attribute: "",
+            action: { kind: "page", page: 3 },
+          },
+        ],
+      },
+    };
+    s = movePage(s, "weather", -1);
+    expect(s.home!.indicators.map((i) => i.action)).toEqual([
+      { kind: "page", page: 3 },
+      { kind: "page", page: 2 },
+    ]);
+    s = removePage(s, "weather");
+    expect(s.home!.indicators.map((i) => i.action)).toEqual([{ kind: "page", page: 2 }, { kind: "none" }]);
+  });
+
   it("patches config and deduplicates thermostat button assignments", () => {
     let s = addPage(base(), "thermostat");
     s = patchPageConfig(s, "thermostat", { entity: "climate.living", step: 1 });

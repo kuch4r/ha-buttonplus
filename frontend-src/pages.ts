@@ -52,8 +52,27 @@ export function addPage(settings: Settings, type: PageType): Settings {
   return { ...settings, pages: [...pages, page] };
 }
 
+function remapShortcuts(settings: Settings, map: (page: number) => number | null): Settings {
+  const home = settings.home;
+  if (!home?.indicators?.length) return settings;
+  let changed = false;
+  const indicators = home.indicators.map((ind) => {
+    if (ind.action.kind !== "page" || ind.action.page === undefined) return ind;
+    const mapped = map(ind.action.page);
+    if (mapped === ind.action.page) return ind;
+    changed = true;
+    return { ...ind, action: mapped === null ? { kind: "none" as const } : { ...ind.action, page: mapped } };
+  });
+  return changed ? { ...settings, home: { ...home, indicators } } : settings;
+}
+
 export function removePage(settings: Settings, id: string): Settings {
-  return { ...settings, pages: featurePages(settings).filter((p) => p.id !== id) };
+  const pages = featurePages(settings);
+  const idx = pages.findIndex((p) => p.id === id);
+  if (idx < 0) return settings;
+  const removed = 2 + idx;
+  const updated = { ...settings, pages: pages.filter((p) => p.id !== id) };
+  return remapShortcuts(updated, (p) => (p === removed ? null : p > removed ? p - 1 : p));
 }
 
 export function movePage(settings: Settings, id: string, delta: -1 | 1): Settings {
@@ -62,7 +81,9 @@ export function movePage(settings: Settings, id: string, delta: -1 | 1): Setting
   const next = idx + delta;
   if (idx < 0 || next < 0 || next >= pages.length) return settings;
   [pages[idx], pages[next]] = [pages[next], pages[idx]];
-  return { ...settings, pages };
+  const a = 2 + idx;
+  const b = 2 + next;
+  return remapShortcuts({ ...settings, pages }, (p) => (p === a ? b : p === b ? a : p));
 }
 
 export function patchPageConfig(
