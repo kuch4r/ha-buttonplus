@@ -7,14 +7,17 @@ a long press sends click and then repeated longpress, so acting on more would re
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
+from typing import Any
 
 from .actions import Acknowledge, Action, CallService, SetPage, Wake
-from .compiler import shown_indicators
+from .compiler import pages, shown_indicators
+from .features.thermostat import THERMOSTAT
+from .inputs import Inputs
 from .layout import Layout
-from .navigation import HOME_PAGE, Nav, page_after
-from .settings import DeviceSettings, Indicator
+from .navigation import HOME_PAGE, Nav, nav_positions, page_after
+from .settings import DeviceSettings, Indicator, ThermostatSettings
 from .topics import Press, button_id
 
 
@@ -27,7 +30,7 @@ class PressInput:
     order: tuple[int, ...]
     screen_off: bool = False
     pending_ack: str | None = None
-    actions: Mapping[str, Action] = field(default_factory=dict)
+    actions: Mapping[str, Action | Sequence[Action]] = field(default_factory=dict)
 
 
 def route(press: PressInput) -> list[Action]:
@@ -40,8 +43,29 @@ def route(press: PressInput) -> list[Action]:
     if (nav := press.nav.get(press.button)) is not None:
         return [SetPage(page_after(press.page, nav, press.order))]
     if (action := press.actions.get(press.button)) is not None:
-        return [action]
+        return list(action) if isinstance(action, list | tuple) else [action]
     return []
+
+
+def page_actions(
+    settings: DeviceSettings,
+    layout: Layout,
+    inputs: Inputs | None = None,
+    local: Mapping[str, Mapping[str, Any]] | None = None,
+) -> dict[str, Action | list[Action]]:
+    """Compiled button id -> action(s) for Home indicators and feature pages."""
+    actions: dict[str, Action | list[Action]] = dict(feature_actions(settings, layout))
+    used_by_nav = nav_positions(layout, settings.general.navigation) or ()
+    resolved_inputs = inputs or Inputs()
+    for page in pages(settings):
+        if isinstance(page.config, ThermostatSettings):
+            page_local = local.get(page.ref) if local else None
+            for role, pos in page.config.buttons.assigned():
+                if pos in layout.buttons and pos not in used_by_nav:
+                    result = THERMOSTAT.on_press(page.config, page.ref, role, resolved_inputs, page_local)
+                    if result:
+                        actions[button_id(pos, page.number)] = result
+    return actions
 
 
 def feature_actions(settings: DeviceSettings, layout: Layout) -> dict[str, Action]:

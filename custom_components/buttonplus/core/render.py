@@ -62,6 +62,7 @@ def render(
     now: datetime,
     inputs: Inputs | None = None,
     notices: Mapping[str, Notice] | None = None,
+    local: Mapping[str, Mapping[str, Any]] | None = None,
 ) -> Render:
     """`notices`: the "press" rules' states, as `notifications.advance` left them."""
     inputs = inputs or Inputs()
@@ -104,7 +105,8 @@ def render(
         )
     for page in pages(settings):
         if isinstance(page.config, ThermostatSettings):
-            slot_values = THERMOSTAT.render_slots(page.config, inputs)
+            page_local = local.get(page.ref) if local else None
+            slot_values = THERMOSTAT.render_slots(page.config, inputs, page_local)
             for item_plan in page.feature.plan(page.config, layout).items:
                 item = slots.get(f"{page.ref}/{item_plan.slot}")
                 if item is None:
