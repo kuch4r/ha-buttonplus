@@ -131,10 +131,40 @@ export interface HomeSettings {
   indicators: Indicator[];
 }
 
+export interface ThermostatButtons {
+  up: number | null;
+  down: number | null;
+  power: number | null;
+  mode: number | null;
+}
+
+export interface ThermostatSettings {
+  entity: string;
+  step: number;
+  window_sensors: string[];
+  vacation_presets: string[];
+  pm25_entity: string;
+  co2_entity: string;
+  buttons: ThermostatButtons;
+}
+
+export interface WeatherSettings {
+  entity: string;
+  temperature_entity: string;
+  rain_threshold: number;
+}
+
+export type PageType = "thermostat" | "weather";
+
+export type FeaturePage =
+  | { id: string; type: "thermostat"; config: ThermostatSettings }
+  | { id: string; type: "weather"; config: WeatherSettings };
+
 /** The draft as `settings/get` returns it; sections not edited here round-trip. */
 export interface Settings {
   general: General;
   home?: HomeSettings;
+  pages?: FeaturePage[];
   [section: string]: unknown;
 }
 

@@ -5,6 +5,8 @@ import "./bp-buttons-tab";
 import "./bp-general-tab";
 import "./bp-home-tab";
 import "./bp-notifications-tab";
+import "./bp-pages-tab";
+import { pageNumber } from "./pages";
 import {
   applySettings,
   errorCode,
@@ -36,6 +38,7 @@ export class BpDeviceEditor extends LitElement {
     _applying: { state: true },
     _selected: { state: true },
     _button: { state: true },
+    _page: { state: true },
   };
 
   declare hass: HomeAssistant;
@@ -51,6 +54,7 @@ export class BpDeviceEditor extends LitElement {
   declare _applying: boolean;
   declare _selected?: string;
   declare _button?: number;
+  declare _page: string;
   private _revision = 0;
   private _validation = 0;
   private _unsubscribe?: Promise<() => void>;
@@ -61,6 +65,7 @@ export class BpDeviceEditor extends LitElement {
     this._stale = false;
     this._dirty = false;
     this._applying = false;
+    this._page = "home";
   }
 
   protected firstUpdated(): void {
@@ -119,6 +124,10 @@ export class BpDeviceEditor extends LitElement {
 
   private _selectButton(e: CustomEvent<{ position: number }>): void {
     this._button = e.detail.position;
+  }
+
+  private _selectPage(e: CustomEvent<{ pageId: string }>): void {
+    this._page = e.detail.pageId;
   }
 
   private async _update(settings: Settings): Promise<void> {
@@ -214,7 +223,18 @@ export class BpDeviceEditor extends LitElement {
             ?disabled=${this._applying}
             @settings-changed=${this._changed}
           ></bp-notifications-tab>
-          ${this._settings?.home
+          <bp-pages-tab
+            .settings=${this._settings}
+            .buttons=${buttonPositions(connectors)}
+            .navigation=${this._settings ? navPositions(connectors, this._settings.general.navigation) : []}
+            .entities=${entities}
+            .hass=${this.hass}
+            .selectedPage=${this._page}
+            ?disabled=${this._applying}
+            @settings-changed=${this._changed}
+            @page-selected=${this._selectPage}
+          ></bp-pages-tab>
+          ${this._settings?.home && this._page === "home"
             ? html`<bp-home-tab
                 .settings=${this._settings}
                 .selected=${this._selected}
@@ -225,7 +245,7 @@ export class BpDeviceEditor extends LitElement {
                 @widget-selected=${this._select}
               ></bp-home-tab>`
             : nothing}
-          ${this._settings?.home
+          ${this._settings?.home && this._page === "home"
             ? html`<bp-buttons-tab
                 .settings=${this._settings}
                 .buttons=${buttonPositions(connectors)}
@@ -244,7 +264,8 @@ export class BpDeviceEditor extends LitElement {
         </section>
         <bp-device-preview
           .model=${this._previewModel()}
-          ?editable=${!!this._settings?.home && !this._applying}
+          .page=${this._settings ? pageNumber(this._settings, this._page) : 1}
+          ?editable=${this._page === "home" && !!this._settings?.home && !this._applying}
           .selected=${this._selected}
           .selectedButton=${this._button}
           @widget-changed=${this._widgetChanged}
