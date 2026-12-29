@@ -133,6 +133,8 @@ def _day_slots(
         temps_text = f"{_format_number(day_max, 0)}/{_format_number(night_min, 0)}"
     elif day_max is not None:
         temps_text = _format_number(day_max, 0)
+    elif night_min is not None:
+        temps_text = f"{PLACEHOLDER}/{_format_number(night_min, 0)}"
     else:
         temps_text = PLACEHOLDER
 
@@ -182,7 +184,7 @@ def _pick_temps(
         day_temps = _nums([e for e in raw if e.get("is_daytime") is True], "temperature")
         night_temps = _nums([e for e in raw if e.get("is_daytime") is False], "temperature")
         if day_temps or night_temps:
-            day_max = max(day_temps) if day_temps else max(_nums(raw, "temperature"), default=None)
+            day_max = max(day_temps) if day_temps else None
             night_min = min(night_temps) if night_temps else min(_nums(raw, "templow"), default=None)
             return day_max, night_min
     all_temps = _nums(raw, "temperature")

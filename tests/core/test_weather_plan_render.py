@@ -199,3 +199,27 @@ def test_weather_renders_placeholders_when_unavailable() -> None:
         "w1/tomorrow_rain",
     ):
         assert desired[TOPICS.item_value_set(slots[slot])].strip() == PLACEHOLDER
+
+
+def test_twice_daily_night_only_entry_does_not_reuse_low_as_day_high() -> None:
+    settings = _with_weather(_weather_page("w1", entity="weather.home"))
+    slots = slot_map(settings, LAYOUT)
+    inputs = Inputs(
+        states={"weather.home": EntityState("clear-night", {"temperature": 10.0})},
+        forecasts={
+            "weather.home": Forecast(
+                kind="twice_daily",
+                entries=(
+                    {
+                        "datetime": "2026-04-21T20:00:00+00:00",
+                        "is_daytime": False,
+                        "condition": "clear-night",
+                        "temperature": 8.0,
+                        "precipitation_probability": 10,
+                    },
+                ),
+            )
+        },
+    )
+    desired = render(settings, LAYOUT, TOPICS, NOW, inputs).desired
+    assert desired[TOPICS.item_value_set(slots["w1/today_temps"])] == "--/8"
