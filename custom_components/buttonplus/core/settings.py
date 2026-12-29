@@ -24,6 +24,7 @@ PRESS_ACTIONS = ("none", "toggle", "run", "page")
 RUNNABLE = ("script", "scene")
 CONDITIONS = ("on", "equals", "above", "below", "template")
 ALIGNMENTS = ("left", "center", "right")
+PAGE_TYPES = ("thermostat",)
 
 
 @dataclass(frozen=True)
@@ -328,21 +329,132 @@ class General:
 
 
 @dataclass(frozen=True)
+class ThermostatButtons:
+    """Physical button positions assigned to a Thermostat page; None = unassigned."""
+
+    up: int | None = None
+    down: int | None = None
+    power: int | None = None
+    mode: int | None = None
+
+    @classmethod
+    def from_dict(cls, data: dict[str, Any]) -> ThermostatButtons:
+        data = _dict(data)
+        values = {
+            role: None if data.get(role) is None else _int(data.get(role), 1, 64)
+            for role in ("up", "down", "power", "mode")
+        }
+        assigned = [pos for pos in values.values() if pos is not None]
+        if len(set(assigned)) != len(assigned):
+            raise SettingsError(f"Thermostat buttons must use distinct positions, got {assigned!r}")
+        return cls(**values)
+
+    def to_dict(self) -> dict[str, Any]:
+        return {"up": self.up, "down": self.down, "power": self.power, "mode": self.mode}
+
+    def assigned(self) -> tuple[tuple[str, int], ...]:
+        return tuple(
+            (role, pos)
+            for role, pos in (
+                ("up", self.up),
+                ("down", self.down),
+                ("power", self.power),
+                ("mode", self.mode),
+            )
+            if pos is not None
+        )
+
+
+@dataclass(frozen=True)
+class ThermostatSettings:
+    entity: str = ""
+    step: float = 0.5
+    window_sensors: tuple[str, ...] = ()
+    vacation_presets: tuple[str, ...] = ("away",)
+    pm25_entity: str = ""
+    co2_entity: str = ""
+    buttons: ThermostatButtons = field(default_factory=ThermostatButtons)
+
+    @classmethod
+    def from_dict(cls, data: dict[str, Any]) -> ThermostatSettings:
+        data = _dict(data)
+        for key in ("entity", "pm25_entity", "co2_entity"):
+            if not isinstance(data.get(key, ""), str):
+                raise SettingsError(f"Thermostat {key} must be text, got {data[key]!r}")
+        step = data.get("step", 0.5)
+        if not _is_number(step) or step <= 0 or step > 10:
+            raise SettingsError(f"Thermostat step must be in (0, 10], got {step!r}")
+        window_sensors = tuple(_str(s) for s in _list(data.get("window_sensors", [])))
+        vacation_presets = tuple(_str(p) for p in _list(data.get("vacation_presets", ["away"])))
+        return cls(
+            entity=data.get("entity", ""),
+            step=float(step),
+            window_sensors=window_sensors,
+            vacation_presets=vacation_presets,
+            pm25_entity=data.get("pm25_entity", ""),
+            co2_entity=data.get("co2_entity", ""),
+            buttons=ThermostatButtons.from_dict(data.get("buttons", {})),
+        )
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "entity": self.entity,
+            "step": self.step,
+            "window_sensors": list(self.window_sensors),
+            "vacation_presets": list(self.vacation_presets),
+            "pm25_entity": self.pm25_entity,
+            "co2_entity": self.co2_entity,
+            "buttons": self.buttons.to_dict(),
+        }
+
+
+@dataclass(frozen=True)
+class FeaturePage:
+    """One enabled feature page after Home."""
+
+    id: str
+    type: str
+    config: ThermostatSettings
+
+    @classmethod
+    def from_dict(cls, data: dict[str, Any]) -> FeaturePage:
+        data = _dict(data)
+        page_id = _str(data.get("id"))
+        if page_id == "home":
+            raise SettingsError("Feature page id cannot be 'home'")
+        page_type = _choice(data.get("type"), PAGE_TYPES)
+        return cls(id=page_id, type=page_type, config=ThermostatSettings.from_dict(data.get("config", {})))
+
+    def to_dict(self) -> dict[str, Any]:
+        return {"id": self.id, "type": self.type, "config": self.config.to_dict()}
+
+
+@dataclass(frozen=True)
 class DeviceSettings:
     general: General
     home: HomeSettings
+    pages: tuple[FeaturePage, ...] = ()
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> DeviceSettings:
         data = _dict(data)
         if "home" not in data:
             raise SettingsError("Settings have no Home page")
+        pages = tuple(FeaturePage.from_dict(p) for p in _list(data.get("pages", [])))
+        if len({p.id for p in pages}) != len(pages):
+            raise SettingsError("Feature page ids must be unique")
         return cls(
-            general=General.from_dict(data.get("general", {})), home=HomeSettings.from_dict(data["home"])
+            general=General.from_dict(data.get("general", {})),
+            home=HomeSettings.from_dict(data["home"]),
+            pages=pages,
         )
 
     def to_dict(self) -> dict[str, Any]:
-        return {"general": self.general.to_dict(), "home": self.home.to_dict()}
+        return {
+            "general": self.general.to_dict(),
+            "home": self.home.to_dict(),
+            "pages": [p.to_dict() for p in self.pages],
+        }
 
 
 def default_settings() -> DeviceSettings:

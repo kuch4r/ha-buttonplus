@@ -52,8 +52,8 @@ def nav_buttons_present(layout: Layout, navigation: Navigation) -> bool:
 
 
 def pages(settings: DeviceSettings) -> tuple[int, ...]:
-    """Device pages in navigation order; feature pages follow Home once they exist."""
-    return (HOME_PAGE,)
+    """Device pages in navigation order; feature pages follow Home."""
+    return (HOME_PAGE, *(HOME_PAGE + 1 + i for i in range(len(settings.pages))))
 
 
 def page_after(current: int | None, nav: Nav, order: tuple[int, ...]) -> int:
