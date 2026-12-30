@@ -134,8 +134,16 @@ def _button_output(
     shown = shown_indicators(settings, layout)
     rules = settings.general.notifications
     slots = led_slots(buttons(settings, layout))
-    layers = led_layers(shown, inputs) + notifications.led_layers(
-        notifications.shown_rule(rules, inputs, notices), layout
+    feature_layers = [
+        layer
+        for page in pages(settings)
+        if isinstance(page.config, ThermostatSettings)
+        for layer in THERMOSTAT.led_layers(page.config, page.number, inputs, layout)
+    ]
+    layers = (
+        feature_layers
+        + led_layers(shown, inputs)
+        + notifications.led_layers(notifications.shown_rule(rules, inputs, notices), layout)
     )
     output = led_payloads(compose(layers, slots), topics)
     output |= {

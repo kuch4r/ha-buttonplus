@@ -8,6 +8,7 @@ from enum import StrEnum
 from typing import Any
 
 from ..actions import Action, CallService, SetLocal
+from ..compositor import LedLayer, Priority
 from ..inputs import EntityState, Inputs
 from ..layout import Layout
 from ..plan import ItemPlan, PagePlan, Problem
@@ -19,6 +20,9 @@ _NO_STATE = ("unavailable", "unknown")
 _WINDOW_OPEN_STATES = frozenset({"on", "open"})
 PLACEHOLDER = "--"
 BUTTON_LABELS: dict[str, str] = {"up": "+", "down": "-", "power": "On/Off", "mode": "Mode"}
+COLOR_HEATING = 0xFF8000
+COLOR_OFF = 0xFF0000
+COLOR_WINDOW_OPEN = 0x0000FF
 
 
 class ThermostatStatus(StrEnum):
@@ -220,6 +224,37 @@ class Thermostat:
             return [CallService("climate", "set_hvac_mode", config.entity, {"hvac_mode": mode})]
         if role == "mode":
             return _cycle_mode(config, climate, inputs)
+        return []
+
+    def led_layers(
+        self,
+        config: ThermostatSettings,
+        page_number: int,
+        inputs: Inputs,
+        layout: Layout,
+    ) -> list[LedLayer]:
+        status = derive_status(
+            config.entity,
+            inputs,
+            window_sensors=config.window_sensors,
+            vacation_presets=config.vacation_presets,
+        )
+        if status is ThermostatStatus.HEATING:
+            return [
+                LedLayer(pos, "front", COLOR_HEATING, Priority.FEATURE, page_number)
+                for pos in (config.buttons.up, config.buttons.down)
+                if pos is not None and pos in layout.buttons
+            ]
+        if status is ThermostatStatus.OFF:
+            pos = config.buttons.power
+            if pos is not None and pos in layout.buttons:
+                return [LedLayer(pos, "front", COLOR_OFF, Priority.FEATURE, page_number)]
+            return []
+        if status is ThermostatStatus.WINDOW_OPEN:
+            return [
+                LedLayer(pos, "wall", COLOR_WINDOW_OPEN, Priority.FEATURE, page_number)
+                for pos in layout.buttons
+            ]
         return []
 
 
