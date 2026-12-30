@@ -230,9 +230,11 @@ export class BpDeviceEditor extends LitElement {
             .entities=${entities}
             .hass=${this.hass}
             .selectedPage=${this._page}
+            .selectedButton=${this._button}
             ?disabled=${this._applying}
             @settings-changed=${this._changed}
             @page-selected=${this._selectPage}
+            @button-selected=${this._selectButton}
           ></bp-pages-tab>
           ${this._settings?.home && this._page === "home"
             ? html`<bp-home-tab
@@ -264,8 +266,10 @@ export class BpDeviceEditor extends LitElement {
         </section>
         <bp-device-preview
           .model=${this._previewModel()}
-          .page=${previewPageNumber(this._model, this._page)}
-          ?editable=${this._page === "home" && !!this._settings?.home && !this._applying}
+          .page=${previewPageNumber(this._model, this._page, this._settings)}
+          ?editable=${((this._page === "home" && !!this._settings?.home) ||
+            this._settings?.pages?.some((p) => p.id === this._page && p.type === "lights")) &&
+          !this._applying}
           .selected=${this._selected}
           .selectedButton=${this._button}
           @widget-changed=${this._widgetChanged}

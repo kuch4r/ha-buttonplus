@@ -186,10 +186,15 @@ export function pageNumber(settings: Settings, id: string): number {
 
 /**
  * Resolve the page number in the saved preview model by slot prefix (`<id>/...`).
- * Avoids showing another feature when pages are reordered or added before Apply.
+ * Falls back to button page numbers on display-less devices without screen items.
  */
-export function previewPageNumber(model: PageModel | undefined, id: string): number {
+export function previewPageNumber(model: PageModel | undefined, id: string, settings?: Settings): number {
   if (id === "home") return 1;
   const item = model?.items.find((i) => i.slot.startsWith(`${id}/`));
-  return item ? item.page : -1;
+  if (item) return item.page;
+  if (settings && model && !model.items.some((i) => i.page > 1)) {
+    const n = pageNumber(settings, id);
+    if (model.buttons.some((b) => b.page === n)) return n;
+  }
+  return -1;
 }

@@ -44,6 +44,7 @@ export class BpPagesTab extends LitElement {
     entities: { attribute: false },
     hass: { attribute: false },
     selectedPage: { type: String },
+    selectedButton: { attribute: false },
     disabled: { type: Boolean },
   };
 
@@ -53,6 +54,7 @@ export class BpPagesTab extends LitElement {
   declare entities: string[];
   declare hass?: HomeAssistant;
   declare selectedPage: string;
+  declare selectedButton: number | null;
   declare disabled: boolean;
 
   constructor() {
@@ -61,6 +63,7 @@ export class BpPagesTab extends LitElement {
     this.navigation = [];
     this.entities = [];
     this.selectedPage = "home";
+    this.selectedButton = null;
     this.disabled = false;
   }
 
@@ -254,18 +257,36 @@ export class BpPagesTab extends LitElement {
             .value=${String(cfg.dim_step)}
             ?disabled=${this.disabled}
             @change=${(e: Event) => {
+              const input = e.target as HTMLInputElement;
               const v = num(e);
-              if (v !== undefined && v >= 1 && v <= 50) patch({ dim_step: Math.round(v) });
+              if (v !== undefined && v >= 1 && v <= 50) {
+                const rounded = Math.round(v);
+                input.value = String(rounded);
+                patch({ dim_step: rounded });
+              } else {
+                input.value = String(cfg.dim_step);
+              }
             }}
           />
         </label>
         <div class="light-buttons">
-          <h4>Buttons</h4>
+          <h4>Buttons (click a button in the preview to highlight it)</h4>
           ${positions.map((pos) => {
             const btn = byPos.get(pos);
             const conflict = this.navigation.includes(pos);
             return html`
-              <div class="light-btn">
+              <div
+                class="light-btn ${this.selectedButton === pos ? "selected" : ""}"
+                data-button=${String(pos)}
+                @click=${() =>
+                  this.dispatchEvent(
+                    new CustomEvent("button-selected", {
+                      detail: { button: pos },
+                      bubbles: true,
+                      composed: true,
+                    }),
+                  )}
+              >
                 <label
                   >Button ${pos}${conflict ? " (reserved for navigation)" : ""}
                   <select
@@ -492,6 +513,10 @@ export class BpPagesTab extends LitElement {
       padding: 8px;
       border: 1px solid var(--divider-color, #e0e0e0);
       border-radius: 4px;
+    }
+    .light-btn.selected {
+      border-color: var(--primary-color, #03a9f4);
+      box-shadow: 0 0 0 1px var(--primary-color, #03a9f4);
     }
     h3,
     h4 {

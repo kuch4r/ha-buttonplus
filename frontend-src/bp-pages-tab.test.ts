@@ -173,9 +173,19 @@ describe("bp-pages-tab", () => {
     await el.updateComplete;
 
     const stepInput = el.shadowRoot!.querySelector<HTMLInputElement>('input[name="dim_step"]')!;
+    stepInput.value = "100";
+    stepInput.dispatchEvent(new Event("change"));
+    await el.updateComplete;
+    expect(stepInput.value).toBe("10");
+
     stepInput.value = "20";
     stepInput.dispatchEvent(new Event("change"));
     await el.updateComplete;
+
+    // Preview button selection highlights the matching Lights button card
+    el.selectedButton = 5;
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelector('.light-btn[data-button="5"]')?.classList.contains("selected")).toBe(true);
 
     const kind5 = el.shadowRoot!.querySelector<HTMLSelectElement>('select[name="light_kind_5"]')!;
     kind5.value = "scenes";

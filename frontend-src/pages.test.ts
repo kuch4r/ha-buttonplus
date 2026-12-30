@@ -112,6 +112,15 @@ describe("feature page management", () => {
     expect(previewPageNumber(model, "home")).toBe(1);
     expect(previewPageNumber(model, "weather")).toBe(3);
     expect(previewPageNumber(model, "thermostat_2")).toBe(-1);
+
+    // Display-less device (no screen items) falls back to button page numbers
+    const s = addPage(base(), "lights");
+    const barModel: PageModel = {
+      connectors: [1],
+      items: [],
+      buttons: [{ buttonid: "5-2", position: 5, page: 2, label: "Relax", toplabel: "", svg: "" }],
+    };
+    expect(previewPageNumber(barModel, "lights", s)).toBe(2);
   });
 
   it("adds Lights pages and manages light button assignments", () => {
