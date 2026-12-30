@@ -26,12 +26,13 @@ from ..core.apply_state import Machine, State
 from ..core.brightness import Inputs, level, light_sensor, manual_until, screen_off
 from ..core.compiler import pages as compiled_pages
 from ..core.compiler import requirements
+from ..core.features.lights import reconcile_local as reconcile_lights_local
 from ..core.features.thermostat import reconcile_local
 from ..core.inputs import Inputs as StateInputs
 from ..core.navigation import HOME_PAGE, pages, return_home_at
 from ..core.notifications import Notice, acknowledge, advance, pending_ack
 from ..core.render import render
-from ..core.settings import ThermostatSettings
+from ..core.settings import LightsSettings, ThermostatSettings
 from ..core.topics import Topics, parse_press
 from ..store import NoticeStore, SettingsStore
 from . import DeviceRuntime
@@ -240,9 +241,14 @@ class DisplayOutput:
     @callback
     def _reconcile_local(self) -> None:
         assert self._store.applied is not None
+        now = dt_util.utcnow()
         for page in compiled_pages(self._store.applied):
             if isinstance(page.config, ThermostatSettings) and page.ref in self._local:
                 self._local[page.ref] = reconcile_local(page.config, self.inputs, self._local[page.ref])
+            elif isinstance(page.config, LightsSettings) and page.ref in self._local:
+                self._local[page.ref] = reconcile_lights_local(
+                    page.config, self.inputs, self._local[page.ref], now=now
+                )
 
     @callback
     def _wake(self) -> None:

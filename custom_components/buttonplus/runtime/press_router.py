@@ -10,6 +10,7 @@ import voluptuous as vol
 from homeassistant.core import Context, HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.dispatcher import async_dispatcher_send
+from homeassistant.util import dt as dt_util
 
 from ..const import DOMAIN
 from ..core.actions import Acknowledge, CallService, SetLocal, SetPage, Wake
@@ -75,7 +76,7 @@ class PressRouter:
                 order=pages(settings),
                 screen_off=screen_off,
                 pending_ack=pending_ack,
-                actions=page_actions(settings, layout, inputs, local),
+                actions=page_actions(settings, layout, inputs, local, now=dt_util.utcnow()),
             )
         )
         for action in actions:

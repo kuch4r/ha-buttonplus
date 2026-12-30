@@ -16,15 +16,16 @@ from . import forecast, notifications
 from .clock import clock_format, template_source
 from .compiler import buttons, pages, shown_indicators, slot_map
 from .compositor import compose, led_payloads, led_slots
+from .features.lights import LIGHTS
 from .features.thermostat import THERMOSTAT
 from .features.weather import WEATHER
 from .glyphs import charset, drawable
 from .indicators import has_label, label_text, led_layers
 from .inputs import Inputs
 from .layout import Layout
-from .navigation import HOME_PAGE
+from .navigation import HOME_PAGE, nav_positions
 from .notifications import Notice
-from .settings import DeviceSettings, ThermostatSettings, WeatherSettings, Widget
+from .settings import DeviceSettings, LightsSettings, ThermostatSettings, WeatherSettings, Widget
 from .textfit import aligned
 from .topics import Topics, button_id
 
@@ -127,12 +128,17 @@ def render(
                 fontsize=item_plan.fontsize,
                 align=item_plan.align,
             )
-    desired |= _button_output(settings, layout, topics, inputs, notices or {})
+    desired |= _button_output(settings, layout, topics, inputs, notices or {}, local)
     return Render(desired, next_wakeup, frozenset(volatile))
 
 
 def _button_output(
-    settings: DeviceSettings, layout: Layout, topics: Topics, inputs: Inputs, notices: Mapping[str, Notice]
+    settings: DeviceSettings,
+    layout: Layout,
+    topics: Topics,
+    inputs: Inputs,
+    notices: Mapping[str, Notice],
+    local: Mapping[str, Mapping[str, Any]] | None = None,
 ) -> dict[str, str]:
     """LEDs and indicator labels. Labels are always sent, so a cleared retained label never
     blanks the one compiled into the device config. Every LED of every compiled button is
@@ -140,12 +146,13 @@ def _button_output(
     shown = shown_indicators(settings, layout)
     rules = settings.general.notifications
     slots = led_slots(buttons(settings, layout))
-    feature_layers = [
-        layer
-        for page in pages(settings)
-        if isinstance(page.config, ThermostatSettings)
-        for layer in THERMOSTAT.led_layers(page.config, page.number, inputs, layout)
-    ]
+    feature_layers = []
+    for page in pages(settings):
+        if isinstance(page.config, ThermostatSettings):
+            feature_layers += THERMOSTAT.led_layers(page.config, page.number, inputs, layout)
+        elif isinstance(page.config, LightsSettings):
+            page_local = local.get(page.ref) if local else None
+            feature_layers += LIGHTS.led_layers(page.config, page.number, inputs, page_local)
     layers = (
         feature_layers
         + led_layers(shown, inputs)
@@ -157,6 +164,15 @@ def _button_output(
         for i in shown
         if has_label(i)
     }
+    used_by_nav = nav_positions(layout, settings.general.navigation) or ()
+    for page in pages(settings):
+        if isinstance(page.config, LightsSettings):
+            page_local = local.get(page.ref) if local else None
+            for btn in page.config.buttons:
+                if btn.button in layout.buttons and btn.button not in used_by_nav:
+                    lbl = LIGHTS.button_label(btn, inputs, page_local)
+                    if lbl:
+                        output[topics.button_label_set(button_id(btn.button, page.number))] = lbl
     return output
 
 

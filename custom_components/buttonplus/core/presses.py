@@ -9,15 +9,17 @@ from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
+from datetime import datetime
 from typing import Any
 
 from .actions import Acknowledge, Action, CallService, SetPage, Wake
 from .compiler import pages, shown_indicators
+from .features.lights import LIGHTS
 from .features.thermostat import THERMOSTAT
 from .inputs import Inputs
 from .layout import Layout
 from .navigation import HOME_PAGE, Nav, nav_positions, page_after
-from .settings import DeviceSettings, Indicator, ThermostatSettings
+from .settings import DeviceSettings, Indicator, LightsSettings, ThermostatSettings
 from .topics import Press, button_id
 
 
@@ -52,6 +54,7 @@ def page_actions(
     layout: Layout,
     inputs: Inputs | None = None,
     local: Mapping[str, Mapping[str, Any]] | None = None,
+    now: datetime | None = None,
 ) -> dict[str, Action | list[Action]]:
     """Compiled button id -> action(s) for Home indicators and feature pages."""
     actions: dict[str, Action | list[Action]] = dict(feature_actions(settings, layout))
@@ -65,6 +68,15 @@ def page_actions(
                     result = THERMOSTAT.on_press(page.config, page.ref, role, resolved_inputs, page_local)
                     if result:
                         actions[button_id(pos, page.number)] = result
+        elif isinstance(page.config, LightsSettings):
+            page_local = local.get(page.ref) if local else None
+            for btn in page.config.buttons:
+                if btn.button in layout.buttons and btn.button not in used_by_nav:
+                    result = LIGHTS.on_press(
+                        page.config, page.ref, btn.button, resolved_inputs, page_local, now=now
+                    )
+                    if result:
+                        actions[button_id(btn.button, page.number)] = result
     return actions
 
 
