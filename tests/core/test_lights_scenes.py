@@ -252,6 +252,13 @@ def test_render_publishes_active_scene_label_and_led() -> None:
     assert r1.desired[TOPICS.led_rgb_set(button_id(1, 2), "front")] == color_payload(0x00FF88)
     assert r1.desired[TOPICS.led_on_set(button_id(2, 2), "front")] == "0"
 
+    # Reassigning button 1 to a different scene does not falsely light the LED
+    s_reassigned = _settings(
+        LightButton(button=1, kind="scenes", scenes=("scene.other",), label="Other", color=0x00FF88)
+    )
+    r2 = render(s_reassigned, layout, TOPICS, NOW, inp, local=local)
+    assert r2.desired[TOPICS.led_on_set(button_id(1, 2), "front")] == "0"
+
 
 def test_page_actions_requirements_validation_and_compiled_buttons() -> None:
     s = _settings(

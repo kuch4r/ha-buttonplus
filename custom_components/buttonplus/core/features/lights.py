@@ -147,8 +147,9 @@ class Lights:
     ) -> list[LedLayer]:
         layers: list[LedLayer] = []
         active_btn = local.get("active_scene_button") if local else None
+        active_scene = local.get("active_scene") if local else None
         for btn in config.buttons:
-            if btn.kind == "scenes" and active_btn == btn.button:
+            if btn.kind == "scenes" and active_btn == btn.button and active_scene in btn.scenes:
                 layers.append(LedLayer(btn.button, "front", btn.color, Priority.FEATURE, page_number))
         return layers
 
