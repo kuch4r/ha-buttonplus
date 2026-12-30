@@ -197,6 +197,15 @@ class Lights:
             if not btn.entity:
                 return []
             updated = dict(local) if local else {}
+            active_scene = updated.get("active_scene")
+            snapshot = updated.get("scene_snapshot")
+            in_snapshot = isinstance(snapshot, dict) and btn.entity in snapshot
+            in_scene = isinstance(active_scene, str) and btn.entity in _scene_light_ids(active_scene, inputs)
+            if in_snapshot or in_scene:
+                updated.pop("active_scene", None)
+                updated.pop("active_scene_button", None)
+                updated.pop("scene_snapshot", None)
+                updated.pop("scene_settle_until", None)
             updated["last_entity"] = btn.entity
             return [SetLocal(page_ref, updated), CallService("light", "toggle", btn.entity)]
         return []

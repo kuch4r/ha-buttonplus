@@ -55,6 +55,29 @@ def test_light_button_press_toggles_entity_and_records_last_entity() -> None:
     ]
 
 
+def test_toggling_scene_light_immediately_clears_active_scene_during_settle_window() -> None:
+    cfg = LightsSettings(
+        buttons=(
+            LightButton(button=1, kind="scenes", scenes=("scene.dinner", "scene.bright")),
+            LightButton(button=2, kind="light", entity="light.island"),
+        )
+    )
+    inp = Inputs(
+        states={
+            "scene.dinner": EntityState("ok", {"entity_id": ["light.island"]}),
+            "light.island": EntityState("on", {"brightness": 180}),
+        }
+    )
+    local_after_scene = LIGHTS.on_press(cfg, "lights", 1, inp, None, now=NOW)[0].value  # type: ignore[union-attr]
+    assert local_after_scene["active_scene"] == "scene.dinner"
+
+    # Toggle light.island immediately (still within settle window) -> active scene cleared
+    local_after_toggle = LIGHTS.on_press(cfg, "lights", 2, inp, local_after_scene, now=NOW)[0].value  # type: ignore[union-attr]
+    assert "active_scene" not in local_after_toggle
+    assert "active_scene_button" not in local_after_toggle
+    assert local_after_toggle["last_entity"] == "light.island"
+
+
 def test_light_button_led_tracks_light_state() -> None:
     s = _settings(
         LightButton(button=1, kind="light", entity="light.island", label="Island", color=0xFFAA00),
