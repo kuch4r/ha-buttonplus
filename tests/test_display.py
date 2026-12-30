@@ -577,3 +577,87 @@ async def test_an_ack_survives_a_restart(
     await _tick(hass, freezer, 2)
     await _settle(hass, entry)
     assert _last(mqtt_mock, DOOR_WALL) == "#FF0000"  # re-triggered
+
+
+def _with_lights_page() -> dict:
+    s = default_settings().to_dict()
+    s["pages"] = [
+        {
+            "id": "lights",
+            "type": "lights",
+            "config": {
+                "dim_entity": "light.room",
+                "dim_step": 10,
+                "buttons": [
+                    {
+                        "button": 5,
+                        "kind": "scenes",
+                        "entity": "",
+                        "scenes": ["scene.relax", "scene.bright"],
+                        "label": "",
+                        "color": "#FFCC00",
+                    },
+                    {
+                        "button": 6,
+                        "kind": "light",
+                        "entity": "light.island",
+                        "scenes": [],
+                        "label": "",
+                        "color": "#00FF00",
+                    },
+                    {
+                        "button": 7,
+                        "kind": "dim_up",
+                        "entity": "",
+                        "scenes": [],
+                        "label": "",
+                        "color": "#FFCC00",
+                    },
+                ],
+            },
+        }
+    ]
+    return s
+
+
+@pytest.mark.parametrize("settings", [_with_lights_page()])
+async def test_lights_page_end_to_end(hass: HomeAssistant, entry, mqtt_mock, freezer) -> None:
+    scene_calls = async_mock_service(hass, "scene", "turn_on")
+    toggle_calls = async_mock_service(hass, "light", "toggle")
+    dim_calls = async_mock_service(hass, "light", "turn_on")
+    hass.states.async_set("scene.relax", "2026-01-01", {"friendly_name": "Relax"})
+    hass.states.async_set("scene.bright", "2026-01-01", {"friendly_name": "Bright"})
+    hass.states.async_set("light.island", "on", {"friendly_name": "Island", "brightness": 128})
+    hass.states.async_set("light.room", "on", {"friendly_name": "Room", "brightness": 200})
+
+    await _seen(hass, entry, mqtt_mock)
+    await _settle(hass, entry)
+
+    # Cycle scenes on button 5-2
+    _press(hass, "5-2")
+    await hass.async_block_till_done()
+    await _settle(hass, entry)
+    assert [c.data["entity_id"] for c in scene_calls] == ["scene.relax"]
+    assert _last(mqtt_mock, "buttonplus/btn_kitchen/button/5-2/led/front/rgb/set") == "#FFCC00"
+
+    _press(hass, "5-2")
+    await hass.async_block_till_done()
+    assert [c.data["entity_id"] for c in scene_calls] == ["scene.relax", "scene.bright"]
+
+    # Toggle light on button 6-2
+    _press(hass, "6-2")
+    await hass.async_block_till_done()
+    assert [c.data["entity_id"] for c in toggle_calls] == ["light.island"]
+
+    # Dim + on button 7-2 (click + longpress repeat)
+    _press(hass, "7-2")
+    await hass.async_block_till_done()
+    await _tick(hass, freezer, 1)
+    async_fire_mqtt_message(
+        hass, "buttonplus/btn_kitchen/button/7-2/pushbutton", '{"event_type":"longpress"}'
+    )
+    await hass.async_block_till_done()
+    assert [(c.data["entity_id"], c.data["brightness_step_pct"]) for c in dim_calls] == [
+        ("light.room", 10),
+        ("light.room", 10),
+    ]
