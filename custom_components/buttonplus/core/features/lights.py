@@ -11,7 +11,7 @@ from ..compositor import LedLayer, Priority
 from ..glyphs import drawable
 from ..inputs import Inputs
 from ..layout import Layout
-from ..plan import PagePlan, Problem
+from ..plan import ItemPlan, PagePlan, Problem
 from ..requirements import Requirements
 from ..settings import LightButton, LightsSettings
 
@@ -118,7 +118,63 @@ class Lights:
         return Requirements(entities=frozenset(entities), domains=frozenset(domains))
 
     def plan(self, config: LightsSettings, layout: Layout) -> PagePlan:
-        return PagePlan(items=())
+        if not layout.has_display:
+            return PagePlan(items=())
+        return PagePlan(
+            items=(
+                ItemPlan(slot="title", x=0, y=18, width=100, fontsize=2, align="center"),
+                ItemPlan(slot="detail", x=0, y=44, width=100, fontsize=4, align="center"),
+            )
+        )
+
+    def render_slots(
+        self,
+        config: LightsSettings,
+        inputs: Inputs,
+        local: Mapping[str, Any] | None = None,
+    ) -> dict[str, str]:
+        active_scene = local.get("active_scene") if local else None
+        last_entity = local.get("last_entity") if local else None
+
+        target: str | None = None
+        if isinstance(last_entity, str) and last_entity:
+            if last_entity.startswith("scene."):
+                if active_scene == last_entity:
+                    target = last_entity
+            else:
+                target = last_entity
+
+        if target is None and isinstance(active_scene, str) and active_scene:
+            target = active_scene
+        if target is None and config.dim_entity:
+            target = config.dim_entity
+        if target is None:
+            first_light = next((b.entity for b in config.buttons if b.kind == "light" and b.entity), None)
+            if first_light:
+                target = first_light
+
+        if target is None:
+            return {"title": "Lights", "detail": ""}
+
+        title = _scene_name(target, inputs)
+        if target.startswith("scene."):
+            return {"title": title, "detail": "Scene"}
+
+        st = inputs.state(target)
+        if st is None or st.state in ("unavailable", "unknown"):
+            detail = "--"
+        elif st.state == "off":
+            detail = "Off"
+        elif st.state == "on":
+            bri = st.attributes.get("brightness")
+            if isinstance(bri, int | float) and not isinstance(bri, bool):
+                pct = max(0, min(100, round(float(bri) * 100 / 255)))
+                detail = f"{pct}%"
+            else:
+                detail = "On"
+        else:
+            detail = drawable(st.state)[0]
+        return {"title": title, "detail": detail}
 
     def button_label(self, btn: LightButton, inputs: Inputs, local: Mapping[str, Any] | None = None) -> str:
         if btn.kind == "scenes":
