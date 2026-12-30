@@ -14,14 +14,18 @@ from . import notifications
 from .broker import owned_brokers
 from .features.base import Feature
 from .features.home import HOME, indicator_ref
+from .features.thermostat import BUTTON_LABELS as THERMOSTAT_BUTTON_LABELS
+from .features.thermostat import THERMOSTAT
 from .glyphs import charset, drawable
 from .layout import Layout
 from .navigation import HOME_PAGE, NAV_PAGE, Nav, nav_buttons, nav_buttons_present, nav_positions
 from .navigation import pages as page_order
 from .plan import ItemPlan, Problem
 from .requirements import Requirements
-from .settings import DeviceSettings, Indicator, Navigation
+from .settings import DeviceSettings, Indicator, Navigation, ThermostatSettings
 from .topics import LED_SIDES, button_id
+
+_FEATURES: dict[str, Feature] = {"thermostat": THERMOSTAT}
 
 __all__ = ["HOME_PAGE", "Problem"]
 
@@ -45,7 +49,10 @@ class Page:
 
 
 def pages(settings: DeviceSettings) -> list[Page]:
-    return [Page(HOME_PAGE, "home", HOME, settings.home)]
+    return [Page(HOME_PAGE, "home", HOME, settings.home)] + [
+        Page(HOME_PAGE + 1 + index, page.id, _FEATURES[page.type], page.config)
+        for index, page in enumerate(settings.pages)
+    ]
 
 
 def requirements(settings: DeviceSettings) -> Requirements:
@@ -76,6 +83,13 @@ def validate(settings: DeviceSettings, layout: Layout) -> list[Problem]:
         for i in settings.home.indicators
         if i.button in used_by_nav
     ]
+    for page in pages(settings):
+        if isinstance(page.config, ThermostatSettings):
+            problems += [
+                Problem("thermostat_button_on_navigation", f"{page.ref}/button/{role}")
+                for role, pos in page.config.buttons.assigned()
+                if pos in used_by_nav
+            ]
     order = page_order(settings)
     problems += [
         Problem("indicator_page_missing", f"{HOME.type}/{indicator_ref(i)}")
@@ -161,6 +175,7 @@ def buttons(settings: DeviceSettings, layout: Layout) -> list[dict[str, Any]]:
     With notification rules, every other button is compiled blank on every page, so a rule
     has an LED to light wherever the device is.
     """
+    used_by_nav = nav_positions(layout, settings.general.navigation) or ()
     compiled = [
         _button(button, NAV_PAGE, svg=_chevron(nav))
         for button, nav in nav_buttons(layout, settings.general.navigation).items()
@@ -170,6 +185,13 @@ def buttons(settings: DeviceSettings, layout: Layout) -> list[dict[str, Any]]:
         )
         for i in shown_indicators(settings, layout)
     ]
+    for page in pages(settings):
+        if isinstance(page.config, ThermostatSettings):
+            compiled += [
+                _button(button_id(pos, page.number), page.number, label=THERMOSTAT_BUTTON_LABELS[role])
+                for role, pos in page.config.buttons.assigned()
+                if pos in layout.buttons and pos not in used_by_nav
+            ]
     if settings.general.notifications:
         order = page_order(settings)
         taken = {

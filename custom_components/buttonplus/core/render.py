@@ -14,15 +14,16 @@ from typing import Any
 
 from . import forecast, notifications
 from .clock import clock_format, template_source
-from .compiler import buttons, shown_indicators, slot_map
+from .compiler import buttons, pages, shown_indicators, slot_map
 from .compositor import compose, led_payloads, led_slots
+from .features.thermostat import THERMOSTAT
 from .glyphs import charset, drawable
 from .indicators import has_label, label_text, led_layers
 from .inputs import Inputs
 from .layout import Layout
 from .navigation import HOME_PAGE
 from .notifications import Notice
-from .settings import DeviceSettings, Widget
+from .settings import DeviceSettings, ThermostatSettings, Widget
 from .textfit import aligned
 from .topics import Topics, button_id
 
@@ -101,6 +102,23 @@ def render(
             fontsize=widget.fontsize,
             align=widget.align,
         )
+    for page in pages(settings):
+        if isinstance(page.config, ThermostatSettings):
+            slot_values = THERMOSTAT.render_slots(page.config, inputs)
+            for item_plan in page.feature.plan(page.config, layout).items:
+                item = slots.get(f"{page.ref}/{item_plan.slot}")
+                if item is None:
+                    continue
+                glyphs = charset(item_plan.fontsize)
+                text = slot_values.get(item_plan.slot, PLACEHOLDER)
+                desired[topics.item_value_set(item)] = aligned(
+                    drawable(text, glyphs)[0],
+                    item_plan.label,
+                    drawable(item_plan.unit, glyphs)[0],
+                    width=item_plan.width,
+                    fontsize=item_plan.fontsize,
+                    align=item_plan.align,
+                )
     desired |= _button_output(settings, layout, topics, inputs, notices or {})
     return Render(desired, next_wakeup, frozenset(volatile))
 
