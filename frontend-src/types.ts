@@ -154,11 +154,29 @@ export interface WeatherSettings {
   rain_threshold: number;
 }
 
-export type PageType = "thermostat" | "weather";
+export type LightButtonKind = "scenes" | "light" | "dim_up" | "dim_down";
+
+export interface LightButton {
+  button: number;
+  kind: LightButtonKind;
+  entity: string;
+  scenes: string[];
+  label: string;
+  color: string; // "#RRGGBB"
+}
+
+export interface LightsSettings {
+  dim_entity: string;
+  dim_step: number;
+  buttons: LightButton[];
+}
+
+export type PageType = "thermostat" | "weather" | "lights";
 
 export type FeaturePage =
   | { id: string; type: "thermostat"; config: ThermostatSettings }
-  | { id: string; type: "weather"; config: WeatherSettings };
+  | { id: string; type: "weather"; config: WeatherSettings }
+  | { id: string; type: "lights"; config: LightsSettings };
 
 /** The draft as `settings/get` returns it; sections not edited here round-trip. */
 export interface Settings {

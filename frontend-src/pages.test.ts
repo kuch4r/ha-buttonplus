@@ -3,12 +3,15 @@ import defaultFixture from "../tests/fixtures/settings/default.json";
 import {
   addPage,
   assignThermostatButton,
+  defaultLightButton,
   movePage,
   newPageId,
   pageNumber,
   patchPageConfig,
   previewPageNumber,
+  removeLightButton,
   removePage,
+  setLightButton,
 } from "./pages";
 import type { PageModel, Settings } from "./types";
 
@@ -109,5 +112,28 @@ describe("feature page management", () => {
     expect(previewPageNumber(model, "home")).toBe(1);
     expect(previewPageNumber(model, "weather")).toBe(3);
     expect(previewPageNumber(model, "thermostat_2")).toBe(-1);
+  });
+
+  it("adds Lights pages and manages light button assignments", () => {
+    let s = addPage(base(), "lights");
+    s = patchPageConfig(s, "lights", { dim_entity: "light.room", dim_step: 15 });
+    s = setLightButton(s, "lights", {
+      ...defaultLightButton(6, "scenes"),
+      scenes: ["scene.relax", "scene.bright"],
+    });
+    s = setLightButton(s, "lights", { ...defaultLightButton(5, "light"), entity: "light.island" });
+    const page = s.pages![0];
+    expect(page.type).toBe("lights");
+    if (page.type === "lights") {
+      expect(page.config.dim_entity).toBe("light.room");
+      expect(page.config.dim_step).toBe(15);
+      expect(page.config.buttons.map((b) => [b.button, b.kind])).toEqual([
+        [5, "light"],
+        [6, "scenes"],
+      ]);
+    }
+    s = removeLightButton(s, "lights", 5);
+    const after = s.pages![0];
+    expect(after.type === "lights" && after.config.buttons.map((b) => b.button)).toEqual([6]);
   });
 });
