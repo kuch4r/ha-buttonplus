@@ -158,8 +158,14 @@ export class BpButtonsTab extends LitElement {
               return;
             }
             const patch: Partial<Indicator> = { condition: null };
-            if (i.action.kind === "toggle" && !i.action.entity && i.condition?.entity) {
-              patch.action = { ...i.action, entity: i.condition.entity };
+            const condEntity = i.condition?.entity;
+            if (
+              i.action.kind === "toggle" &&
+              !i.action.entity &&
+              condEntity &&
+              TOGGLEABLE.includes(condEntity.split(".")[0])
+            ) {
+              patch.action = { ...i.action, entity: condEntity };
             }
             this._patch(i, patch);
           }}

@@ -225,13 +225,19 @@ it("supports an action-only button without status display, and toggling status o
   expect(field("kind")).toBeNull();
 });
 
-it("carries an inherited toggle entity to the action when disabling status display", async () => {
+it("carries an inherited toggleable entity to the action when disabling status display, but not read-only sensors", async () => {
   const { change, shown } = await mount(5);
   await change("action", "toggle");
   expect(shown().action).toEqual({ kind: "toggle", entity: "" });
   await change("show_status", false);
   expect(shown().condition).toBeNull();
   expect(shown().action).toEqual({ kind: "toggle", entity: "climate.living" });
+
+  await change("show_status", true);
+  await change("entity", "sensor.t");
+  await change("action_entity", "");
+  await change("show_status", false);
+  expect(shown().action).toEqual({ kind: "toggle", entity: "" });
 });
 
 it("disables every field while applying", async () => {
