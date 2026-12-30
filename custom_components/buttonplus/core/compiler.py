@@ -14,6 +14,7 @@ from . import notifications
 from .broker import owned_brokers
 from .features.base import Feature
 from .features.home import HOME, indicator_ref
+from .features.lights import LIGHTS
 from .features.thermostat import BUTTON_LABELS as THERMOSTAT_BUTTON_LABELS
 from .features.thermostat import THERMOSTAT
 from .features.weather import WEATHER
@@ -23,10 +24,10 @@ from .navigation import HOME_PAGE, NAV_PAGE, Nav, nav_buttons, nav_buttons_prese
 from .navigation import pages as page_order
 from .plan import ItemPlan, Problem
 from .requirements import Requirements
-from .settings import DeviceSettings, Indicator, Navigation, ThermostatSettings
+from .settings import DeviceSettings, Indicator, LightsSettings, Navigation, ThermostatSettings
 from .topics import LED_SIDES, button_id
 
-_FEATURES: dict[str, Feature] = {"thermostat": THERMOSTAT, "weather": WEATHER}
+_FEATURES: dict[str, Feature] = {"thermostat": THERMOSTAT, "weather": WEATHER, "lights": LIGHTS}
 
 __all__ = ["HOME_PAGE", "Problem"]
 
@@ -90,6 +91,12 @@ def validate(settings: DeviceSettings, layout: Layout) -> list[Problem]:
                 Problem("thermostat_button_on_navigation", f"{page.ref}/button/{role}")
                 for role, pos in page.config.buttons.assigned()
                 if pos in used_by_nav
+            ]
+        elif isinstance(page.config, LightsSettings):
+            problems += [
+                Problem("lights_button_on_navigation", f"{page.ref}/button/{btn.button}")
+                for btn in page.config.buttons
+                if btn.button in used_by_nav
             ]
     order = page_order(settings)
     problems += [
@@ -197,6 +204,16 @@ def buttons(settings: DeviceSettings, layout: Layout) -> list[dict[str, Any]]:
                 _button(button_id(pos, page.number), page.number, label=assigned.get(pos, ""))
                 for pos in layout.buttons
                 if pos not in used_by_nav
+            ]
+        elif isinstance(page.config, LightsSettings):
+            compiled += [
+                _button(
+                    button_id(btn.button, page.number),
+                    page.number,
+                    label=drawable(btn.label)[0] if btn.label else "",
+                )
+                for btn in page.config.buttons
+                if btn.button in layout.buttons and btn.button not in used_by_nav
             ]
     if settings.general.notifications:
         order = page_order(settings)

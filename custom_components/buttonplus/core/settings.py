@@ -24,7 +24,8 @@ PRESS_ACTIONS = ("none", "toggle", "run", "page")
 RUNNABLE = ("script", "scene")
 CONDITIONS = ("on", "equals", "above", "below", "template")
 ALIGNMENTS = ("left", "center", "right")
-PAGE_TYPES = ("thermostat", "weather")
+PAGE_TYPES = ("thermostat", "weather", "lights")
+LIGHT_BUTTON_KINDS = ("scenes", "light", "dim_up", "dim_down")
 
 
 @dataclass(frozen=True)
@@ -438,12 +439,98 @@ class WeatherSettings:
 
 
 @dataclass(frozen=True)
+class LightButton:
+    """One physical button assignment on a Lights feature page."""
+
+    button: int
+    kind: str
+    entity: str = ""
+    scenes: tuple[str, ...] = ()
+    label: str = ""
+    color: int = 0xFFCC00
+
+    @classmethod
+    def from_dict(cls, data: dict[str, Any]) -> LightButton:
+        data = _dict(data)
+        kind = _choice(data.get("kind"), LIGHT_BUTTON_KINDS)
+        entity = data.get("entity", "")
+        if not isinstance(entity, str):
+            raise SettingsError(f"Light button entity must be text, got {entity!r}")
+        if entity:
+            _entity_id(entity)
+        raw_scenes = _list(data.get("scenes", []))
+        scenes: list[str] = []
+        for s in raw_scenes:
+            if not isinstance(s, str):
+                raise SettingsError(f"Light button scene must be text, got {s!r}")
+            if s:
+                _entity_id(s)
+                if s in scenes:
+                    raise SettingsError(f"Duplicate scene on button: {s!r}")
+                scenes.append(s)
+        label = data.get("label", "")
+        if not isinstance(label, str):
+            raise SettingsError(f"Light button label must be text, got {label!r}")
+        return cls(
+            button=_int(data.get("button"), 1, 64),
+            kind=kind,
+            entity=entity,
+            scenes=tuple(scenes),
+            label=label,
+            color=_color(data.get("color", "#FFCC00")),
+        )
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "button": self.button,
+            "kind": self.kind,
+            "entity": self.entity,
+            "scenes": list(self.scenes),
+            "label": self.label,
+            "color": _hex(self.color),
+        }
+
+
+@dataclass(frozen=True)
+class LightsSettings:
+    """Configuration for one Lights feature page."""
+
+    dim_entity: str = ""
+    dim_step: int = 10
+    buttons: tuple[LightButton, ...] = ()
+
+    @classmethod
+    def from_dict(cls, data: dict[str, Any]) -> LightsSettings:
+        data = _dict(data)
+        dim_entity = data.get("dim_entity", "")
+        if not isinstance(dim_entity, str):
+            raise SettingsError(f"Lights dim_entity must be text, got {dim_entity!r}")
+        if dim_entity:
+            _entity_id(dim_entity)
+        buttons = tuple(LightButton.from_dict(b) for b in _list(data.get("buttons", [])))
+        if len({b.button for b in buttons}) != len(buttons):
+            raise SettingsError("A button can have only one assignment on a Lights page")
+        return cls(
+            dim_entity=dim_entity,
+            dim_step=_int(data.get("dim_step", 10), 1, 50),
+            buttons=buttons,
+        )
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "dim_entity": self.dim_entity,
+            "dim_step": self.dim_step,
+            "buttons": [b.to_dict() for b in self.buttons],
+        }
+
+
+@dataclass(frozen=True)
 class FeaturePage:
     """One enabled feature page after Home."""
 
     id: str
     type: str
-    config: ThermostatSettings | WeatherSettings
+    config: ThermostatSettings | WeatherSettings | LightsSettings
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> FeaturePage:
@@ -453,11 +540,13 @@ class FeaturePage:
             raise SettingsError(f"Invalid feature page id: {page_id!r}")
         page_type = _choice(data.get("type"), PAGE_TYPES)
         cfg_data = data.get("config", {})
-        config: ThermostatSettings | WeatherSettings = (
-            WeatherSettings.from_dict(cfg_data)
-            if page_type == "weather"
-            else ThermostatSettings.from_dict(cfg_data)
-        )
+        config: ThermostatSettings | WeatherSettings | LightsSettings
+        if page_type == "weather":
+            config = WeatherSettings.from_dict(cfg_data)
+        elif page_type == "lights":
+            config = LightsSettings.from_dict(cfg_data)
+        else:
+            config = ThermostatSettings.from_dict(cfg_data)
         return cls(id=page_id, type=page_type, config=config)
 
     def to_dict(self) -> dict[str, Any]:
