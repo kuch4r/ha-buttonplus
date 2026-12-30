@@ -17,6 +17,7 @@ from ..settings import LightButton, LightsSettings
 
 _DIM_LABELS = {"dim_up": "+", "dim_down": "-"}
 SCENE_SETTLE_SECONDS = 3
+DIM_REPEAT_INTERVAL = timedelta(milliseconds=300)
 
 
 def _scene_name(entity_id: str, inputs: Inputs) -> str:
@@ -218,7 +219,75 @@ class Lights:
                 updated.pop("scene_settle_until", None)
             updated["last_entity"] = btn.entity
             return [SetLocal(page_ref, updated), CallService("light", "toggle", btn.entity)]
+        if btn.kind in ("dim_up", "dim_down"):
+            return self._dim_actions(config, page_ref, btn.kind, inputs, local, now=now, is_repeat=False)
         return []
+
+    def on_repeat(
+        self,
+        config: LightsSettings,
+        page_ref: str,
+        button_pos: int,
+        inputs: Inputs,
+        local: Mapping[str, Any] | None = None,
+        now: datetime | None = None,
+    ) -> list[Action]:
+        btn = next((b for b in config.buttons if b.button == button_pos), None)
+        if btn is None or btn.kind not in ("dim_up", "dim_down"):
+            return []
+        return self._dim_actions(config, page_ref, btn.kind, inputs, local, now=now, is_repeat=True)
+
+    def _dim_actions(
+        self,
+        config: LightsSettings,
+        page_ref: str,
+        kind: str,
+        inputs: Inputs,
+        local: Mapping[str, Any] | None,
+        *,
+        now: datetime | None,
+        is_repeat: bool,
+    ) -> list[Action]:
+        if not config.dim_entity:
+            return []
+        updated = dict(local) if local else {}
+        if is_repeat and now is not None:
+            last_raw = updated.get("last_dim_at")
+            if isinstance(last_raw, str):
+                try:
+                    last_at = datetime.fromisoformat(last_raw)
+                except ValueError:
+                    last_at = None
+                if last_at is not None and (now - last_at) < DIM_REPEAT_INTERVAL:
+                    return []
+        active_scene = updated.get("active_scene")
+        snapshot = updated.get("scene_snapshot")
+        in_snapshot = isinstance(snapshot, dict) and config.dim_entity in snapshot
+        in_scene = isinstance(active_scene, str) and config.dim_entity in _scene_light_ids(
+            active_scene, inputs
+        )
+        st = inputs.state(config.dim_entity)
+        bri = st.attributes.get("brightness") if st is not None else None
+        is_noop = (
+            st is not None
+            and (
+                (kind == "dim_up" and st.state == "on" and isinstance(bri, int | float) and bri >= 255)
+                or (kind == "dim_down" and st.state == "off")
+            )
+        )
+        if (in_snapshot or in_scene) and not is_noop:
+            updated.pop("active_scene", None)
+            updated.pop("active_scene_button", None)
+            updated.pop("scene_snapshot", None)
+            updated.pop("scene_settle_until", None)
+        step = config.dim_step if kind == "dim_up" else -config.dim_step
+        updated["last_entity"] = config.dim_entity
+        if now is not None:
+            updated["last_dim_at"] = now.isoformat()
+        return [
+            SetLocal(page_ref, updated),
+            CallService("light", "turn_on", config.dim_entity, {"brightness_step_pct": step}),
+        ]
 
 
 LIGHTS = Lights()

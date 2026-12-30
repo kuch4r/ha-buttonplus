@@ -17,7 +17,7 @@ from ..core.actions import Acknowledge, CallService, SetLocal, SetPage, Wake
 from ..core.inputs import Inputs
 from ..core.layout import Layout
 from ..core.navigation import nav_buttons, pages
-from ..core.presses import PressInput, page_actions, route
+from ..core.presses import PressInput, page_actions, page_repeat_actions, route
 from ..core.settings import DeviceSettings
 from ..core.topics import Press
 from .page_tracker import PageTracker
@@ -48,6 +48,7 @@ class PressRouter:
         self._wake = wake
         self._acknowledge = acknowledge
         self._set_local = set_local
+        self._suppressed_holds: set[str] = set()
 
     @callback
     def handle(
@@ -65,8 +66,13 @@ class PressRouter:
         """`settings` are the applied ones; None while nothing may be published."""
         self._pages.press(button)
         async_dispatcher_send(self._hass, self._signal, button, press)
+        if press is Press.RELEASE:
+            self._suppressed_holds.discard(button)
         if settings is None:
             return
+        if press is Press.LONG and button in self._suppressed_holds:
+            return
+        now = dt_util.utcnow()
         actions = route(
             PressInput(
                 button=button,
@@ -76,9 +82,15 @@ class PressRouter:
                 order=pages(settings),
                 screen_off=screen_off,
                 pending_ack=pending_ack,
-                actions=page_actions(settings, layout, inputs, local, now=dt_util.utcnow()),
+                actions=page_actions(settings, layout, inputs, local, now=now),
+                repeat_actions=page_repeat_actions(settings, layout, inputs, local, now=now),
             )
         )
+        if press is Press.CLICK:
+            if any(isinstance(a, Wake | Acknowledge) for a in actions):
+                self._suppressed_holds.add(button)
+            else:
+                self._suppressed_holds.discard(button)
         for action in actions:
             if isinstance(action, SetPage):
                 self._set_page(action.page)

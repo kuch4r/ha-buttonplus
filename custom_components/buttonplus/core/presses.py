@@ -33,9 +33,16 @@ class PressInput:
     screen_off: bool = False
     pending_ack: str | None = None
     actions: Mapping[str, Action | Sequence[Action]] = field(default_factory=dict)
+    repeat_actions: Mapping[str, Action | Sequence[Action]] = field(default_factory=dict)
 
 
 def route(press: PressInput) -> list[Action]:
+    if press.event is Press.LONG:
+        if press.screen_off or press.pending_ack is not None or press.button in press.nav:
+            return []
+        if (action := press.repeat_actions.get(press.button)) is not None:
+            return list(action) if isinstance(action, list | tuple) else [action]
+        return []
     if press.event is not Press.CLICK:
         return []
     if press.screen_off:
@@ -73,6 +80,30 @@ def page_actions(
             for btn in page.config.buttons:
                 if btn.button in layout.buttons and btn.button not in used_by_nav:
                     result = LIGHTS.on_press(
+                        page.config, page.ref, btn.button, resolved_inputs, page_local, now=now
+                    )
+                    if result:
+                        actions[button_id(btn.button, page.number)] = result
+    return actions
+
+
+def page_repeat_actions(
+    settings: DeviceSettings,
+    layout: Layout,
+    inputs: Inputs | None = None,
+    local: Mapping[str, Mapping[str, Any]] | None = None,
+    now: datetime | None = None,
+) -> dict[str, list[Action]]:
+    """Compiled button id -> repeat action(s) fired on `Press.LONG` while held."""
+    actions: dict[str, list[Action]] = {}
+    used_by_nav = nav_positions(layout, settings.general.navigation) or ()
+    resolved_inputs = inputs or Inputs()
+    for page in pages(settings):
+        if isinstance(page.config, LightsSettings):
+            page_local = local.get(page.ref) if local else None
+            for btn in page.config.buttons:
+                if btn.button in layout.buttons and btn.button not in used_by_nav:
+                    result = LIGHTS.on_repeat(
                         page.config, page.ref, btn.button, resolved_inputs, page_local, now=now
                     )
                     if result:
