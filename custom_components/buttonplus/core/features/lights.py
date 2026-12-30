@@ -150,6 +150,10 @@ class Lights:
         for btn in config.buttons:
             if btn.kind == "scenes" and active_btn == btn.button:
                 layers.append(LedLayer(btn.button, "front", btn.color, Priority.FEATURE, page_number))
+            elif btn.kind == "light" and btn.entity:
+                st = inputs.state(btn.entity)
+                if st is not None and st.state == "on":
+                    layers.append(LedLayer(btn.button, "front", btn.color, Priority.FEATURE, page_number))
         return layers
 
     def on_press(
@@ -189,6 +193,12 @@ class Lights:
             else:
                 updated.pop("scene_settle_until", None)
             return [SetLocal(page_ref, updated), CallService("scene", "turn_on", scene_id)]
+        if btn.kind == "light":
+            if not btn.entity:
+                return []
+            updated = dict(local) if local else {}
+            updated["last_entity"] = btn.entity
+            return [SetLocal(page_ref, updated), CallService("light", "toggle", btn.entity)]
         return []
 
 
