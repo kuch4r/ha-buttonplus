@@ -25,7 +25,9 @@ def _scene_name(entity_id: str, inputs: Inputs) -> str:
     if state is not None:
         friendly = state.attributes.get("friendly_name")
         if isinstance(friendly, str) and friendly.strip():
-            return drawable(friendly.strip())[0]
+            rendered = drawable(friendly.strip())[0]
+            if rendered:
+                return rendered
     slug = entity_id.split(".", 1)[-1].replace("_", " ").strip()
     return drawable(slug.title() if slug else entity_id)[0]
 
@@ -133,19 +135,27 @@ class Lights:
         inputs: Inputs,
         local: Mapping[str, Any] | None = None,
     ) -> dict[str, str]:
+        configured_lights = {
+            e for e in (config.dim_entity, *(b.entity for b in config.buttons if b.kind == "light")) if e
+        }
+        configured_scenes = {s for b in config.buttons if b.kind == "scenes" for s in b.scenes}
+
         active_scene = local.get("active_scene") if local else None
         last_entity = local.get("last_entity") if local else None
+        last_light = local.get("last_light") if local else None
 
         target: str | None = None
         if isinstance(last_entity, str) and last_entity:
             if last_entity.startswith("scene."):
-                if active_scene == last_entity:
+                if active_scene == last_entity and last_entity in configured_scenes:
                     target = last_entity
-            else:
+            elif last_entity in configured_lights:
                 target = last_entity
 
-        if target is None and isinstance(active_scene, str) and active_scene:
+        if target is None and isinstance(active_scene, str) and active_scene in configured_scenes:
             target = active_scene
+        if target is None and isinstance(last_light, str) and last_light in configured_lights:
+            target = last_light
         if target is None and config.dim_entity:
             target = config.dim_entity
         if target is None:
@@ -255,6 +265,7 @@ class Lights:
                 return []
             updated = dict(local) if local else {}
             updated["last_entity"] = btn.entity
+            updated["last_light"] = btn.entity
             return [SetLocal(page_ref, updated), CallService("light", "toggle", btn.entity)]
         if btn.kind in ("dim_up", "dim_down"):
             return self._dim_actions(config, page_ref, btn.kind, local, now=now, is_repeat=False)
@@ -298,6 +309,7 @@ class Lights:
                     return []
         step = config.dim_step if kind == "dim_up" else -config.dim_step
         updated["last_entity"] = config.dim_entity
+        updated["last_light"] = config.dim_entity
         if now is not None:
             updated["last_dim_at"] = now.isoformat()
         return [

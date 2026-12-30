@@ -120,3 +120,31 @@ def test_lights_screen_handles_on_without_brightness_and_unavailable() -> None:
 
     empty_cfg = LightsSettings()
     assert LIGHTS.render_slots(empty_cfg, Inputs()) == {"title": "Lights", "detail": ""}
+
+
+def test_lights_screen_preserves_last_light_ignores_removed_and_falls_back_on_undrawable_name() -> None:
+    cfg = LightsSettings(
+        dim_entity="light.room",
+        buttons=(
+            LightButton(button=1, kind="light", entity="light.island"),
+            LightButton(button=2, kind="scenes", scenes=("scene.dinner",)),
+        ),
+    )
+    inp = Inputs(
+        states={
+            "light.island": EntityState("on", {"friendly_name": "💡💡", "brightness": 128}),
+            "light.room": EntityState("off", {"friendly_name": "Room"}),
+            "scene.dinner": EntityState("ok", {"friendly_name": "Dinner"}),
+        }
+    )
+    # After scene clears, falls back to last_light (light.island) and falls back to slug for emoji-only name
+    slots = LIGHTS.render_slots(
+        cfg, inp, local={"last_entity": "scene.dinner", "last_light": "light.island"}
+    )
+    assert slots == {"title": "Island", "detail": "50%"}
+
+    # Removed light in local state is ignored, falling back to dim_entity
+    slots_removed = LIGHTS.render_slots(
+        cfg, inp, local={"last_entity": "light.deleted", "last_light": "light.deleted"}
+    )
+    assert slots_removed == {"title": "Room", "detail": "Off"}

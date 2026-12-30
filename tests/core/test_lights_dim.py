@@ -62,13 +62,19 @@ def test_dim_up_and_down_emit_relative_brightness_step_pct() -> None:
     )
     up = LIGHTS.on_press(cfg, "lights", 1, Inputs(), None, now=NOW)
     assert up == [
-        SetLocal("lights", {"last_entity": "light.room", "last_dim_at": NOW.isoformat()}),
+        SetLocal(
+            "lights",
+            {"last_entity": "light.room", "last_light": "light.room", "last_dim_at": NOW.isoformat()},
+        ),
         CallService("light", "turn_on", "light.room", {"brightness_step_pct": 15}),
     ]
 
     down = LIGHTS.on_press(cfg, "lights", 2, Inputs(), None, now=NOW)
     assert down == [
-        SetLocal("lights", {"last_entity": "light.room", "last_dim_at": NOW.isoformat()}),
+        SetLocal(
+            "lights",
+            {"last_entity": "light.room", "last_light": "light.room", "last_dim_at": NOW.isoformat()},
+        ),
         CallService("light", "turn_on", "light.room", {"brightness_step_pct": -15}),
     ]
 
