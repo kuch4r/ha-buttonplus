@@ -1,0 +1,150 @@
+// @vitest-environment happy-dom
+import { afterEach, describe, expect, it } from "vitest";
+import defaultFixture from "../tests/fixtures/settings/default.json";
+import "./bp-pages-tab";
+import type { BpPagesTab } from "./bp-pages-tab";
+import type { Settings } from "./types";
+
+const base = (): Settings => structuredClone(defaultFixture) as Settings;
+
+afterEach(() => {
+  document.body.innerHTML = "";
+});
+
+async function mount(settings: Settings, selectedPage = "home"): Promise<BpPagesTab> {
+  const el = document.createElement("bp-pages-tab") as BpPagesTab;
+  el.settings = settings;
+  el.buttons = [2, 3, 5, 6, 7, 8];
+  el.navigation = [2, 3];
+  el.entities = ["climate.kitchen", "weather.home", "sensor.outdoor", "sensor.pm25"];
+  el.selectedPage = selectedPage;
+  document.body.appendChild(el);
+  await el.updateComplete;
+  return el;
+}
+
+describe("bp-pages-tab", () => {
+  it("adds Thermostat and Weather pages and edits their forms", async () => {
+    let current = base();
+    let selected = "home";
+    const el = await mount(current, selected);
+    el.addEventListener("settings-changed", (e) => {
+      current = (e as CustomEvent<{ settings: Settings }>).detail.settings;
+      el.settings = current;
+    });
+    el.addEventListener("page-selected", (e) => {
+      selected = (e as CustomEvent<{ pageId: string }>).detail.pageId;
+      el.selectedPage = selected;
+    });
+
+    // Add a Thermostat page
+    const addButtons = Array.from(el.shadowRoot!.querySelectorAll<HTMLButtonElement>("button.add"));
+    addButtons[0].click();
+    await el.updateComplete;
+    expect(selected).toBe("thermostat");
+    expect(current.pages).toHaveLength(1);
+
+    // Edit climate entity and assign '+' button
+    const entityInput = el.shadowRoot!.querySelector<HTMLInputElement>('input[name="entity"]')!;
+    entityInput.value = "climate.kitchen";
+    entityInput.dispatchEvent(new Event("change"));
+    await el.updateComplete;
+
+    const upSelect = el.shadowRoot!.querySelector<HTMLSelectElement>('select[name="btn_up"]')!;
+    upSelect.value = "5";
+    upSelect.dispatchEvent(new Event("change"));
+    await el.updateComplete;
+
+    const first = current.pages![0];
+    expect(first.type).toBe("thermostat");
+    if (first.type === "thermostat") {
+      expect(first.config.entity).toBe("climate.kitchen");
+      expect(first.config.buttons.up).toBe(5);
+    }
+
+    // Add a second Thermostat and verify its button selector resets instead of keeping page 1's value
+    addButtons[0].click();
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelector<HTMLSelectElement>('select[name="btn_up"]')!.value).toBe("");
+
+    // Add a Weather page
+    addButtons[1].click();
+    await el.updateComplete;
+    expect(current.pages?.map((p) => p.id)).toEqual(["thermostat", "thermostat_2", "weather"]);
+    expect(selected).toBe("weather");
+
+    // Edit Weather rain threshold
+    const threshold = el.shadowRoot!.querySelector<HTMLInputElement>('input[name="rain_threshold"]')!;
+    threshold.value = "65";
+    threshold.dispatchEvent(new Event("change"));
+    await el.updateComplete;
+    const weather = current.pages![2];
+    expect(weather.type).toBe("weather");
+    if (weather.type === "weather") {
+      expect(weather.config.rain_threshold).toBe(65);
+    }
+
+    // Reorder Weather left and remove thermostat_2
+    el.shadowRoot!.querySelector<HTMLButtonElement>('button[aria-label="Move weather left"]')!.click();
+    await el.updateComplete;
+    expect(current.pages?.map((p) => p.id)).toEqual(["thermostat", "weather", "thermostat_2"]);
+
+    el.shadowRoot!.querySelector<HTMLButtonElement>('button[aria-label="Remove thermostat_2"]')!.click();
+    await el.updateComplete;
+    expect(current.pages?.map((p) => p.id)).toEqual(["thermostat", "weather"]);
+  });
+
+  it("keeps a navigation-reserved thermostat button visible so it can be cleared", async () => {
+    let current = base();
+    current = {
+      ...current,
+      pages: [
+        {
+          id: "thermostat",
+          type: "thermostat",
+          config: {
+            entity: "climate.kitchen",
+            step: 0.5,
+            window_sensors: [],
+            vacation_presets: ["away"],
+            pm25_entity: "",
+            co2_entity: "",
+            buttons: { up: 2, down: null, power: null, mode: null },
+          },
+        },
+        {
+          id: "thermostat_2",
+          type: "thermostat",
+          config: {
+            entity: "climate.bedroom",
+            step: 0.5,
+            window_sensors: [],
+            vacation_presets: ["away"],
+            pm25_entity: "",
+            co2_entity: "",
+            buttons: { up: 3, down: null, power: null, mode: null },
+          },
+        },
+      ],
+    };
+    const el = await mount(current, "thermostat");
+    el.addEventListener("settings-changed", (e) => {
+      current = (e as CustomEvent<{ settings: Settings }>).detail.settings;
+      el.settings = current;
+    });
+    const upSelect = el.shadowRoot!.querySelector<HTMLSelectElement>('select[name="btn_up"]')!;
+    expect(upSelect.value).toBe("2");
+    el.selectedPage = "thermostat_2";
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelector<HTMLSelectElement>('select[name="btn_up"]')!.value).toBe("3");
+    el.selectedPage = "thermostat";
+    await el.updateComplete;
+    const backSelect = el.shadowRoot!.querySelector<HTMLSelectElement>('select[name="btn_up"]')!;
+    expect(backSelect.value).toBe("2");
+    backSelect.value = "";
+    backSelect.dispatchEvent(new Event("change"));
+    await el.updateComplete;
+    const page = current.pages![0];
+    expect(page.type === "thermostat" && page.config.buttons.up).toBeNull();
+  });
+});
