@@ -32,8 +32,17 @@ def _scene_name(entity_id: str, inputs: Inputs) -> str:
 def _light_fingerprint(entity_id: str, inputs: Inputs) -> list[Any]:
     state = inputs.state(entity_id)
     if state is None:
-        return [None, None]
-    return [state.state, state.attributes.get("brightness")]
+        return [None, None, None, None, None, None, None]
+    attrs = state.attributes
+    return [
+        state.state,
+        attrs.get("brightness"),
+        attrs.get("color_temp_kelvin"),
+        attrs.get("color_temp"),
+        attrs.get("rgb_color"),
+        attrs.get("hs_color"),
+        attrs.get("xy_color"),
+    ]
 
 
 def _scene_light_ids(scene_id: str, inputs: Inputs) -> tuple[str, ...]:

@@ -103,7 +103,7 @@ def test_single_scene_press_activates_scene_and_sets_local_state() -> None:
     assert actions[0].page == "lights"
     assert actions[0].value["active_scene"] == "scene.dinner"
     assert actions[0].value["active_scene_button"] == 1
-    assert actions[0].value["scene_snapshot"] == {"light.table": ["on", 180]}
+    assert actions[0].value["scene_snapshot"]["light.table"][:2] == ["on", 180]
     assert actions[1] == CallService("scene", "turn_on", "scene.dinner")
 
 
@@ -182,6 +182,22 @@ def test_reconcile_local_clears_active_scene_when_scene_light_changes() -> None:
     assert "active_scene_button" not in cleared
     assert "scene_snapshot" not in cleared
 
+    # Color / color-temp change at same brightness -> also clears active scene
+    inp_color_before = _inputs(
+        {
+            "scene.dinner": EntityState("2026-06-15", {"entity_id": ["light.table"]}),
+            "light.table": EntityState("on", {"brightness": 180, "color_temp_kelvin": 2700}),
+        }
+    )
+    local_color = LIGHTS.on_press(cfg, "lights", 1, inp_color_before, None)[0].value  # type: ignore[union-attr]
+    inp_color_after = _inputs(
+        {
+            "scene.dinner": EntityState("2026-06-15", {"entity_id": ["light.table"]}),
+            "light.table": EntityState("on", {"brightness": 180, "color_temp_kelvin": 4000}),
+        }
+    )
+    assert "active_scene" not in reconcile_local(cfg, inp_color_after, local_color)
+
 
 def test_reconcile_local_absorbs_scene_transitions_during_settle_window() -> None:
     cfg = LightsSettings(buttons=(LightButton(button=1, kind="scenes", scenes=("scene.dinner",)),))
@@ -202,7 +218,7 @@ def test_reconcile_local_absorbs_scene_transitions_during_settle_window() -> Non
     )
     during = reconcile_local(cfg, inp_settled, local, now=NOW + timedelta(seconds=1))
     assert during["active_scene"] == "scene.dinner"
-    assert during["scene_snapshot"] == {"light.table": ["on", 180]}
+    assert during["scene_snapshot"]["light.table"][:2] == ["on", 180]
 
     # 10s later: same state -> still active
     after_same = reconcile_local(cfg, inp_settled, during, now=NOW + timedelta(seconds=10))
