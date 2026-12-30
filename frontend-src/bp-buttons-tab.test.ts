@@ -225,6 +225,15 @@ it("supports an action-only button without status display, and toggling status o
   expect(field("kind")).toBeNull();
 });
 
+it("carries an inherited toggle entity to the action when disabling status display", async () => {
+  const { change, shown } = await mount(5);
+  await change("action", "toggle");
+  expect(shown().action).toEqual({ kind: "toggle", entity: "" });
+  await change("show_status", false);
+  expect(shown().condition).toBeNull();
+  expect(shown().action).toEqual({ kind: "toggle", entity: "climate.living" });
+});
+
 it("disables every field while applying", async () => {
   const { el, root } = await mount(5);
   el.disabled = true;

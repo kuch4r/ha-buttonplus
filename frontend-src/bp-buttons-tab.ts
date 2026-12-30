@@ -152,7 +152,17 @@ export class BpButtonsTab extends LitElement {
           name="show_status"
           .checked=${live(cond !== null)}
           ?disabled=${this.disabled}
-          @change=${(e: Event) => this._patch(i, { condition: checked(e) ? defaultCondition() : null })}
+          @change=${(e: Event) => {
+            if (checked(e)) {
+              this._patch(i, { condition: defaultCondition() });
+              return;
+            }
+            const patch: Partial<Indicator> = { condition: null };
+            if (i.action.kind === "toggle" && !i.action.entity && i.condition?.entity) {
+              patch.action = { ...i.action, entity: i.condition.entity };
+            }
+            this._patch(i, patch);
+          }}
         />Show status on LED</label
       >
       ${cond
