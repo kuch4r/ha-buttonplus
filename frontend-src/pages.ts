@@ -1,5 +1,8 @@
 import type {
   FeaturePage,
+  LightButton,
+  LightButtonKind,
+  LightsSettings,
   PageModel,
   PageType,
   Settings,
@@ -13,6 +16,13 @@ export const THERMOSTAT_ROLES: [keyof ThermostatButtons, string][] = [
   ["down", "- (lower target)"],
   ["power", "On/Off"],
   ["mode", "Mode cycle"],
+];
+
+export const LIGHT_BUTTON_KINDS: [LightButtonKind, string][] = [
+  ["scenes", "Scene / cycle"],
+  ["light", "Light toggle"],
+  ["dim_up", "Dim +"],
+  ["dim_down", "Dim -"],
 ];
 
 export const defaultThermostatConfig = (): ThermostatSettings => ({
@@ -29,6 +39,21 @@ export const defaultWeatherConfig = (): WeatherSettings => ({
   entity: "",
   temperature_entity: "",
   rain_threshold: 50,
+});
+
+export const defaultLightsConfig = (): LightsSettings => ({
+  dim_entity: "",
+  dim_step: 10,
+  buttons: [],
+});
+
+export const defaultLightButton = (button: number, kind: LightButtonKind = "light"): LightButton => ({
+  button,
+  kind,
+  entity: "",
+  scenes: [],
+  label: "",
+  color: "#FFCC00",
 });
 
 export function featurePages(settings: Settings): FeaturePage[] {
@@ -49,7 +74,9 @@ export function addPage(settings: Settings, type: PageType): Settings {
   const page: FeaturePage =
     type === "thermostat"
       ? { id, type, config: defaultThermostatConfig() }
-      : { id, type, config: defaultWeatherConfig() };
+      : type === "weather"
+        ? { id, type, config: defaultWeatherConfig() }
+        : { id, type, config: defaultLightsConfig() };
   return { ...settings, pages: [...pages, page] };
 }
 
@@ -90,7 +117,7 @@ export function movePage(settings: Settings, id: string, delta: -1 | 1): Setting
 export function patchPageConfig(
   settings: Settings,
   id: string,
-  patch: Partial<ThermostatSettings> | Partial<WeatherSettings>,
+  patch: Partial<ThermostatSettings> | Partial<WeatherSettings> | Partial<LightsSettings>,
 ): Settings {
   return {
     ...settings,
@@ -99,7 +126,32 @@ export function patchPageConfig(
       if (p.type === "thermostat") {
         return { ...p, config: { ...p.config, ...(patch as Partial<ThermostatSettings>) } };
       }
-      return { ...p, config: { ...p.config, ...(patch as Partial<WeatherSettings>) } };
+      if (p.type === "weather") {
+        return { ...p, config: { ...p.config, ...(patch as Partial<WeatherSettings>) } };
+      }
+      return { ...p, config: { ...p.config, ...(patch as Partial<LightsSettings>) } };
+    }),
+  };
+}
+
+export function setLightButton(settings: Settings, id: string, btn: LightButton): Settings {
+  return {
+    ...settings,
+    pages: featurePages(settings).map((p) => {
+      if (p.id !== id || p.type !== "lights") return p;
+      const others = p.config.buttons.filter((b) => b.button !== btn.button);
+      const buttons = [...others, btn].sort((a, b) => a.button - b.button);
+      return { ...p, config: { ...p.config, buttons } };
+    }),
+  };
+}
+
+export function removeLightButton(settings: Settings, id: string, pos: number): Settings {
+  return {
+    ...settings,
+    pages: featurePages(settings).map((p) => {
+      if (p.id !== id || p.type !== "lights") return p;
+      return { ...p, config: { ...p.config, buttons: p.config.buttons.filter((b) => b.button !== pos) } };
     }),
   };
 }
@@ -134,10 +186,15 @@ export function pageNumber(settings: Settings, id: string): number {
 
 /**
  * Resolve the page number in the saved preview model by slot prefix (`<id>/...`).
- * Avoids showing another feature when pages are reordered or added before Apply.
+ * Falls back to button page numbers on display-less devices without screen items.
  */
-export function previewPageNumber(model: PageModel | undefined, id: string): number {
+export function previewPageNumber(model: PageModel | undefined, id: string, settings?: Settings): number {
   if (id === "home") return 1;
   const item = model?.items.find((i) => i.slot.startsWith(`${id}/`));
-  return item ? item.page : -1;
+  if (item) return item.page;
+  if (settings && model && !model.items.some((i) => i.page > 1)) {
+    const n = pageNumber(settings, id);
+    if (model.buttons.some((b) => b.page === n)) return n;
+  }
+  return -1;
 }

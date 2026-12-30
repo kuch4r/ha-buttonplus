@@ -2,16 +2,27 @@ import { LitElement, css, html, nothing } from "lit";
 import { entityField, textField, type EntityContext } from "./fields";
 import { num } from "./form";
 import {
+  LIGHT_BUTTON_KINDS,
   THERMOSTAT_ROLES,
   addPage,
   assignThermostatButton,
+  defaultLightButton,
   featurePages,
   movePage,
   newPageId,
   patchPageConfig,
+  removeLightButton,
   removePage,
+  setLightButton,
 } from "./pages";
-import type { FeaturePage, HomeAssistant, PageType, Settings, ThermostatButtons } from "./types";
+import type {
+  FeaturePage,
+  HomeAssistant,
+  LightButtonKind,
+  PageType,
+  Settings,
+  ThermostatButtons,
+} from "./types";
 
 const csv = (items: string[]): string => items.join(", ");
 const parseCsv = (value: string): string[] =>
@@ -19,6 +30,7 @@ const parseCsv = (value: string): string[] =>
     .split(",")
     .map((s) => s.trim())
     .filter(Boolean);
+const parseUniqueCsv = (value: string): string[] => Array.from(new Set(parseCsv(value)));
 
 /**
  * Page strip (Home + feature pages in order: add, remove, reorder, select) plus
@@ -32,6 +44,7 @@ export class BpPagesTab extends LitElement {
     entities: { attribute: false },
     hass: { attribute: false },
     selectedPage: { type: String },
+    selectedButton: { attribute: false },
     disabled: { type: Boolean },
   };
 
@@ -41,6 +54,7 @@ export class BpPagesTab extends LitElement {
   declare entities: string[];
   declare hass?: HomeAssistant;
   declare selectedPage: string;
+  declare selectedButton: number | null;
   declare disabled: boolean;
 
   constructor() {
@@ -49,17 +63,27 @@ export class BpPagesTab extends LitElement {
     this.navigation = [];
     this.entities = [];
     this.selectedPage = "home";
+    this.selectedButton = null;
     this.disabled = false;
   }
 
   protected updated(): void {
     const active = this.settings && featurePages(this.settings).find((p) => p.id === this.selectedPage);
-    if (active?.type !== "thermostat") return;
-    for (const [role] of THERMOSTAT_ROLES) {
-      const select = this.shadowRoot?.querySelector<HTMLSelectElement>(`select[name="btn_${role}"]`);
-      if (!select) continue;
-      const cur = active.config.buttons[role];
-      select.value = cur === null ? "" : String(cur);
+    if (active?.type === "thermostat") {
+      for (const [role] of THERMOSTAT_ROLES) {
+        const select = this.shadowRoot?.querySelector<HTMLSelectElement>(`select[name="btn_${role}"]`);
+        if (!select) continue;
+        const cur = active.config.buttons[role];
+        select.value = cur === null ? "" : String(cur);
+      }
+    } else if (active?.type === "lights") {
+      const byPos = new Map(active.config.buttons.map((b) => [b.button, b]));
+      const positions = new Set([...this.buttons, ...active.config.buttons.map((b) => b.button)]);
+      for (const pos of positions) {
+        const select = this.shadowRoot?.querySelector<HTMLSelectElement>(`select[name="light_kind_${pos}"]`);
+        if (!select) continue;
+        select.value = byPos.get(pos)?.kind ?? "";
+      }
     }
   }
 
@@ -208,6 +232,147 @@ export class BpPagesTab extends LitElement {
     `;
   }
 
+  private _lightsForm(page: Extract<FeaturePage, { type: "lights" }>, ctx: EntityContext) {
+    const cfg = page.config;
+    const assignable = this.buttons.filter((b) => !this.navigation.includes(b));
+    const byPos = new Map(cfg.buttons.map((b) => [b.button, b]));
+    const positions = Array.from(new Set([...assignable, ...cfg.buttons.map((b) => b.button)])).sort((a, b) => a - b);
+    const patch = (p: Partial<typeof cfg>) => this._emit(patchPageConfig(this.settings!, page.id, p));
+
+    return html`
+      <div class="form">
+        <h3>Lights (${page.id})</h3>
+        ${entityField("dim_entity", "Dim target light (optional)", cfg.dim_entity, (dim_entity) => patch({ dim_entity }), ctx, {
+          domains: ["light"],
+          placeholder: "light.living_room",
+        })}
+        <label
+          >Dim step (%)
+          <input
+            type="number"
+            name="dim_step"
+            min="1"
+            max="50"
+            step="1"
+            .value=${String(cfg.dim_step)}
+            ?disabled=${this.disabled}
+            @change=${(e: Event) => {
+              const input = e.target as HTMLInputElement;
+              const v = num(e);
+              if (v !== undefined && v >= 1 && v <= 50) {
+                const rounded = Math.round(v);
+                input.value = String(rounded);
+                patch({ dim_step: rounded });
+              } else {
+                input.value = String(cfg.dim_step);
+              }
+            }}
+          />
+        </label>
+        <div class="light-buttons">
+          <h4>Buttons (click a button in the preview to highlight it)</h4>
+          ${positions.map((pos) => {
+            const btn = byPos.get(pos);
+            const conflict = this.navigation.includes(pos);
+            return html`
+              <div
+                class="light-btn ${this.selectedButton === pos ? "selected" : ""}"
+                data-button=${String(pos)}
+                @click=${() =>
+                  this.dispatchEvent(
+                    new CustomEvent("button-selected", {
+                      detail: { position: pos },
+                      bubbles: true,
+                      composed: true,
+                    }),
+                  )}
+              >
+                <label
+                  >Button ${pos}${conflict ? " (reserved for navigation)" : ""}
+                  <select
+                    name=${`light_kind_${pos}`}
+                    ?disabled=${this.disabled}
+                    @change=${(e: Event) => {
+                      const val = (e.target as HTMLSelectElement).value;
+                      if (val === "") {
+                        this._emit(removeLightButton(this.settings!, page.id, pos));
+                      } else {
+                        const kind = val as LightButtonKind;
+                        const base = btn ? { ...btn, kind } : defaultLightButton(pos, kind);
+                        const next = {
+                          ...base,
+                          entity: kind === "light" ? base.entity : "",
+                          scenes: kind === "scenes" ? base.scenes : [],
+                        };
+                        this._emit(setLightButton(this.settings!, page.id, next));
+                      }
+                    }}
+                  >
+                    <option value="" ?selected=${!btn}>None</option>
+                    ${LIGHT_BUTTON_KINDS.map(
+                      ([k, label]) => html`<option value=${k} ?selected=${btn?.kind === k}>${label}</option>`,
+                    )}
+                  </select>
+                </label>
+                ${btn?.kind === "light"
+                  ? entityField(
+                      `light_entity_${pos}`,
+                      "Light entity",
+                      btn.entity,
+                      (entity) => this._emit(setLightButton(this.settings!, page.id, { ...btn, entity })),
+                      ctx,
+                      { domains: ["light"], placeholder: "light.kitchen" },
+                    )
+                  : nothing}
+                ${btn?.kind === "scenes"
+                  ? textField(
+                      `light_scenes_${pos}`,
+                      "Scenes (comma-separated, cycles in order)",
+                      csv(btn.scenes),
+                      (v) =>
+                        this._emit(setLightButton(this.settings!, page.id, { ...btn, scenes: parseUniqueCsv(v) })),
+                      { placeholder: "scene.relax, scene.bright", disabled: this.disabled },
+                    )
+                  : nothing}
+                ${btn
+                  ? html`
+                      ${textField(
+                        `light_label_${pos}`,
+                        "Label (optional)",
+                        btn.label,
+                        (label) => this._emit(setLightButton(this.settings!, page.id, { ...btn, label })),
+                        { disabled: this.disabled },
+                      )}
+                      ${btn.kind === "light" || btn.kind === "scenes"
+                        ? html`
+                            <label
+                              >LED color
+                              <input
+                                type="color"
+                                name=${`light_color_${pos}`}
+                                .value=${btn.color}
+                                ?disabled=${this.disabled}
+                                @change=${(e: Event) =>
+                                  this._emit(
+                                    setLightButton(this.settings!, page.id, {
+                                      ...btn,
+                                      color: (e.target as HTMLInputElement).value.toUpperCase(),
+                                    }),
+                                  )}
+                              />
+                            </label>
+                          `
+                        : nothing}
+                    `
+                  : nothing}
+              </div>
+            `;
+          })}
+        </div>
+      </div>
+    `;
+  }
+
   render() {
     if (!this.settings) return nothing;
     const pages = featurePages(this.settings);
@@ -271,9 +436,13 @@ export class BpPagesTab extends LitElement {
           <button type="button" class="add" ?disabled=${this.disabled} @click=${() => this._add("weather")}>
             + Weather
           </button>
+          <button type="button" class="add" ?disabled=${this.disabled} @click=${() => this._add("lights")}>
+            + Lights
+          </button>
         </div>
         ${active?.type === "thermostat" ? this._thermostatForm(active, ctx) : nothing}
         ${active?.type === "weather" ? this._weatherForm(active, ctx) : nothing}
+        ${active?.type === "lights" ? this._lightsForm(active, ctx) : nothing}
       </fieldset>
     `;
   }
@@ -331,6 +500,23 @@ export class BpPagesTab extends LitElement {
       display: grid;
       grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
       gap: 8px;
+    }
+    .light-buttons {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .light-btn {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      padding: 8px;
+      border: 1px solid var(--divider-color, #e0e0e0);
+      border-radius: 4px;
+    }
+    .light-btn.selected {
+      border-color: var(--primary-color, #03a9f4);
+      box-shadow: 0 0 0 1px var(--primary-color, #03a9f4);
     }
     h3,
     h4 {

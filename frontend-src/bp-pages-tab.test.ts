@@ -147,4 +147,79 @@ describe("bp-pages-tab", () => {
     const page = current.pages![0];
     expect(page.type === "thermostat" && page.config.buttons.up).toBeNull();
   });
+
+  it("adds a Lights page and edits dim target, step, scenes, light toggle, and page switching", async () => {
+    let current = base();
+    let selected = "home";
+    const el = await mount(current, selected);
+    el.entities = ["light.room", "light.island", "scene.relax", "scene.bright"];
+    el.addEventListener("settings-changed", (e) => {
+      current = (e as CustomEvent<{ settings: Settings }>).detail.settings;
+      el.settings = current;
+    });
+    el.addEventListener("page-selected", (e) => {
+      selected = (e as CustomEvent<{ pageId: string }>).detail.pageId;
+      el.selectedPage = selected;
+    });
+
+    const addButtons = Array.from(el.shadowRoot!.querySelectorAll<HTMLButtonElement>("button.add"));
+    addButtons[2].click();
+    await el.updateComplete;
+    expect(selected).toBe("lights");
+
+    const dimInput = el.shadowRoot!.querySelector<HTMLInputElement>('input[name="dim_entity"]')!;
+    dimInput.value = "light.room";
+    dimInput.dispatchEvent(new Event("change"));
+    await el.updateComplete;
+
+    const stepInput = el.shadowRoot!.querySelector<HTMLInputElement>('input[name="dim_step"]')!;
+    stepInput.value = "100";
+    stepInput.dispatchEvent(new Event("change"));
+    await el.updateComplete;
+    expect(stepInput.value).toBe("10");
+
+    stepInput.value = "20";
+    stepInput.dispatchEvent(new Event("change"));
+    await el.updateComplete;
+
+    // Preview button selection highlights the matching Lights button card
+    el.selectedButton = 5;
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelector('.light-btn[data-button="5"]')?.classList.contains("selected")).toBe(true);
+
+    const kind5 = el.shadowRoot!.querySelector<HTMLSelectElement>('select[name="light_kind_5"]')!;
+    kind5.value = "scenes";
+    kind5.dispatchEvent(new Event("change"));
+    await el.updateComplete;
+
+    const scenes5 = el.shadowRoot!.querySelector<HTMLInputElement>('input[name="light_scenes_5"]')!;
+    scenes5.value = "scene.relax, scene.bright, scene.relax";
+    scenes5.dispatchEvent(new Event("change"));
+    await el.updateComplete;
+
+    const kind6 = el.shadowRoot!.querySelector<HTMLSelectElement>('select[name="light_kind_6"]')!;
+    kind6.value = "light";
+    kind6.dispatchEvent(new Event("change"));
+    await el.updateComplete;
+
+    const light6 = el.shadowRoot!.querySelector<HTMLInputElement>('input[name="light_entity_6"]')!;
+    light6.value = "light.island";
+    light6.dispatchEvent(new Event("change"));
+    await el.updateComplete;
+
+    const page = current.pages![0];
+    expect(page.type).toBe("lights");
+    if (page.type === "lights") {
+      expect(page.config.dim_entity).toBe("light.room");
+      expect(page.config.dim_step).toBe(20);
+      expect(page.config.buttons).toHaveLength(2);
+      expect(page.config.buttons[0].scenes).toEqual(["scene.relax", "scene.bright"]);
+      expect(page.config.buttons[1].entity).toBe("light.island");
+    }
+
+    // Adding a second Lights page resets button kind selects
+    addButtons[2].click();
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelector<HTMLSelectElement>('select[name="light_kind_5"]')!.value).toBe("");
+  });
 });
