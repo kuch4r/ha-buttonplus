@@ -16,6 +16,7 @@ from .features.base import Feature
 from .features.home import HOME, indicator_ref
 from .features.thermostat import BUTTON_LABELS as THERMOSTAT_BUTTON_LABELS
 from .features.thermostat import THERMOSTAT
+from .features.weather import WEATHER
 from .glyphs import charset, drawable
 from .layout import Layout
 from .navigation import HOME_PAGE, NAV_PAGE, Nav, nav_buttons, nav_buttons_present, nav_positions
@@ -25,7 +26,7 @@ from .requirements import Requirements
 from .settings import DeviceSettings, Indicator, Navigation, ThermostatSettings
 from .topics import LED_SIDES, button_id
 
-_FEATURES: dict[str, Feature] = {"thermostat": THERMOSTAT}
+_FEATURES: dict[str, Feature] = {"thermostat": THERMOSTAT, "weather": WEATHER}
 
 __all__ = ["HOME_PAGE", "Problem"]
 
