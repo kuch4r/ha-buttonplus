@@ -8,8 +8,9 @@ Brightness joins the rendered topics, so it is resynced like the rest.
 from __future__ import annotations
 
 import math
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from datetime import datetime, timedelta
+from typing import Any
 
 from homeassistant.components import mqtt
 from homeassistant.config_entries import ConfigEntry
@@ -23,11 +24,14 @@ from homeassistant.util import dt as dt_util
 from ..const import CONF_DEVICE_ID
 from ..core.apply_state import Machine, State
 from ..core.brightness import Inputs, level, light_sensor, manual_until, screen_off
+from ..core.compiler import pages as compiled_pages
 from ..core.compiler import requirements
+from ..core.features.thermostat import reconcile_local
 from ..core.inputs import Inputs as StateInputs
 from ..core.navigation import HOME_PAGE, pages, return_home_at
 from ..core.notifications import Notice, acknowledge, advance, pending_ack
 from ..core.render import render
+from ..core.settings import ThermostatSettings
 from ..core.topics import Topics, parse_press
 from ..store import NoticeStore, SettingsStore
 from . import DeviceRuntime
@@ -55,8 +59,9 @@ class DisplayOutput:
         self._inactivity: CALLBACK_TYPE | None = None
         self.pages = PageTracker()
         self.presses = PressRouter(
-            hass, entry.entry_id, self.pages, self.set_page, self._wake, self._acknowledge
+            hass, entry.entry_id, self.pages, self.set_page, self._wake, self._acknowledge, self._set_local
         )
+        self._local: dict[str, dict[str, Any]] = {}
         self._inputs = Inputs()
         self._level: int | None = None  # last level with the screen on
         self._awake_until: datetime | None = None
@@ -110,8 +115,15 @@ class DisplayOutput:
         if self._manual and now >= self._manual[1]:
             self._manual = None
         self._advance_notices()
+        self._reconcile_local()
         result = render(
-            self._store.applied, self._runtime.layout, self.topics, now, self.inputs, self.notices
+            self._store.applied,
+            self._runtime.layout,
+            self.topics,
+            now,
+            self.inputs,
+            self.notices,
+            self._local,
         )
         desired = dict(result.desired)
         bright = level(
@@ -160,7 +172,14 @@ class DisplayOutput:
         )
         ack = pending_ack(applied.general.notifications, self.inputs, self.notices) if applied else None
         self.presses.handle(
-            button, press, self._runtime.layout, applied if acting else None, screen_off=dark, pending_ack=ack
+            button,
+            press,
+            self._runtime.layout,
+            applied if acting else None,
+            screen_off=dark,
+            pending_ack=ack,
+            inputs=self.inputs,
+            local=self._local,
         )
 
     @property
@@ -212,6 +231,18 @@ class DisplayOutput:
         """A press cleared the shown rule; it stays hidden until its trigger fires anew."""
         self._set_notices(acknowledge(self.notices, rule_id))
         self._inputs_changed()  # so an open preview shows it cleared too
+
+    @callback
+    def _set_local(self, page: str, value: Mapping[str, Any]) -> None:
+        self._local[page] = dict(value)
+        self.render()
+
+    @callback
+    def _reconcile_local(self) -> None:
+        assert self._store.applied is not None
+        for page in compiled_pages(self._store.applied):
+            if isinstance(page.config, ThermostatSettings) and page.ref in self._local:
+                self._local[page.ref] = reconcile_local(page.config, self.inputs, self._local[page.ref])
 
     @callback
     def _wake(self) -> None:

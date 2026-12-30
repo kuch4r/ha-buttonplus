@@ -7,7 +7,8 @@ from decimal import ROUND_HALF_UP, Decimal
 from enum import StrEnum
 from typing import Any
 
-from ..inputs import Inputs
+from ..actions import Action, CallService, SetLocal
+from ..inputs import EntityState, Inputs
 from ..layout import Layout
 from ..plan import ItemPlan, PagePlan, Problem
 from ..requirements import Requirements
@@ -168,7 +169,12 @@ class Thermostat:
             )
         return PagePlan(items=tuple(items))
 
-    def render_slots(self, config: ThermostatSettings, inputs: Inputs) -> dict[str, str]:
+    def render_slots(
+        self,
+        config: ThermostatSettings,
+        inputs: Inputs,
+        local: Mapping[str, Any] | None = None,
+    ) -> dict[str, str]:
         climate = inputs.state(config.entity)
         live = climate if climate is not None and climate.state not in _NO_STATE else None
         status = derive_status(
@@ -177,9 +183,17 @@ class Thermostat:
             window_sensors=config.window_sensors,
             vacation_presets=config.vacation_presets,
         )
+        pending = local.get("pending_target") if local else None
+        pending_range = local.get("pending_range") if local else None
+        if pending is not None:
+            target = _format_number(pending, 1)
+        elif isinstance(pending_range, (list, tuple)) and len(pending_range) == 2:
+            target = f"{_format_number(pending_range[0], 1)}-{_format_number(pending_range[1], 1)}"
+        else:
+            target = _format_target(live.attributes if live else None)
         values: dict[str, str] = {
             "current": _format_number(live.attributes.get("current_temperature") if live else None, 1),
-            "target": _format_target(live.attributes if live else None),
+            "target": target,
             "status": STATUS_LABELS[status] if status is not None else PLACEHOLDER,
         }
         if config.pm25_entity:
@@ -187,6 +201,181 @@ class Thermostat:
         if config.co2_entity:
             values["co2"] = _sensor_number(config.co2_entity, inputs, 0)
         return values
+
+    def on_press(
+        self,
+        config: ThermostatSettings,
+        page_ref: str,
+        role: str,
+        inputs: Inputs,
+        local: Mapping[str, Any] | None = None,
+    ) -> list[Action]:
+        climate = inputs.state(config.entity)
+        if climate is None or climate.state in _NO_STATE:
+            return []
+        if role in ("up", "down"):
+            return _step_target(config, page_ref, role, climate, local or {})
+        if role == "power":
+            mode = _on_mode(climate) if climate.state.lower() == "off" else "off"
+            return [CallService("climate", "set_hvac_mode", config.entity, {"hvac_mode": mode})]
+        if role == "mode":
+            return _cycle_mode(config, climate, inputs)
+        return []
+
+
+def reconcile_local(config: ThermostatSettings, inputs: Inputs, local: Mapping[str, Any]) -> dict[str, Any]:
+    """Drop optimistic pending target(s) once confirmed, overridden externally, or unavailable."""
+    updated = dict(local)
+    pending = _float(updated.get("pending_target"))
+    pending_range = updated.get("pending_range")
+    if pending is None and pending_range is None:
+        return updated
+    climate = inputs.state(config.entity)
+    if climate is None or climate.state in _NO_STATE:
+        for key in ("pending_target", "base_target", "pending_range", "base_range"):
+            updated.pop(key, None)
+        return updated
+    if pending is not None:
+        confirmed = _float(climate.attributes.get("temperature"))
+        base = _float(updated.get("base_target"))
+        if confirmed is None or _target_settled(confirmed, base, pending):
+            updated.pop("pending_target", None)
+            updated.pop("base_target", None)
+    if isinstance(pending_range, (list, tuple)) and len(pending_range) == 2:
+        c_low = _float(climate.attributes.get("target_temp_low"))
+        c_high = _float(climate.attributes.get("target_temp_high"))
+        b_range = updated.get("base_range")
+        b_low = _float(b_range[0]) if isinstance(b_range, (list, tuple)) and len(b_range) == 2 else None
+        b_high = _float(b_range[1]) if isinstance(b_range, (list, tuple)) and len(b_range) == 2 else None
+        p_low, p_high = float(pending_range[0]), float(pending_range[1])
+        if (
+            c_low is None
+            or c_high is None
+            or (abs(c_low - p_low) < 1e-6 and abs(c_high - p_high) < 1e-6)
+            or _target_diverged(c_low, b_low, p_low)
+            or _target_diverged(c_high, b_high, p_high)
+        ):
+            updated.pop("pending_range", None)
+            updated.pop("base_range", None)
+    return updated
+
+
+def _target_diverged(confirmed: float, base: float | None, pending: float) -> bool:
+    if base is None or abs(confirmed - base) < 1e-6 or abs(confirmed - pending) < 1e-6:
+        return False
+    lo, hi = (base, pending) if base <= pending else (pending, base)
+    return confirmed < lo - 1e-6 or confirmed > hi + 1e-6
+
+
+def _target_settled(confirmed: float, base: float | None, pending: float) -> bool:
+    return abs(confirmed - pending) < 1e-6 or _target_diverged(confirmed, base, pending)
+
+
+def _step_target(
+    config: ThermostatSettings,
+    page_ref: str,
+    role: str,
+    climate: EntityState,
+    local: Mapping[str, Any],
+) -> list[Action]:
+    live_temp = _float(climate.attributes.get("temperature"))
+    base = _float(local.get("pending_target"))
+    if base is None:
+        base = live_temp
+    delta = config.step if role == "up" else -config.step
+    min_temp = _float(climate.attributes.get("min_temp"))
+    max_temp = _float(climate.attributes.get("max_temp"))
+    if base is not None:
+        target = round(base + delta, 4)
+        if min_temp is not None:
+            target = max(min_temp, target)
+        if max_temp is not None:
+            target = min(max_temp, target)
+        origin = local.get("base_target") if "pending_target" in local else live_temp
+        return [
+            SetLocal(page_ref, {**local, "pending_target": target, "base_target": origin}),
+            CallService("climate", "set_temperature", config.entity, {"temperature": target}),
+        ]
+    return _step_range(config, page_ref, delta, climate, local, min_temp, max_temp)
+
+
+def _step_range(
+    config: ThermostatSettings,
+    page_ref: str,
+    delta: float,
+    climate: EntityState,
+    local: Mapping[str, Any],
+    min_temp: float | None,
+    max_temp: float | None,
+) -> list[Action]:
+    live_low = _float(climate.attributes.get("target_temp_low"))
+    live_high = _float(climate.attributes.get("target_temp_high"))
+    p_range = local.get("pending_range")
+    if isinstance(p_range, (list, tuple)) and len(p_range) == 2:
+        low, high = float(p_range[0]), float(p_range[1])
+    elif live_low is not None and live_high is not None:
+        low, high = live_low, live_high
+    else:
+        return []
+    if min_temp is not None:
+        delta = max(delta, min_temp - low)
+    if max_temp is not None:
+        delta = min(delta, max_temp - high)
+    new_low = round(low + delta, 4)
+    new_high = round(high + delta, 4)
+    origin = local.get("base_range") if "pending_range" in local else (live_low, live_high)
+    return [
+        SetLocal(page_ref, {**local, "pending_range": (new_low, new_high), "base_range": origin}),
+        CallService(
+            "climate",
+            "set_temperature",
+            config.entity,
+            {"target_temp_low": new_low, "target_temp_high": new_high},
+        ),
+    ]
+
+
+def _on_mode(climate: EntityState) -> str:
+    modes = climate.attributes.get("hvac_modes") or ()
+    for preferred in ("heat", "auto"):
+        if preferred in modes:
+            return preferred
+    for mode in modes:
+        if isinstance(mode, str) and mode.lower() != "off":
+            return mode
+    return "heat"
+
+
+def _cycle_mode(config: ThermostatSettings, climate: EntityState, inputs: Inputs) -> list[Action]:
+    """Cycle Auto -> Vacation -> Off -> Auto."""
+    status = derive_status(
+        config.entity,
+        inputs,
+        window_sensors=config.window_sensors,
+        vacation_presets=config.vacation_presets,
+    )
+    if status is ThermostatStatus.OFF:
+        actions: list[Action] = [
+            CallService("climate", "set_hvac_mode", config.entity, {"hvac_mode": _on_mode(climate)})
+        ]
+        preset = climate.attributes.get("preset_mode")
+        if isinstance(preset, str) and preset.lower() in {p.lower() for p in config.vacation_presets}:
+            actions.append(CallService("climate", "set_preset_mode", config.entity, {"preset_mode": "none"}))
+        return actions
+    if status is ThermostatStatus.VACATION:
+        return [CallService("climate", "set_hvac_mode", config.entity, {"hvac_mode": "off"})]
+    vacation = config.vacation_presets[0] if config.vacation_presets else "away"
+    return [CallService("climate", "set_preset_mode", config.entity, {"preset_mode": vacation})]
+
+
+def _float(value: Any) -> float | None:
+    if value is None or isinstance(value, bool):
+        return None
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        return None
+    return number if Decimal(str(number)).is_finite() else None
 
 
 def _format_target(attributes: Mapping[str, Any] | None) -> str:

@@ -3,7 +3,8 @@
 from __future__ import annotations
 
 import logging
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
+from typing import Any
 
 import voluptuous as vol
 from homeassistant.core import Context, HomeAssistant, callback
@@ -11,10 +12,11 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.dispatcher import async_dispatcher_send
 
 from ..const import DOMAIN
-from ..core.actions import Acknowledge, CallService, SetPage, Wake
+from ..core.actions import Acknowledge, CallService, SetLocal, SetPage, Wake
+from ..core.inputs import Inputs
 from ..core.layout import Layout
 from ..core.navigation import nav_buttons, pages
-from ..core.presses import PressInput, feature_actions, route
+from ..core.presses import PressInput, page_actions, route
 from ..core.settings import DeviceSettings
 from ..core.topics import Press
 from .page_tracker import PageTracker
@@ -36,6 +38,7 @@ class PressRouter:
         set_page: Callable[[int], None],
         wake: Callable[[], None],
         acknowledge: Callable[[str], None],
+        set_local: Callable[[str, Mapping[str, Any]], None] | None = None,
     ) -> None:
         self._hass = hass
         self._signal = press_signal(entry_id)
@@ -43,6 +46,7 @@ class PressRouter:
         self._set_page = set_page
         self._wake = wake
         self._acknowledge = acknowledge
+        self._set_local = set_local
 
     @callback
     def handle(
@@ -54,6 +58,8 @@ class PressRouter:
         *,
         screen_off: bool = False,
         pending_ack: str | None = None,
+        inputs: Inputs | None = None,
+        local: Mapping[str, Mapping[str, Any]] | None = None,
     ) -> None:
         """`settings` are the applied ones; None while nothing may be published."""
         self._pages.press(button)
@@ -69,7 +75,7 @@ class PressRouter:
                 order=pages(settings),
                 screen_off=screen_off,
                 pending_ack=pending_ack,
-                actions=feature_actions(settings, layout),
+                actions=page_actions(settings, layout, inputs, local),
             )
         )
         for action in actions:
@@ -79,6 +85,8 @@ class PressRouter:
                 self._wake()
             elif isinstance(action, Acknowledge):
                 self._acknowledge(action.rule)
+            elif isinstance(action, SetLocal) and self._set_local is not None:
+                self._set_local(action.page, action.value)
             elif isinstance(action, CallService):
                 self._hass.async_create_task(self._call(action, button))
 
@@ -88,7 +96,7 @@ class PressRouter:
             await self._hass.services.async_call(
                 action.domain,
                 action.service,
-                {"entity_id": action.entity_id},
+                {"entity_id": action.entity_id, **action.data},
                 blocking=True,
                 context=Context(),
             )

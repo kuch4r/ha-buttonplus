@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from collections.abc import Mapping
+from dataclasses import dataclass, field
+from typing import Any
 
 
 @dataclass(frozen=True)
@@ -21,10 +23,19 @@ class Acknowledge:
 
 
 @dataclass(frozen=True)
+class SetLocal:
+    """Update one page's ephemeral local state (e.g. optimistic thermostat target)."""
+
+    page: str
+    value: Mapping[str, Any]
+
+
+@dataclass(frozen=True)
 class CallService:
     domain: str
     service: str
     entity_id: str
+    data: Mapping[str, Any] = field(default_factory=dict)
 
 
-Action = SetPage | Wake | Acknowledge | CallService
+Action = SetPage | Wake | Acknowledge | SetLocal | CallService
