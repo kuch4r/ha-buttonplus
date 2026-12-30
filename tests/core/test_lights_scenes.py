@@ -82,6 +82,11 @@ def test_lights_settings_rejects_duplicate_buttons() -> None:
         )
 
 
+def test_lights_settings_rejects_duplicate_scenes_on_button() -> None:
+    with pytest.raises(SettingsError):
+        LightButton.from_dict({"button": 1, "kind": "scenes", "scenes": ["scene.a", "scene.a"]})
+
+
 def test_single_scene_press_activates_scene_and_sets_local_state() -> None:
     cfg = LightsSettings(buttons=(LightButton(button=1, kind="scenes", scenes=("scene.dinner",)),))
     inp = _inputs(

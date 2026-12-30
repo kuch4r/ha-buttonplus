@@ -465,6 +465,8 @@ class LightButton:
                 raise SettingsError(f"Light button scene must be text, got {s!r}")
             if s:
                 _entity_id(s)
+                if s in scenes:
+                    raise SettingsError(f"Duplicate scene on button: {s!r}")
                 scenes.append(s)
         label = data.get("label", "")
         if not isinstance(label, str):
