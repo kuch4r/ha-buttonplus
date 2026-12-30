@@ -164,7 +164,7 @@ class Indicator:
     """
 
     button: int
-    condition: Condition
+    condition: Condition | None = None
     color: int = 0xFF8000
     sides: tuple[str, ...] = LED_SIDES
     off_color: int | None = None
@@ -182,9 +182,10 @@ class Indicator:
             if not isinstance(text, str):
                 raise SettingsError(f"Indicator {key} must be text, got {text!r}")
         off_color = data.get("off_color")
+        raw_condition = data.get("condition")
         return cls(
             button=_int(data.get("button"), 1, 64),
-            condition=Condition.from_dict(data.get("condition")),
+            condition=None if raw_condition is None else Condition.from_dict(raw_condition),
             color=_color(data.get("color", "#FF8000")),
             sides=sides,
             off_color=None if off_color is None else _color(off_color),
@@ -195,7 +196,7 @@ class Indicator:
     def to_dict(self) -> dict[str, Any]:
         return {
             "button": self.button,
-            "condition": self.condition.to_dict(),
+            "condition": None if self.condition is None else self.condition.to_dict(),
             "color": _hex(self.color),
             "sides": list(self.sides),
             "off_color": None if self.off_color is None else _hex(self.off_color),

@@ -15,7 +15,7 @@ Out of scope: Button+ hardware v1, devices running ESPHome firmware, a broker of
 | Device | One Button+ (base + display module + 0-3 button bars). One config entry per device. |
 | Feature | A function the user enables on a device: Home, Thermostat, Weather, Lights. Each enabled feature instance is one device page. |
 | Widget | One value drawn on the screen: source + label + unit + size + slot. |
-| Indicator | A rule that drives one button's LED (and optionally its label) from HA state. |
+| Indicator | Status display on a Home button: a condition that drives the button's LED from HA state. Independent of the button's press action. |
 | Navigation buttons | Buttons that switch to the previous / next enabled feature. Default: the two buttons next to the screen. |
 
 ## 3. Onboarding (config flow)
@@ -84,13 +84,15 @@ Generic, not tied to specific data types.
 
 Presets (time, room temperature, outdoor temperature, weather, PM2.5, CO2, heating status) are just prefilled widgets.
 
-**Button indicators:** any non-navigation button can get an indicator:
-- Condition: entity is on / equals state / numeric above-below / template
-- LED: steady colour, front and/or wall; optional second colour for "off". No pulsing (decided).
-- Optional label on the button's own display (static text or entity value)
-- Optional press action: toggle the entity, run a script/scene, or jump to a feature page
+**Home buttons (status display and actions):** any non-navigation button on Home can be configured with a label, a status display, a press action, or any combination — **status only**, **action only**, or **status + action**:
+- **Label (optional):** static text or an entity state/attribute on the button's own display
+- **Status display (optional):** condition (entity is on / equals state / numeric above-below / template) driving steady LED colour on front and/or wall, with an optional second colour for "off". No pulsing (decided). When disabled, the button emits no status LED (notifications can still light it).
+- **Press action (optional):** toggle an entity (defaults to the status condition's entity when status display is enabled, or an explicit entity otherwise), run a script/scene, or jump to a feature page.
 
-Example: "Heating" button - orange while `hvac_action == heating`, press jumps to Thermostat.
+Examples:
+- Status + action: "Heating" button — orange while `hvac_action == heating`, press jumps to Thermostat.
+- Action only: "Goodnight" button — static label, no status LED, press runs `script.goodnight`.
+- Status only: "Window" button — blue while a window sensor is open, no press action.
 
 **Notifications:** see 7.3.
 
@@ -143,7 +145,7 @@ Screen: name and brightness % of the last touched light / active scene.
 
 ### 7.2 Navigation
 
-Configurable prev/next buttons (default: display buttons). Optional direct "jump to feature" buttons via Home indicators.
+Configurable prev/next buttons (default: display buttons). Optional direct "jump to feature" buttons via Home button actions (with or without a status display).
 
 ### 7.3 Notifications
 
@@ -173,8 +175,8 @@ Per device: active page (`select`), brightness (`number`), one `event` entity pe
 
 - Onboarding (section 3) uses the standard HA config flow.
 - Everything else is a custom sidebar panel "Button+" (decided), built with Lit and bundled with the integration, talking to it over a websocket API.
-- Panel layout: device picker, page strip (enabled features in order, drag to reorder, add/remove), and for the selected page a live preview of the screen and of every button (label, icon, LED colour) in the device's real module arrangement.
-- Home page: free placement, drag and resize in the preview (see 6.1); clicking a widget or button opens its settings (source, label, colour, indicator rule, action).
+- Panel layout: device picker, page strip (enabled features in order, reorder, add/remove), and for the selected page a live preview of the screen and of every button (label, icon, LED colour) in the device's real module arrangement.
+- Home page: free placement, drag and resize in the preview (see 6.1); clicking a widget or button opens its settings (widget source/label/formatting; button label, independent status display section, and press action section).
 - Feature pages: fixed layout, the user picks entities and clicks a button in the preview to assign a function to it.
 - General tab: brightness, navigation buttons, inactivity timeout, notification rules.
 - Changes are previewed immediately and written to the device on "Apply".

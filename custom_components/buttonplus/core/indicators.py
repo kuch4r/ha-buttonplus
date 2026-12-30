@@ -40,6 +40,8 @@ def led_layers(indicators: list[Indicator], inputs: Inputs) -> list[LedLayer]:
     """Home-page layers: `color` while on, `off_color` while off; no layer leaves the LED dark."""
     layers = []
     for indicator in indicators:
+        if indicator.condition is None:
+            continue
         color = indicator.color if is_on(indicator.condition, inputs) else indicator.off_color
         if color is not None:
             layers += [
@@ -68,7 +70,7 @@ def label_text(indicator: Indicator, inputs: Inputs) -> str:
 
 
 def requirements(indicators: tuple[Indicator, ...]) -> Requirements:
-    conditions = [i.condition for i in indicators]
+    conditions = [i.condition for i in indicators if i.condition is not None]
     return Requirements(
         entities=frozenset(c.entity for c in conditions if c.entity)
         | frozenset(i.label_entity for i in indicators if i.label_entity),

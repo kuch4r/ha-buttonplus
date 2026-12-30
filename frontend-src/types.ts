@@ -116,7 +116,7 @@ export interface PressAction {
 
 export interface Indicator {
   button: number;
-  condition: Condition;
+  condition: Condition | null;
   color: string; // "#RRGGBB"
   sides: ("front" | "wall")[];
   off_color: string | null;

@@ -46,7 +46,7 @@ class Home:
             + [
                 Problem("indicator_toggle_entity_missing", indicator_ref(i))
                 for i in config.indicators
-                if i.action.kind == "toggle" and not (i.action.entity or i.condition.entity)
+                if i.action.kind == "toggle" and not (i.action.entity or (i.condition and i.condition.entity))
             ]
         )
 

@@ -80,7 +80,7 @@ def feature_actions(settings: DeviceSettings, layout: Layout) -> dict[str, Actio
 def indicator_action(indicator: Indicator) -> Action | None:
     action = indicator.action
     if action.kind == "toggle":
-        entity = action.entity or indicator.condition.entity
+        entity = action.entity or (indicator.condition.entity if indicator.condition else "")
         return CallService("homeassistant", "toggle", entity) if entity else None
     if action.kind == "run":
         return CallService(action.entity.split(".")[0], "turn_on", action.entity)
