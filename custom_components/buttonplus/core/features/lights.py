@@ -17,6 +17,7 @@ from ..settings import LightButton, LightsSettings
 
 _DIM_LABELS = {"dim_up": "+", "dim_down": "-"}
 SCENE_SETTLE_SECONDS = 3
+DIM_REPEAT_INTERVAL = timedelta(milliseconds=300)
 
 
 def _scene_name(entity_id: str, inputs: Inputs) -> str:
@@ -199,7 +200,54 @@ class Lights:
             updated = dict(local) if local else {}
             updated["last_entity"] = btn.entity
             return [SetLocal(page_ref, updated), CallService("light", "toggle", btn.entity)]
+        if btn.kind in ("dim_up", "dim_down"):
+            return self._dim_actions(config, page_ref, btn.kind, local, now=now, is_repeat=False)
         return []
+
+    def on_repeat(
+        self,
+        config: LightsSettings,
+        page_ref: str,
+        button_pos: int,
+        inputs: Inputs,
+        local: Mapping[str, Any] | None = None,
+        now: datetime | None = None,
+    ) -> list[Action]:
+        btn = next((b for b in config.buttons if b.button == button_pos), None)
+        if btn is None or btn.kind not in ("dim_up", "dim_down"):
+            return []
+        return self._dim_actions(config, page_ref, btn.kind, local, now=now, is_repeat=True)
+
+    def _dim_actions(
+        self,
+        config: LightsSettings,
+        page_ref: str,
+        kind: str,
+        local: Mapping[str, Any] | None,
+        *,
+        now: datetime | None,
+        is_repeat: bool,
+    ) -> list[Action]:
+        if not config.dim_entity:
+            return []
+        updated = dict(local) if local else {}
+        if is_repeat and now is not None:
+            last_raw = updated.get("last_dim_at")
+            if isinstance(last_raw, str):
+                try:
+                    last_at = datetime.fromisoformat(last_raw)
+                except ValueError:
+                    last_at = None
+                if last_at is not None and (now - last_at) < DIM_REPEAT_INTERVAL:
+                    return []
+        step = config.dim_step if kind == "dim_up" else -config.dim_step
+        updated["last_entity"] = config.dim_entity
+        if now is not None:
+            updated["last_dim_at"] = now.isoformat()
+        return [
+            SetLocal(page_ref, updated),
+            CallService("light", "turn_on", config.dim_entity, {"brightness_step_pct": step}),
+        ]
 
 
 LIGHTS = Lights()

@@ -17,7 +17,7 @@ from ..core.actions import Acknowledge, CallService, SetLocal, SetPage, Wake
 from ..core.inputs import Inputs
 from ..core.layout import Layout
 from ..core.navigation import nav_buttons, pages
-from ..core.presses import PressInput, page_actions, route
+from ..core.presses import PressInput, page_actions, page_repeat_actions, route
 from ..core.settings import DeviceSettings
 from ..core.topics import Press
 from .page_tracker import PageTracker
@@ -67,6 +67,7 @@ class PressRouter:
         async_dispatcher_send(self._hass, self._signal, button, press)
         if settings is None:
             return
+        now = dt_util.utcnow()
         actions = route(
             PressInput(
                 button=button,
@@ -76,7 +77,8 @@ class PressRouter:
                 order=pages(settings),
                 screen_off=screen_off,
                 pending_ack=pending_ack,
-                actions=page_actions(settings, layout, inputs, local, now=dt_util.utcnow()),
+                actions=page_actions(settings, layout, inputs, local, now=now),
+                repeat_actions=page_repeat_actions(settings, layout, inputs, local, now=now),
             )
         )
         for action in actions:
