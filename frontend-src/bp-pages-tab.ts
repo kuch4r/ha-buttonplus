@@ -281,7 +281,7 @@ export class BpPagesTab extends LitElement {
                 @click=${() =>
                   this.dispatchEvent(
                     new CustomEvent("button-selected", {
-                      detail: { button: pos },
+                      detail: { position: pos },
                       bubbles: true,
                       composed: true,
                     }),
