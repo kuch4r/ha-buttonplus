@@ -247,7 +247,16 @@ class Lights:
         in_scene = isinstance(active_scene, str) and config.dim_entity in _scene_light_ids(
             active_scene, inputs
         )
-        if in_snapshot or in_scene:
+        st = inputs.state(config.dim_entity)
+        bri = st.attributes.get("brightness") if st is not None else None
+        is_noop = (
+            st is not None
+            and (
+                (kind == "dim_up" and st.state == "on" and isinstance(bri, int | float) and bri >= 255)
+                or (kind == "dim_down" and st.state == "off")
+            )
+        )
+        if (in_snapshot or in_scene) and not is_noop:
             updated.pop("active_scene", None)
             updated.pop("active_scene_button", None)
             updated.pop("scene_snapshot", None)
