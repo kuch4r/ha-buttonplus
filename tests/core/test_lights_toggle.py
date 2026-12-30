@@ -50,7 +50,7 @@ def test_light_button_press_toggles_entity_and_records_last_entity() -> None:
     cfg = LightsSettings(buttons=(LightButton(button=1, kind="light", entity="light.island"),))
     actions = LIGHTS.on_press(cfg, "lights", 1, Inputs(), None)
     assert actions == [
-        SetLocal("lights", {"last_entity": "light.island"}),
+        SetLocal("lights", {"last_entity": "light.island", "last_light": "light.island"}),
         CallService("light", "toggle", "light.island"),
     ]
 

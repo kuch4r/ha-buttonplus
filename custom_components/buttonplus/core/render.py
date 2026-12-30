@@ -112,6 +112,9 @@ def render(
         elif isinstance(page.config, WeatherSettings):
             slot_values = WEATHER.render_slots(page.config, inputs, now)
             next_wakeup = min(filter(None, (next_wakeup, _next_midnight(now))))
+        elif isinstance(page.config, LightsSettings):
+            page_local = local.get(page.ref) if local else None
+            slot_values = LIGHTS.render_slots(page.config, inputs, page_local)
         else:
             continue
         for item_plan in page.feature.plan(page.config, layout).items:
