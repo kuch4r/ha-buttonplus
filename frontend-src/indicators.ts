@@ -38,12 +38,18 @@ const withIndicators = (settings: Settings, list: Indicator[]): Settings => ({
 export const indicatorOn = (settings: Settings, button: number): Indicator | undefined =>
   indicators(settings).find((i) => i.button === button);
 
-export const addIndicator = (settings: Settings, button: number): Settings =>
+export const defaultCondition = (): Condition => ({ kind: "on", entity: "", attribute: "" });
+
+export const addIndicator = (
+  settings: Settings,
+  button: number,
+  opts: { withStatus?: boolean } = {},
+): Settings =>
   withIndicators(settings, [
     ...indicators(settings),
     {
       button,
-      condition: { kind: "on", entity: "", attribute: "" },
+      condition: opts.withStatus === false ? null : defaultCondition(),
       color: "#FF8000",
       sides: ["front", "wall"],
       off_color: null,
@@ -53,6 +59,24 @@ export const addIndicator = (settings: Settings, button: number): Settings =>
       action: { kind: "none" },
     },
   ]);
+
+export function buttonSummary(indicator: Indicator): string {
+  const status = indicator.condition
+    ? indicator.condition.entity || (indicator.condition.kind === "template" ? "template" : "status")
+    : "";
+  const a = indicator.action;
+  const action =
+    a.kind === "none"
+      ? ""
+      : a.kind === "page"
+        ? `page ${a.page ?? 1}`
+        : a.entity || a.kind;
+  if (status && action) {
+    if (a.kind === "toggle" && (!a.entity || a.entity === indicator.condition?.entity)) return status;
+    return `${status} / ${action}`;
+  }
+  return status || action || indicator.label || indicator.label_entity || "button";
+}
 
 export const patchIndicator = (settings: Settings, button: number, patch: Partial<Indicator>): Settings =>
   withIndicators(

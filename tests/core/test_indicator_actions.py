@@ -3,7 +3,9 @@
 import pytest
 
 from custom_components.buttonplus.core.actions import Acknowledge, CallService, SetPage, Wake
-from custom_components.buttonplus.core.compiler import Problem, validate
+from custom_components.buttonplus.core.compiler import Problem, buttons, requirements, validate
+from custom_components.buttonplus.core.indicators import led_layers
+from custom_components.buttonplus.core.inputs import Inputs
 from custom_components.buttonplus.core.layout import parse_layout
 from custom_components.buttonplus.core.navigation import nav_buttons
 from custom_components.buttonplus.core.presses import PressInput, feature_actions, route
@@ -151,3 +153,30 @@ def test_older_indicators_have_no_action() -> None:
     data = _settings(Indicator(5, LIGHT)).to_dict()
     del data["home"]["indicators"][0]["action"]
     assert DeviceSettings.from_dict(data).home.indicators[0].action == PressAction()
+
+
+def test_action_only_button_has_no_status_led_and_runs_action() -> None:
+    btn = Indicator(5, None, off_color=0x202020, label="Night", action=PressAction("run", "script.goodnight"))
+    settings = _settings(btn)
+    assert DeviceSettings.from_dict(settings.to_dict()) == settings
+    assert validate(settings, LAYOUT) == []
+    assert led_layers([btn], Inputs()) == []
+    assert feature_actions(settings, LAYOUT) == {"5-1": CallService("script", "turn_on", "script.goodnight")}
+    compiled = {b["buttonid"]: b for b in buttons(settings, LAYOUT)}
+    assert "5-1" in compiled
+    assert compiled["5-1"]["label"] == "Night"
+
+
+def test_action_only_toggle_requires_explicit_entity() -> None:
+    missing = _settings(Indicator(5, None, action=PressAction("toggle")))
+    assert validate(missing, LAYOUT) == [Problem("indicator_toggle_entity_missing", "home/indicator/5")]
+    assert feature_actions(missing, LAYOUT) == {}
+
+    explicit = _settings(
+        Indicator(5, None, label_entity="sensor.temp", action=PressAction("toggle", "light.kitchen"))
+    )
+    assert validate(explicit, LAYOUT) == []
+    assert feature_actions(explicit, LAYOUT) == {
+        "5-1": CallService("homeassistant", "toggle", "light.kitchen")
+    }
+    assert "sensor.temp" in requirements(explicit).entities

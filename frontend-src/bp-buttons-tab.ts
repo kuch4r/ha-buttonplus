@@ -8,7 +8,9 @@ import {
   CONDITION_KINDS,
   actionOfKind,
   addIndicator,
+  buttonSummary,
   conditionOfKind,
+  defaultCondition,
   indicatorOn,
   patchIndicator,
   removeIndicator,
@@ -80,6 +82,7 @@ export class BpButtonsTab extends LitElement {
   }
 
   private _condition(i: Indicator, patch: Partial<Condition>): void {
+    if (!i.condition) return;
     this._patch(i, { condition: { ...i.condition, ...patch } });
   }
 
@@ -112,7 +115,7 @@ export class BpButtonsTab extends LitElement {
         this._ctx,
         {
           domains: TOGGLEABLE,
-          placeholder: "The condition's entity",
+          placeholder: i.condition ? "The condition's entity" : "light.living",
         },
       );
     if (a.kind === "run")
@@ -140,63 +143,94 @@ export class BpButtonsTab extends LitElement {
     return nothing;
   }
 
-  private _indicator(i: Indicator) {
-    return html`<label
-        >Lights when
-        <select
-          name="kind"
-          ?disabled=${this.disabled}
-          @change=${(e: Event) => this._patch(i, { condition: conditionOfKind(i.condition, str(e) as ConditionKind) })}
-        >
-          ${CONDITION_KINDS.map(
-            ([k, name]) => html`<option value=${k} .selected=${i.condition.kind === k}>${name}</option>`,
-          )}
-        </select></label
-      >
-      ${conditionFields(i.condition, this._ctx, (patch) => this._condition(i, patch))}
-      <label
-        >Colour
-        <input
-          type="color"
-          name="color"
-          .value=${i.color.toLowerCase()}
-          ?disabled=${this.disabled}
-          @change=${(e: Event) => this._patch(i, { color: str(e).toUpperCase() })}
-      /></label>
-      <label class="check"
+  private _statusSection(i: Indicator) {
+    const cond = i.condition;
+    return html`<h4 class="section">Status display</h4>
+      <label class="check wide"
         ><input
           type="checkbox"
-          name="off"
-          .checked=${live(i.off_color !== null)}
+          name="show_status"
+          .checked=${live(cond !== null)}
           ?disabled=${this.disabled}
-          @change=${(e: Event) => this._patch(i, { off_color: checked(e) ? "#202020" : null })}
-        />Colour while off</label
+          @change=${(e: Event) => {
+            if (checked(e)) {
+              this._patch(i, { condition: defaultCondition() });
+              return;
+            }
+            const patch: Partial<Indicator> = { condition: null };
+            const condEntity = i.condition?.entity;
+            if (
+              i.action.kind === "toggle" &&
+              !i.action.entity &&
+              condEntity &&
+              TOGGLEABLE.includes(condEntity.split(".")[0])
+            ) {
+              patch.action = { ...i.action, entity: condEntity };
+            }
+            this._patch(i, patch);
+          }}
+        />Show status on LED</label
       >
-      ${
-        i.off_color !== null
-          ? html`<label
-              >Off colour
+      ${cond
+        ? html`<label
+              >Lights when
+              <select
+                name="kind"
+                ?disabled=${this.disabled}
+                @change=${(e: Event) => this._patch(i, { condition: conditionOfKind(cond, str(e) as ConditionKind) })}
+              >
+                ${CONDITION_KINDS.map(
+                  ([k, name]) => html`<option value=${k} .selected=${cond.kind === k}>${name}</option>`,
+                )}
+              </select></label
+            >
+            ${conditionFields(cond, this._ctx, (patch) => this._condition(i, patch))}
+            <label
+              >Colour
               <input
                 type="color"
-                name="off_color"
-                .value=${i.off_color.toLowerCase()}
+                name="color"
+                .value=${i.color.toLowerCase()}
                 ?disabled=${this.disabled}
-                @change=${(e: Event) => this._patch(i, { off_color: str(e).toUpperCase() })}
-            /></label>`
-          : nothing
-      }
-      ${(["front", "wall"] as const).map(
-        (side) =>
-          html`<label class="check"
-            ><input
-              type="checkbox"
-              name=${side}
-              .checked=${live(i.sides.includes(side))}
-              ?disabled=${this.disabled}
-              @change=${(e: Event) => this._patch(i, { sides: withSide(i.sides, side, checked(e)) })}
-            />${side === "front" ? "Front LED" : "Wall LED"}</label
-          >`,
-      )}
+                @change=${(e: Event) => this._patch(i, { color: str(e).toUpperCase() })}
+            /></label>
+            <label class="check"
+              ><input
+                type="checkbox"
+                name="off"
+                .checked=${live(i.off_color !== null)}
+                ?disabled=${this.disabled}
+                @change=${(e: Event) => this._patch(i, { off_color: checked(e) ? "#202020" : null })}
+              />Colour while off</label
+            >
+            ${i.off_color !== null
+              ? html`<label
+                  >Off colour
+                  <input
+                    type="color"
+                    name="off_color"
+                    .value=${i.off_color.toLowerCase()}
+                    ?disabled=${this.disabled}
+                    @change=${(e: Event) => this._patch(i, { off_color: str(e).toUpperCase() })}
+                /></label>`
+              : nothing}
+            ${(["front", "wall"] as const).map(
+              (side) =>
+                html`<label class="check"
+                  ><input
+                    type="checkbox"
+                    name=${side}
+                    .checked=${live(i.sides.includes(side))}
+                    ?disabled=${this.disabled}
+                    @change=${(e: Event) => this._patch(i, { sides: withSide(i.sides, side, checked(e)) })}
+                  />${side === "front" ? "Front LED" : "Wall LED"}</label
+                >`,
+            )}`
+        : nothing}`;
+  }
+
+  private _indicator(i: Indicator) {
+    return html`<h4 class="section">Label</h4>
       ${this._input("label", "Label", i.label, (v) => this._patch(i, { label: v }))}
       ${entityField(
         "label_entity",
@@ -208,18 +242,18 @@ export class BpButtonsTab extends LitElement {
           placeholder: "Static label",
         },
       )}
-      ${
-        i.label_entity
-          ? attributeField(
-              "label_attribute",
-              "Label shows",
-              i.label_entity,
-              i.label_attribute,
-              (v) => this._patch(i, { label_attribute: v }),
-              this._ctx,
-            )
-          : nothing
-      }
+      ${i.label_entity
+        ? attributeField(
+            "label_attribute",
+            "Label shows",
+            i.label_entity,
+            i.label_attribute,
+            (v) => this._patch(i, { label_attribute: v }),
+            this._ctx,
+          )
+        : nothing}
+      ${this._statusSection(i)}
+      <h4 class="section">Action</h4>
       <label
         >On press
         <select
@@ -236,7 +270,7 @@ export class BpButtonsTab extends LitElement {
         ?disabled=${this.disabled}
         @click=${() => this._emit(removeIndicator(this.settings!, i.button))}
       >
-        Remove indicator
+        Clear button
       </button>`;
   }
 
@@ -244,10 +278,10 @@ export class BpButtonsTab extends LitElement {
     const indicator = indicatorOn(this.settings!, position);
     const nav = this.navigation.includes(position);
     const note = !this.buttons.includes(position)
-      ? "This button is not on the device: remove its indicator."
+      ? "This button is not on the device: remove its configuration."
       : nav
         ? indicator
-          ? "This button pages back or forward: remove its indicator."
+          ? "This button pages back or forward: remove its configuration."
           : "This button pages back or forward."
         : undefined;
     let body;
@@ -255,12 +289,19 @@ export class BpButtonsTab extends LitElement {
     else if (nav) body = nothing;
     else
       body = html`<button
-        class="add"
-        ?disabled=${this.disabled}
-        @click=${() => this._emit(addIndicator(this.settings!, position))}
-      >
-        Add an indicator
-      </button>`;
+          class="add"
+          ?disabled=${this.disabled}
+          @click=${() => this._emit(addIndicator(this.settings!, position, { withStatus: true }))}
+        >
+          Add status
+        </button>
+        <button
+          class="add-action"
+          ?disabled=${this.disabled}
+          @click=${() => this._emit(addIndicator(this.settings!, position, { withStatus: false }))}
+        >
+          Add action
+        </button>`;
     return html`<fieldset class="inspector">
       <legend>Button ${position}</legend>
       ${note ? html`<p class="note">${note}</p>` : nothing} ${body}
@@ -272,7 +313,7 @@ export class BpButtonsTab extends LitElement {
     if (this.navigation.includes(position)) return "navigation";
     const indicator = indicatorOn(this.settings!, position);
     if (!indicator) return "free";
-    return indicator.condition.entity || (indicator.condition.kind === "template" ? "template" : "indicator");
+    return buttonSummary(indicator);
   }
 
   render() {
@@ -330,8 +371,23 @@ export class BpButtonsTab extends LitElement {
     }
     label.wide,
     .buttons,
-    .note {
+    .note,
+    h4.section {
       grid-column: 1 / -1;
+    }
+    h4.section {
+      margin: 4px 0 0;
+      font-size: 13px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--secondary-text-color, #666);
+      border-top: 1px solid var(--divider-color, #e0e0e0);
+      padding-top: 8px;
+    }
+    h4.section:first-of-type {
+      border-top: none;
+      padding-top: 0;
+      margin-top: 0;
     }
     .note {
       margin: 0;

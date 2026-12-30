@@ -2,6 +2,7 @@ import { expect, it } from "vitest";
 import {
   actionOfKind,
   addIndicator,
+  buttonSummary,
   conditionOfKind,
   indicatorOn,
   navPositions,
@@ -64,4 +65,20 @@ it("keeps at least one LED side", () => {
   expect(withSide(["front", "wall"], "front", false)).toEqual(["wall"]);
   expect(withSide(["wall"], "wall", false)).toEqual(["wall"]);
   expect(withSide(["wall"], "front", true)).toEqual(["front", "wall"]);
+});
+
+it("supports action-only buttons and summarises status, action, or both", () => {
+  const actionOnly = addIndicator(settings, 6, { withStatus: false });
+  const btn = indicatorOn(actionOnly, 6)!;
+  expect(btn.condition).toBeNull();
+  expect(buttonSummary(btn)).toBe("button");
+  expect(buttonSummary({ ...btn, action: { kind: "run", entity: "script.night" } })).toBe("script.night");
+  expect(buttonSummary({ ...btn, action: { kind: "page", page: 2 } })).toBe("page 2");
+  expect(
+    buttonSummary({
+      ...btn,
+      condition: { kind: "on", entity: "climate.living" },
+      action: { kind: "page", page: 2 },
+    }),
+  ).toBe("climate.living / page 2");
 });

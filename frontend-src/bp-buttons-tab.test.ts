@@ -111,14 +111,14 @@ it("edits the condition; a new kind keeps the entity", async () => {
   const { field, change, shown } = await mount(5);
   expect(field("value")!.value).toBe("heating");
   await change("value", "idle");
-  expect(shown().condition.value).toBe("idle");
+  expect(shown().condition!.value).toBe("idle");
   await change("kind", "above");
   expect(shown().condition).toMatchObject({ kind: "above", entity: "climate.living", attribute: "hvac_action" });
   expect(field("value")!.type).toBe("number");
   await change("value", "21.5");
-  expect(shown().condition.value).toBe(21.5);
+  expect(shown().condition!.value).toBe(21.5);
   await change("entity", " sensor.co2 ");
-  expect(shown().condition.entity).toBe("sensor.co2");
+  expect(shown().condition!.entity).toBe("sensor.co2");
   await change("kind", "template");
   expect(field("entity")).toBeNull();
   expect(field("template")).not.toBeNull();
@@ -144,7 +144,7 @@ it("drops an unfinished edit when another button is selected", async () => {
   el.selected = 6;
   await el.updateComplete;
   expect(typed.isConnected).toBe(false);
-  expect(field("entity")!.value).toBe(heating.condition.entity);
+  expect(field("entity")!.value).toBe(heating.condition!.entity);
 });
 
 it("edits colours, LED sides and the label", async () => {
@@ -190,6 +190,54 @@ it("removes the indicator", async () => {
   const { root, emitted } = await mount(5);
   root.querySelector<HTMLButtonElement>("button.remove")!.click();
   expect(emitted.at(-1)!.home!.indicators).toEqual([]);
+});
+
+it("supports an action-only button without status display, and toggling status on/off", async () => {
+  const { el, root, emitted, field, change } = await mount(6);
+  root.querySelector<HTMLButtonElement>("button.add-action")!.click();
+  el.settings = emitted.at(-1)!;
+  await el.updateComplete;
+  const created = el.settings.home!.indicators.find((i) => i.button === 6)!;
+  expect(created.condition).toBeNull();
+  expect(field("kind")).toBeNull();
+  expect(field("color")).toBeNull();
+  expect(field<HTMLInputElement>("show_status")!.checked).toBe(false);
+
+  await change("action", "toggle");
+  expect(field("action_entity")!.placeholder).toBe("light.living");
+  await change("action_entity", "light.lamp");
+  expect(el.settings.home!.indicators.find((i) => i.button === 6)!.action).toEqual({
+    kind: "toggle",
+    entity: "light.lamp",
+  });
+  const btn6 = root.querySelector<HTMLButtonElement>('button.button[data-position="6"]')!;
+  expect(btn6.textContent!.replace(/\s+/g, " ").trim()).toBe("6 · light.lamp");
+
+  await change("show_status", true);
+  expect(el.settings.home!.indicators.find((i) => i.button === 6)!.condition).toEqual({
+    kind: "on",
+    entity: "",
+    attribute: "",
+  });
+  expect(field("kind")).not.toBeNull();
+  await change("show_status", false);
+  expect(el.settings.home!.indicators.find((i) => i.button === 6)!.condition).toBeNull();
+  expect(field("kind")).toBeNull();
+});
+
+it("carries an inherited toggleable entity to the action when disabling status display, but not read-only sensors", async () => {
+  const { change, shown } = await mount(5);
+  await change("action", "toggle");
+  expect(shown().action).toEqual({ kind: "toggle", entity: "" });
+  await change("show_status", false);
+  expect(shown().condition).toBeNull();
+  expect(shown().action).toEqual({ kind: "toggle", entity: "climate.living" });
+
+  await change("show_status", true);
+  await change("entity", "sensor.t");
+  await change("action_entity", "");
+  await change("show_status", false);
+  expect(shown().action).toEqual({ kind: "toggle", entity: "" });
 });
 
 it("disables every field while applying", async () => {

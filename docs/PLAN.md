@@ -101,14 +101,14 @@ Companion to `SPEC.md` and `ARCHITECTURE.md`.
 | 2.6 | Widget sources: weather condition, template | Rendered values; template errors shown as a problem, not a crash |
 | 2.7 | Indicators: conditions | on / equals / above-below / template truth table |
 | 2.8 | Indicators: LED output and button label | Colour, front/wall, off colour |
-| 2.9 | Indicators: press actions | Toggle, run script/scene, jump to page |
+| 2.9 | Home button press actions (independent of status display: status only, action only, or both) | Toggle, run script/scene, jump to page; action-only button (`condition=None`) emits no LED layer |
 | 2.10 | Notifications: rule evaluation and priority | Highest priority wins; auto-clear |
 | 2.11 | Notifications: acknowledge on press (persisted), update and persistent-notification triggers | Ack survives restart; clears until the condition re-triggers |
 | 2.12 | Notification text widget | Active rule's text appears in its slot |
 | 2.13 | Panel: Home editor - geometry functions, then drag/resize | Unit tests for snap/overlap; browser component test for drag |
 | 2.13b | Repair issue for missing/renamed entities | Removed entity raises the issue |
 | 2.14a | Panel: Home widget inspector, starter layouts | Form tests; starter layouts pass backend validation |
-| 2.14b | Panel: button (indicator) inspector | Form tests |
+| 2.14b | Panel: Home button inspector (separate Label, Status display, and Action sections) | Form tests for status only, action only, and status + action |
 | 2.15 | Panel: notification rules editor | Form tests |
 | 2.16a | Input collector: forecast subscription (moved from 3.5), finest kind the provider offers: hourly, else twice-daily, else daily | Each provider kind; provider without forecasts; entity that loads later |
 | 2.16b | Weather widget forecast summary: max temperature, rain, wind on one line, next 12 h | Hourly window; twice-daily and daily fallbacks; rain with and without probability |
