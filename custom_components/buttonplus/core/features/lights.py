@@ -201,7 +201,7 @@ class Lights:
             updated["last_entity"] = btn.entity
             return [SetLocal(page_ref, updated), CallService("light", "toggle", btn.entity)]
         if btn.kind in ("dim_up", "dim_down"):
-            return self._dim_actions(config, page_ref, btn.kind, local, now=now, is_repeat=False)
+            return self._dim_actions(config, page_ref, btn.kind, inputs, local, now=now, is_repeat=False)
         return []
 
     def on_repeat(
@@ -216,13 +216,14 @@ class Lights:
         btn = next((b for b in config.buttons if b.button == button_pos), None)
         if btn is None or btn.kind not in ("dim_up", "dim_down"):
             return []
-        return self._dim_actions(config, page_ref, btn.kind, local, now=now, is_repeat=True)
+        return self._dim_actions(config, page_ref, btn.kind, inputs, local, now=now, is_repeat=True)
 
     def _dim_actions(
         self,
         config: LightsSettings,
         page_ref: str,
         kind: str,
+        inputs: Inputs,
         local: Mapping[str, Any] | None,
         *,
         now: datetime | None,
@@ -240,6 +241,17 @@ class Lights:
                     last_at = None
                 if last_at is not None and (now - last_at) < DIM_REPEAT_INTERVAL:
                     return []
+        active_scene = updated.get("active_scene")
+        snapshot = updated.get("scene_snapshot")
+        in_snapshot = isinstance(snapshot, dict) and config.dim_entity in snapshot
+        in_scene = isinstance(active_scene, str) and config.dim_entity in _scene_light_ids(
+            active_scene, inputs
+        )
+        if in_snapshot or in_scene:
+            updated.pop("active_scene", None)
+            updated.pop("active_scene_button", None)
+            updated.pop("scene_snapshot", None)
+            updated.pop("scene_settle_until", None)
         step = config.dim_step if kind == "dim_up" else -config.dim_step
         updated["last_entity"] = config.dim_entity
         if now is not None:
